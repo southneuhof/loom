@@ -2,8 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
 import type { RouteTarget } from '../../contracts/views'
-import Button from '../base/Button.vue'
-import Card from '../base/Card.vue'
+import { Card, IconButton } from '@southneuhof/loom-m3'
 import Icon from '../base/Icon.vue'
 import { useFrameworkUiDefaults } from './uiDefaults'
 import { withCurrentQuery } from './routeQuery'
@@ -26,18 +25,18 @@ const resolvedBackLabel = computed(() => props.backLabel ?? defaultBackLabel ?? 
 </script>
 
 <template>
-  <Card variant="outlined" color="surfaceContainer" class="is-page-header gap-0 p-0">
+  <Card variant="outlined" class="bg-surface-container is-page-header gap-0 p-0">
     <header class="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
       <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
         <div class="flex min-w-0 items-center gap-3">
           <RouterLink v-if="backTarget" v-slot="{ href, navigate }" custom :to="backTarget as RouteLocationRaw">
-            <Button type="button" kind="icon" variant="standard" :href="href" :ariaLabel="resolvedBackLabel" @click="navigate">
-              <template #icon><Icon name="arrow-left" /></template>
-            </Button>
+            <IconButton type="button" variant="standard" as="a" v-bind="{ href }" :ariaLabel="resolvedBackLabel" @click="navigate">
+              <Icon name="arrow-left" />
+            </IconButton>
           </RouterLink>
-          <Button v-else-if="props.backTo === 'history'" type="button" kind="icon" variant="standard" :ariaLabel="resolvedBackLabel" @click="router.back()">
-            <template #icon><Icon name="arrow-left" /></template>
-          </Button>
+          <IconButton v-else-if="props.backTo === 'history'" type="button" variant="standard" :ariaLabel="resolvedBackLabel" @click="router.back()">
+            <Icon name="arrow-left" />
+          </IconButton>
 
           <slot name="header">
             <div class="min-w-0">
@@ -51,7 +50,7 @@ const resolvedBackLabel = computed(() => props.backLabel ?? defaultBackLabel ?? 
           </slot>
         </div>
 
-        <div v-if="$slots.toolbar" class="flex flex-wrap items-center gap-2">
+        <div v-if="$slots.toolbar" class="flex min-w-0 items-center gap-2">
           <slot name="toolbar" />
         </div>
       </div>

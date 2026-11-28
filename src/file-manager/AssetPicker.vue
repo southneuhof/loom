@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import type { ManagedAsset } from './contracts'
 import { useFileManager } from './provider'
 import { useDirectoryList } from './useDirectoryList'
-import Button from '../components/base/Button.vue'
+import { Button } from '@southneuhof/loom-m3'
 
 const props = withDefaults(defineProps<{ accept?: (asset: ManagedAsset) => boolean }>(), {
   accept: (asset: ManagedAsset) => asset.kind === 'file',

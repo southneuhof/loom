@@ -72,7 +72,7 @@ function mountLookup(mountOptions: {
 }
 
 function trigger(host: HTMLElement) {
-  return host.querySelector<HTMLElement>('.overlay')!
+  return host.querySelector<HTMLElement>('[data-slot="lookup-trigger"]')!
 }
 
 function dialog() {
@@ -111,7 +111,7 @@ describe('LookupInput real dialog', () => {
 
     expect(view.model.value).toBe('two')
     expect(trigger(view.host).textContent).toContain('Option two')
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
   })
 
   it('keeps nested table context ahead of LookupInput context', async () => {
@@ -228,7 +228,7 @@ describe('LookupInput real dialog', () => {
     rowNamed('Option two').click()
     await frame()
     const close = [...dialog().querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('Close'))
+      .find((button) => button.getAttribute('aria-label') === 'Close')
     if (!close) throw new Error('Lookup dialog did not render its close action.')
     close.click()
     await frame()

@@ -3,10 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DrawingCanvasProps, FileInputMode, FileInputModelValue } from './fileInput.types'
 import { useFileInputController } from './useFileInputController'
 import BaseInput from './BaseInput.vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
+import { IconButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Tooltip from '@southneuhof/loom/components/base/Tooltip.vue'
-import Spinner from '@southneuhof/loom/components/base/Spinner.vue'
+import Loader from '@southneuhof/loom/components/base/Loader.vue'
 
 const props = defineProps<DrawingCanvasProps<TMode>>()
 const modelValue = defineModel<FileInputModelValue<TMode, false>>()
@@ -278,87 +277,87 @@ onBeforeUnmount(() => {
       />
       <div class="flex flex-row items-center justify-between gap-3">
         <div class="flex flex-row items-center gap-1.5">
-          <Tooltip>
-            <template #trigger>
-              <Button
-                type="button"
-                kind="icon"
-                ariaLabel="Draw mode"
-                :disabled="props.disabled || pending"
-                :variant="currentDrawingMode === 'draw' ? 'filled' : 'outlined'"
-                color="primary"
-                @click="setToDraw"
-              >
-                <template #icon><Icon name="edit" size="base" /></template>
-              </Button>
-            </template>
-            <template #content>Draw</template>
-          </Tooltip>
-          <Tooltip>
-            <template #trigger>
-              <Button
-                type="button"
-                kind="icon"
-                ariaLabel="Erase mode"
-                :disabled="props.disabled || pending"
-                :variant="currentDrawingMode === 'erase' ? 'filled' : 'outlined'"
-                color="primary"
-                @click="setToErase"
-              >
-                <template #icon><Icon name="eraser" size="base" /></template>
-              </Button>
-            </template>
-            <template #content>Erase</template>
-          </Tooltip>
-          <Tooltip>
-            <template #trigger>
-              <Button
-                type="button"
-                kind="icon"
-                variant="standard"
-                ariaLabel="Clear drawing"
-                :disabled="props.disabled || pending"
-                color="error"
-                @click="clearCanvas"
-              >
-                <template #icon><Icon name="delete-bin" size="base" /></template>
-              </Button>
-            </template>
-            <template #content>Clear</template>
-          </Tooltip>
+          <TooltipProvider :delay-duration="300">
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <IconButton
+                  type="button"
+                  ariaLabel="Draw mode"
+                  :disabled="props.disabled || pending"
+                  :variant="currentDrawingMode === 'draw' ? 'filled' : 'outlined'"
+                  @click="setToDraw"
+                >
+                  <Icon name="edit" size="base" />
+                </IconButton>
+              </TooltipTrigger>
+              <TooltipContent>Draw</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <TooltipProvider :delay-duration="300">
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <IconButton
+                  type="button"
+                  ariaLabel="Erase mode"
+                  :disabled="props.disabled || pending"
+                  :variant="currentDrawingMode === 'erase' ? 'filled' : 'outlined'"
+                  @click="setToErase"
+                >
+                  <Icon name="eraser" size="base" />
+                </IconButton>
+              </TooltipTrigger>
+              <TooltipContent>Erase</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <TooltipProvider :delay-duration="300">
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <IconButton
+                  type="button"
+                  variant="standard"
+                  ariaLabel="Clear drawing"
+                  :disabled="props.disabled || pending"
+                  tone="error"
+                  @click="clearCanvas"
+                >
+                  <Icon name="delete-bin" size="base" />
+                </IconButton>
+              </TooltipTrigger>
+              <TooltipContent>Clear</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
         <div class="flex flex-row items-center gap-2">
           <div v-for="row in pendingRows" :key="row.id" class="flex items-center gap-2">
-            <Spinner />
+            <Loader size="sm" />
             <p role="status" aria-live="polite" class="text-sm text-on-surface-variant">Processing drawing</p>
-            <Button
+            <IconButton
               type="button"
-              kind="icon"
               variant="standard"
               ariaLabel="Cancel pending drawing"
               :disabled="props.disabled"
-              color="error"
+              tone="error"
               @click="controller.remove(row.id)"
             >
-              <template #icon><Icon name="close" size="base" /></template>
-            </Button>
+              <Icon name="close" size="base" />
+            </IconButton>
           </div>
-          <Tooltip>
-            <template #trigger>
-              <Button
-                type="button"
-                kind="icon"
-                ariaLabel="Save drawing"
-                :disabled="props.disabled || invalidModel || pending"
-                :variant="hasUnsavedChanges || !hasSavedValue ? 'filled' : 'outlined'"
-                color="primary"
-                @click="saveImage"
-              >
-                <template #icon><Icon name="save" size="base" /></template>
-              </Button>
-            </template>
-            <template #content>Save drawing</template>
-          </Tooltip>
+          <TooltipProvider :delay-duration="300">
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <IconButton
+                  type="button"
+                  ariaLabel="Save drawing"
+                  :disabled="props.disabled || invalidModel || pending"
+                  :variant="hasUnsavedChanges || !hasSavedValue ? 'filled' : 'outlined'"
+                  @click="saveImage"
+                >
+                  <Icon name="save" size="base" />
+                </IconButton>
+              </TooltipTrigger>
+              <TooltipContent>Save drawing</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
     </div>

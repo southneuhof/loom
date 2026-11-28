@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import TextInput from './TextInput.vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
+import { IconButton } from '@southneuhof/loom-m3'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import type { PasswordInputProps } from './textInput.types'
 
 const props = defineProps<PasswordInputProps>()
 const emit = defineEmits<{
   (event: 'validation:touch'): void
+  (event: 'validation:error', message: string | undefined): void
   (event: 'input', value: Event): void
   (event: 'change', value: Event): void
   (event: 'focus', value: FocusEvent): void
@@ -28,6 +29,7 @@ const showPassword = ref<boolean>(false)
     @update:model-value="(value) => (modelValue = value === undefined ? undefined : String(value))"
     :type="showPassword ? 'text' : 'password'"
     @validation:touch="emit('validation:touch')"
+    @validation:error="emit('validation:error', $event)"
     @input="emit('input', $event)"
     @change="emit('change', $event)"
     @focus="emit('focus', $event)"
@@ -36,12 +38,11 @@ const showPassword = ref<boolean>(false)
     @keyup="emit('keyup', $event)"
     @click="emit('click', $event)"
   >
+    <template v-if="$slots.label" #label><slot name="label" /></template>
     <template #action>
-      <Button type="button" kind="icon" variant="standard" :ariaLabel="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
-        <template #icon>
-          <Icon :name="showPassword ? 'eye-off' : 'eye'" />
-        </template>
-      </Button>
+      <IconButton type="button" variant="standard" :ariaLabel="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
+        <Icon :name="showPassword ? 'eye-off' : 'eye'" />
+      </IconButton>
     </template>
   </TextInput> 
 </template>

@@ -770,13 +770,13 @@ describe('Form session', () => {
     const view = mount({ ...defined, initialData: { title: 'Pump check', mode: 'manual' }, submit: async () => undefined })
     await flush()
 
-    expect(view.all('fieldset legend').map((node) => node.textContent)).toEqual(['Basics'])
+    expect(view.all('fieldset:not([aria-hidden="true"]) > legend').map((node) => node.textContent)).toEqual(['Basics'])
     expect(view.text()).toContain('Primary fields')
 
     setText(view, 'mode', 'scheduled')
     await flush()
 
-    expect(view.all('fieldset legend').map((node) => node.textContent)).toEqual(['Basics', 'Scheduling'])
+    expect(view.all('fieldset:not([aria-hidden="true"]) > legend').map((node) => node.textContent)).toEqual(['Basics', 'Scheduling'])
 
     expect(() =>
       defineForm({

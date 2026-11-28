@@ -15,8 +15,8 @@ import type { FormDraftSnapshot, FormExposed } from '../../contracts/forms'
 import type { SchemaParseResult } from '../../contracts/schema'
 import type { SubmitError } from '../../contracts/results'
 import type { DialogFormCloseContext, DialogFormCloseReason, DialogFormProps, DialogFormSlots, FormProps } from '../../forms/props'
-import Button from '../base/Button.vue'
-import Dialog from '../base/Dialog.vue'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3'
+import { preserveOutsideInteraction } from '../outsideInteraction'
 import Form from '../core/Form.vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 
@@ -129,6 +129,8 @@ watch(open, (value, previous) => {
   if (value) formMountGeneration.value += 1
   closeOwnership += 1
   checkingClose.value = false
+  if (value) emit('open')
+  else emit('close')
 })
 
 onBeforeUpdate(() => {
@@ -192,8 +194,7 @@ function setOpen(value: boolean): void {
 }
 
 function handleDialogModel(value: boolean): void {
-  if (value === open.value) return
-  setOpen(value)
+  if (value !== open.value) setOpen(value)
 }
 
 function handleSubmitted(result: TResult, refreshError: SubmitError | undefined, generation: number): void {
@@ -242,20 +243,25 @@ defineExpose({
 </script>
 
 <template>
-  <Dialog :model-value="open" :class="props.class" :style="props.style" @update:model-value="handleDialogModel" @open="emit('open')" @close="emit('close')">
-    <template #trigger="triggerProps">
-      <slot name="trigger" v-bind="triggerProps" :set-open="setOpen" />
-    </template>
-
-    <template v-if="props.title || $slots.title" #title>
-      <slot name="title" :request-close="requestClose">{{ props.title }}</slot>
-    </template>
-
-    <template v-if="props.description || $slots.description" #description>
-      <slot name="description" :request-close="requestClose">{{ props.description }}</slot>
-    </template>
-
-    <template #content>
+  <Dialog :open="open" @update:open="handleDialogModel">
+    <DialogTrigger v-if="$slots.trigger" as-child>
+      <slot name="trigger" :disabled="false" :set-open="setOpen" />
+    </DialogTrigger>
+    <DialogContent
+      show-close
+      class="w-full min-w-0 max-w-6xl max-h-[95vh]"
+      :class="props.class"
+      :style="props.style"
+      @interact-outside="preserveOutsideInteraction"
+    >
+      <DialogHeader class="pe-12" :class="{ 'sr-only': !props.title && !$slots.title && !props.description && !$slots.description }">
+        <DialogTitle :class="{ 'sr-only': !props.title && !$slots.title }">
+          <slot name="title" :request-close="requestClose">{{ props.title ?? submitLabel }}</slot>
+        </DialogTitle>
+        <DialogDescription :class="{ 'sr-only': !props.description && !$slots.description }">
+          <slot name="description" :request-close="requestClose">{{ props.description }}</slot>
+        </DialogDescription>
+      </DialogHeader>
       <div class="flex flex-col gap-5">
         <slot name="header" :request-close="requestClose" />
 
@@ -289,6 +295,6 @@ defineExpose({
 
         <slot name="footer" :request-close="requestClose" />
       </div>
-    </template>
+    </DialogContent>
   </Dialog>
 </template>

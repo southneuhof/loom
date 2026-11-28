@@ -7,7 +7,7 @@ import { getFileExtension, isPreviewableExtension } from '@southneuhof/utilities
 import type { AssetValue } from '../../assets/contracts'
 import { useAssetAdapter } from '../../assets/provider'
 import Icon from '../base/Icon.vue'
-import Tooltip from '../base/Tooltip.vue'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3'
 
 type IconName = (typeof remixiconTags)[number]
 
@@ -101,14 +101,16 @@ const isPreviewable = computed(() => {
           </template>
           <template v-else>
             <div class="h-[12px] w-[1px] bg-outline/[24%]"></div>
-            <Tooltip>
-              <template #trigger>
-                <p class="text-sm text-muted">Preview <Icon name="eye" size="sm"></Icon></p>
-              </template>
-              <template #content>
-                <p>File {{ extension }} tidak didukung untuk preview</p>
-              </template>
-            </Tooltip>
+            <TooltipProvider :delay-duration="300">
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <p class="text-sm text-muted">Preview <Icon name="eye" size="sm"></Icon></p>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>File {{ extension }} tidak didukung untuk preview</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </template>
         </template>
         <template v-if="props.action">

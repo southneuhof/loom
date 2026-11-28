@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch, type PropType } from 'vue'
 import { twMerge } from 'tailwind-merge'
 import BaseInput from './BaseInput.vue'
-import Popover from '../base/Popover.vue'
+import { IconButton, Popover, PopoverContent, PopoverTrigger } from '@southneuhof/loom-m3'
+import { fieldContainer, fieldOutline } from '@southneuhof/loom-m3/lib/field-classes'
 import Icon from '../base/Icon.vue'
 import { commonProps } from './commonprops'
 import {
@@ -16,7 +17,6 @@ import {
   unitAlphaToPercent,
   type HsvaColor,
 } from './color.utils'
-import Button from '../base/Button.vue'
 
 type PresetColor = {
   id: string
@@ -42,6 +42,7 @@ const emit = defineEmits(['validation:touch'])
 const modelValue = defineModel<string>({ default: '' })
 
 const open = ref(false)
+const focused = ref(false)
 const saturationAreaRef = ref<HTMLElement | null>(null)
 
 const hsva = ref<HsvaColor>({ hue: 0, saturation: 0, value: 100, alpha: 1 })
@@ -203,143 +204,140 @@ onBeforeUnmount(() => {
 
 <template>
   <BaseInput v-bind="props" v-slot="{ controlBindings }">
-    <Popover v-model="open" :disabled="disabled">
-      <template #trigger>
-        <div
-          v-bind="{ ...controlBindings, 'data-testid': 'color-trigger' }"
-          :class="
-            twMerge(
-              `flex w-full min-w-0 items-center rounded-lg bg-surface-container outline outline-1 outline-outline/[24%] transition-all ease-linear focus-within:outline-2 ${
-                error ? 'outline-error' : ''
-              } ${disabled ? 'pointer-events-none cursor-not-allowed !bg-surface-variant/50' : ''}`,
-              ($attrs.class as string),
-            )
-          "
-        >
-          <div class="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
-            <div
-              class="color-checkerboard flex h-7 w-7 flex-none items-center justify-center overflow-hidden rounded-md outline outline-1 outline-outline/[24%]"
-              :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }"
-            >
-              <div class="h-full w-full" :style="{ backgroundColor: currentValue || currentHexValue }"></div>
-            </div>
-            <p v-if="currentValue" class="truncate font-medium uppercase">{{ displayHex }}</p>
-            <p v-else class="truncate text-muted">{{ placeholder }}</p>
-          </div>
-          <div class="flex flex-none items-center gap-2 self-stretch border-l border-outline/[24%] px-3 py-2.5">
-            <span class="w-10 text-right font-medium">{{ displayAlphaPercent }}</span>
-            <span class="text-on-surface/[67%]">%</span>
-            <Icon name="arrow-down-s" size="sm" class="text-on-surface/[67%]" />
-          </div>
-        </div>
-      </template>
-      <template #content>
-        <div class="w-[320px] max-w-[calc(100vw-32px)] rounded-2xl border border-outline/[24%] bg-surface-container-high p-4 shadow-lg">
-          <div
-            ref="saturationAreaRef"
-            class="relative h-52 cursor-crosshair overflow-hidden rounded-xl border border-outline/[24%]"
-            :style="{ backgroundColor: `hsl(${hsva.hue} 100% 50%)` }"
-            v-bind="{ 'data-testid': 'color-saturation-area' }"
-            @mousedown.prevent="startSaturationDrag"
+    <Popover :open="!disabled && open" @update:open="(value) => { if (!disabled) open = value }">
+      <div :class="fieldContainer">
+        <fieldset
+          aria-hidden="true"
+          :class="fieldOutline({ focused: focused || open, invalid: Boolean(error), disabled })"
+        />
+        <PopoverTrigger as-child>
+          <button
+            v-bind="{ ...controlBindings, 'data-testid': 'color-trigger' }"
+            type="button"
+            :class="twMerge('flex min-h-14 w-full min-w-0 items-center rounded-m3-xs text-start m3-body-large text-on-surface outline-none enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-on-surface/38', $attrs.class as string)"
+            @focus="focused = true"
+            @blur="focused = false"
           >
-            <div class="absolute inset-0 bg-[linear-gradient(to_right,#fff,rgba(255,255,255,0))]"></div>
-            <div class="absolute inset-0 bg-[linear-gradient(to_top,#000,rgba(0,0,0,0))]"></div>
-            <div
-              class="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(17,31,85,0.28)]"
-              :style="{
-                left: `${hsva.saturation}%`,
-                top: `${100 - hsva.value}%`,
-                backgroundColor: `rgb(${rgbColor.red}, ${rgbColor.green}, ${rgbColor.blue})`,
-              }"
-            ></div>
-          </div>
+            <span class="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5">
+              <span
+                class="color-checkerboard flex h-7 w-7 flex-none items-center justify-center overflow-hidden rounded-md outline outline-1 outline-outline/[24%]"
+                :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }"
+              >
+                <span class="h-full w-full" :style="{ backgroundColor: currentValue || currentHexValue }" />
+              </span>
+              <span v-if="currentValue" class="truncate font-medium uppercase">{{ displayHex }}</span>
+              <span v-else :class="['truncate', !disabled && 'text-on-surface-variant']">{{ placeholder }}</span>
+            </span>
+            <span :class="['flex flex-none items-center gap-2 self-stretch px-4 py-2.5', !disabled && 'text-on-surface-variant']">
+              <span class="w-10 text-right font-medium">{{ displayAlphaPercent }}</span>
+              <span>%</span>
+              <Icon name="arrow-down-s" size="sm" />
+            </span>
+          </button>
+        </PopoverTrigger>
+      </div>
+      <PopoverContent class="w-[320px] max-w-[calc(100vw-32px)]" align="start" :side-offset="4" v-if="!disabled">
+        <div
+          ref="saturationAreaRef"
+          class="relative h-52 cursor-crosshair overflow-hidden rounded-xl border border-outline/[24%]"
+          :style="{ backgroundColor: `hsl(${hsva.hue} 100% 50%)` }"
+          v-bind="{ 'data-testid': 'color-saturation-area' }"
+          @mousedown.prevent="startSaturationDrag"
+        >
+          <div class="absolute inset-0 bg-[linear-gradient(to_right,#fff,rgba(255,255,255,0))]"></div>
+          <div class="absolute inset-0 bg-[linear-gradient(to_top,#000,rgba(0,0,0,0))]"></div>
+          <div
+            class="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(17,31,85,0.28)]"
+            :style="{
+              left: `${hsva.saturation}%`,
+              top: `${100 - hsva.value}%`,
+              backgroundColor: `rgb(${rgbColor.red}, ${rgbColor.green}, ${rgbColor.blue})`,
+            }"
+          ></div>
+        </div>
 
-          <div class="mt-4 flex flex-col gap-3">
+        <div class="mt-4 flex flex-col gap-3">
+          <input
+            class="color-slider color-slider--hue"
+            v-bind="{ 'data-testid': 'color-hue-slider' }"
+            type="range"
+            min="0"
+            max="360"
+            :value="hsva.hue"
+            @input="handleHueInput"
+          />
+
+          <div class="color-slider-track rounded-full h-[28px]" :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }">
             <input
-              class="color-slider color-slider--hue"
-              v-bind="{ 'data-testid': 'color-hue-slider' }"
+              class="color-slider color-slider--alpha"
+              v-bind="{ 'data-testid': 'color-alpha-slider' }"
               type="range"
               min="0"
-              max="360"
-              :value="hsva.hue"
-              @input="handleHueInput"
+              max="100"
+              :value="displayAlphaPercent"
+              :style="{ background: `linear-gradient(to right, ${solidColorHex}00, ${solidColorHex}FF)` }"
+              @input="handleAlphaSliderInput"
             />
-
-            <div class="color-slider-track rounded-full h-[28px]" :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }">
-              <input
-                class="color-slider color-slider--alpha"
-                v-bind="{ 'data-testid': 'color-alpha-slider' }"
-                type="range"
-                min="0"
-                max="100"
-                :value="displayAlphaPercent"
-                :style="{ background: `linear-gradient(to right, ${solidColorHex}00, ${solidColorHex}FF)` }"
-                @input="handleAlphaSliderInput"
-              />
-            </div>
-          </div>
-
-          <div class="mt-4 flex items-stretch overflow-hidden rounded-xl border border-outline/[24%] bg-surface">
-            <div class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5">
-              <span class="rounded-md text-sm font-medium text-outline-variant">HEX</span>
-              <input
-                v-model="draftHex"
-                class="min-w-0 flex-1 bg-transparent font-medium uppercase outline-none"
-                maxlength="6"
-                v-bind="{ 'data-testid': 'color-hex-input' }"
-                @input="draftHex = sanitizeHexInput(($event.target as HTMLInputElement).value)"
-                @blur="commitHexInput"
-                @keydown.enter.prevent="commitHexInput"
-              />
-              <Button
-                v-if="currentValue"
-                kind="icon"
-                variant="standard"
-                ariaLabel="Clear color"
-                class="!p-0 !w-[16px] !h-[16px] !min-w-[16px]"
-                type="button"
-                v-bind="{ 'data-testid': 'color-clear-button' }"
-                @click="clearColor"
-              >
-                <template #icon>
-                  <Icon name="close" size="sm"></Icon>
-                </template>
-              </Button>
-            </div>
-            <div class="flex items-center gap-2 border-l border-outline/[24%] px-3 py-2.5">
-              <input
-                v-model="draftAlphaPercent"
-                class="w-10 bg-transparent text-right font-medium outline-none"
-                inputmode="numeric"
-                v-bind="{ 'data-testid': 'color-alpha-input' }"
-                @input="draftAlphaPercent = sanitizePercentInput(($event.target as HTMLInputElement).value)"
-                @blur="commitAlphaInput"
-                @keydown.enter.prevent="commitAlphaInput"
-              />
-              <span class="text-on-surface/[67%]">%</span>
-            </div>
-          </div>
-
-          <div v-if="presetColors.length" class="mt-4 border-t border-outline/[24%] pt-4">
-            <p class="mb-3 text-sm font-medium text-on-surface/[67%]">Preset colors</p>
-            <div class="grid grid-cols-5 gap-2">
-              <button
-                v-for="preset in presetColors"
-                :key="preset.id"
-                type="button"
-                class="color-checkerboard flex h-10 w-full items-center justify-center rounded-lg border border-outline/[24%] transition-transform hover:scale-[1.02]"
-                :class="currentValue === normalizeHexColor(preset.value) ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-high' : ''"
-                :title="preset.label || preset.id"
-                :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }"
-                v-bind="{ 'data-testid': 'color-preset' }"
-                @click="applyPresetColor(preset.value)"
-              >
-                <span class="h-full w-full rounded-[7px]" :style="{ backgroundColor: normalizeHexColor(preset.value) || preset.value }"></span>
-              </button>
-            </div>
           </div>
         </div>
-      </template>
+
+        <div class="mt-4 flex items-stretch overflow-hidden rounded-xl border border-outline/[24%] bg-surface">
+          <div class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5">
+            <span class="rounded-md text-sm font-medium text-outline-variant">HEX</span>
+            <input
+              v-model="draftHex"
+              class="min-w-0 flex-1 bg-transparent font-medium uppercase outline-none"
+              maxlength="6"
+              v-bind="{ 'data-testid': 'color-hex-input' }"
+              @input="draftHex = sanitizeHexInput(($event.target as HTMLInputElement).value)"
+              @blur="commitHexInput"
+              @keydown.enter.prevent="commitHexInput"
+            />
+            <IconButton
+              v-if="currentValue"
+              variant="standard"
+              ariaLabel="Clear color"
+              class="!p-0 !w-[16px] !h-[16px] !min-w-[16px]"
+              type="button"
+              v-bind="{ 'data-testid': 'color-clear-button' }"
+              @click="clearColor"
+            >
+              <Icon name="close" size="sm"></Icon>
+            </IconButton>
+          </div>
+          <div class="flex items-center gap-2 border-l border-outline/[24%] px-3 py-2.5">
+            <input
+              v-model="draftAlphaPercent"
+              class="w-10 bg-transparent text-right font-medium outline-none"
+              inputmode="numeric"
+              v-bind="{ 'data-testid': 'color-alpha-input' }"
+              @input="draftAlphaPercent = sanitizePercentInput(($event.target as HTMLInputElement).value)"
+              @blur="commitAlphaInput"
+              @keydown.enter.prevent="commitAlphaInput"
+            />
+            <span class="text-on-surface/[67%]">%</span>
+          </div>
+        </div>
+
+        <div v-if="presetColors.length" class="mt-4 border-t border-outline/[24%] pt-4">
+          <p class="mb-3 text-sm font-medium text-on-surface/[67%]">Preset colors</p>
+          <div class="grid grid-cols-5 gap-2">
+            <button
+              v-for="preset in presetColors"
+              :key="preset.id"
+              type="button"
+              class="color-checkerboard flex h-10 w-full items-center justify-center rounded-lg border border-outline/[24%] transition-transform hover:scale-[1.02]"
+              :class="currentValue === normalizeHexColor(preset.value) ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-low' : ''"
+              :title="preset.label || preset.id"
+              :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }"
+              v-bind="{ 'data-testid': 'color-preset' }"
+              @click="applyPresetColor(preset.value)"
+            >
+              <span class="h-full w-full rounded-[7px]" :style="{ backgroundColor: normalizeHexColor(preset.value) || preset.value }"></span>
+            </button>
+          </div>
+        </div>
+      </PopoverContent>
     </Popover>
   </BaseInput>
 </template>

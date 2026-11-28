@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
+import { Tabs as M3Tabs, TabsContent, TabsList, TabsTrigger } from '@southneuhof/loom-m3'
 import { computed, inject } from 'vue'
 import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
 import { defaultAccessAdapter, frameworkAdaptersKey } from '../../adapters/projectAdapters'
@@ -13,7 +13,11 @@ const router = inject(routerKey, null)
 const route = inject(routeLocationKey, null)
 const access = inject(frameworkAdaptersKey, null)?.access ?? defaultAccessAdapter
 const localItems = computed(() => props.items.filter((item): item is TabsItem => item.to === undefined))
-const modelValue = computed({ get: () => props.modelValue ?? '', set: (value: string) => emit('update:modelValue', value) })
+defineSlots<{ panel?(props: { item: TabsItem }): unknown }>()
+
+function updateModelValue(value: string | number | undefined) {
+  if (typeof value === 'string') emit('update:modelValue', value)
+}
 const routed = computed(() => props.modelValue === undefined)
 const routes = computed(() => {
   if (!routed.value) return []
@@ -42,7 +46,7 @@ const triggerClass = computed(() =>
 const orientationClass = computed(() => (props.orientation === 'vertical' ? 'w-full flex-col items-stretch overflow-y-auto' : 'w-fit flex-row items-center overflow-x-auto'))
 const itemClass = computed(() => [
   triggerClass.value,
-  'inline-flex items-center gap-1.5 text-sm font-medium leading-5 text-on-surface-variant outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
+  'inline-flex items-center gap-1.5 text-sm font-medium leading-5 text-on-surface-variant outline-none transition-colors m3-state-layer m3-focus-ring motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
   props.orientation === 'vertical' ? 'w-full justify-start text-start' : 'min-w-max justify-center',
 ])
 </script>
@@ -65,14 +69,29 @@ const itemClass = computed(() => [
       </RouterLink>
     </template>
   </nav>
-  <TabsRoot v-else-if="!routed" v-model="modelValue" :orientation="props.orientation ?? 'horizontal'">
-    <TabsList v-bind="{ 'aria-label': props.label }" :class="[listClass, orientationClass]" class="flex max-w-full gap-1">
-      <TabsTrigger v-for="item in localItems" :key="item.value" :value="item.value" :disabled="item.disabled" as-child>
-        <button type="button" :disabled="item.disabled" :class="itemClass">
-          <Icon v-if="item.icon" :name="item.icon" size="base" />
-          <span>{{ item.label }}</span>
-        </button>
+  <M3Tabs
+    v-else-if="!routed"
+    :model-value="props.modelValue ?? ''"
+    :variant="props.variant === 'tonal' ? 'secondary' : 'primary'"
+    :orientation="props.orientation ?? 'horizontal'"
+    @update:model-value="updateModelValue"
+  >
+    <TabsList v-bind="{ 'aria-label': props.label }" :class="[listClass, orientationClass, 'max-w-full gap-1']">
+      <TabsTrigger
+        v-for="item in localItems"
+        :key="item.value"
+        :value="item.value"
+        :disabled="item.disabled"
+        :class="[itemClass, 'min-h-0']"
+      >
+        <Icon v-if="item.icon" :name="item.icon" size="base" />
+        <span>{{ item.label }}</span>
       </TabsTrigger>
     </TabsList>
-  </TabsRoot>
+    <template v-if="$slots.panel">
+      <TabsContent v-for="item in localItems" :key="item.value" :value="item.value">
+        <slot name="panel" :item="item" />
+      </TabsContent>
+    </template>
+  </M3Tabs>
 </template>

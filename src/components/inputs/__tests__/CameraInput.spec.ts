@@ -219,7 +219,7 @@ describe('CameraInput async ownership', () => {
     const video = document.querySelector<HTMLVideoElement>('[role="dialog"] video')
     expect(video?.srcObject).toBe(current.stream)
 
-    findButton(document.querySelector('[role="dialog"]')!, 'Close')?.click()
+    document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')?.click()
     await mounted.flush()
 
     expect(current.stop).toHaveBeenCalledOnce()

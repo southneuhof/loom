@@ -3,10 +3,22 @@ import { computed, defineAsyncComponent, ref, useAttrs } from 'vue'
 import { MIME_TYPE_NAMES } from '@southneuhof/utilities/object'
 import FileComponent from '@southneuhof/loom/components/utils/FileComponent.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Tooltip from '@southneuhof/loom/components/base/Tooltip.vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Popover from '@southneuhof/loom/components/base/Popover.vue'
-import { Dialog, DialogContent } from '@southneuhof/loom/components/base/Dialog/index'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  IconButton,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@southneuhof/loom-m3'
 import BaseInput from './BaseInput.vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 import { useOptionalFileManager } from '../../file-manager/provider'
@@ -28,7 +40,6 @@ const attrs = useAttrs()
 const uiDefaults = useFrameworkUiDefaults()
 const fileManager = useOptionalFileManager()
 const AssetPicker = defineAsyncComponent(() => import('../../file-manager/AssetPicker.vue'))
-const sourcePopoverOpen = ref(false)
 const fileManagerOpen = ref(false)
 const fileInputMode = computed<FileInputMode>(() => props.mode ?? 'asset')
 const multi = computed(() => props.multi ?? false)
@@ -92,13 +103,11 @@ function stageLabel(stage: 'reading' | 'preparing' | 'transforming' | 'uploading
 
 function openDevicePicker(): void {
   if (props.disabled || controller.invalidModel.value || !canAddFile.value) return
-  sourcePopoverOpen.value = false
   acquisition.openPicker()
 }
 
 function openFileManager(): void {
   if (props.disabled || controller.invalidModel.value || !fileManager || !isAssetMode.value || !canAddFile.value) return
-  sourcePopoverOpen.value = false
   fileManagerOpen.value = true
 }
 
@@ -157,9 +166,9 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
                   {{ stageLabel(row.stage) }}<span v-if="progressPercentage(row.progress) != null"> {{ progressPercentage(row.progress) }}%</span>
                 </p>
               </div>
-              <Button type="button" kind="icon" color="error" ariaLabel="Remove pending upload" :disabled="props.disabled" @click="controller.remove(row.id)">
-                <template #icon><Icon name="delete-bin" /></template>
-              </Button>
+              <IconButton variant="filled" type="button" tone="error" ariaLabel="Remove pending upload" :disabled="props.disabled" @click="controller.remove(row.id)">
+                <Icon name="delete-bin" />
+              </IconButton>
             </div>
           </div>
           <div v-else class="flex items-center gap-3 rounded-md bg-error-container p-3 text-on-error-container">
@@ -173,32 +182,31 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
       <div v-if="canAddFile && (multi || rows.length === 0)" class="flex flex-col gap-2">
         <div
           ref="dropZone"
-          class="overlay flex w-full flex-col items-center justify-center gap-4 rounded-md py-8 outline-dashed outline-2 outline-outline-variant after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active"
-          :class="{ 'after:bg-primary-drag after:opacity-100 outline-primary/[33%]': isOverDropZone }"
+          class="m3-state-layer flex w-full flex-col items-center justify-center gap-4 rounded-md py-8 outline-dashed outline-2 outline-outline-variant"
+          :data-dragging="isOverDropZone"
+          :class="{ 'outline-primary/[33%] [--md-state-layer-color:var(--md-sys-color-primary)]': isOverDropZone }"
         >
           <div v-if="!isOverDropZone" class="flex flex-row items-center gap-4">
             <div class="text-black-light font-bold">Drop files here</div>
             <div class="text-black-light">/</div>
-            <Popover v-model="sourcePopoverOpen" contentClass="p-0">
-              <template #trigger>
+            <Menu>
+              <MenuTrigger as-child :disabled="props.disabled || !canAddFile">
                 <Button type="button" :disabled="props.disabled || !canAddFile">
-                  <template #icon><Icon name="add-circle" /></template>
+                  <template #leading><Icon name="add-circle" /></template>
                   <div>Choose file source</div>
                 </Button>
-              </template>
-              <template #content>
-                <div class="flex flex-col">
-                  <button type="button" :disabled="props.disabled || !canAddFile" class="overlay flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active" @click="openDevicePicker">
-                    <Icon name="upload-cloud" size="sm" />
-                    <span>Upload from device</span>
-                  </button>
-                  <button v-if="fileManager && isAssetMode" type="button" :disabled="props.disabled || !canAddFile" class="overlay flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active" @click="openFileManager">
-                    <Icon name="folder-2" size="sm" />
-                    <span>Choose from file manager</span>
-                  </button>
-                </div>
-              </template>
-            </Popover>
+              </MenuTrigger>
+              <MenuContent align="start" :side-offset="4">
+                <MenuItem :disabled="props.disabled || !canAddFile" @select="openDevicePicker">
+                  <template #leading><Icon name="upload-cloud" size="sm" /></template>
+                  Upload from device
+                </MenuItem>
+                <MenuItem v-if="fileManager && isAssetMode" :disabled="props.disabled || !canAddFile" @select="openFileManager">
+                  <template #leading><Icon name="folder-2" size="sm" /></template>
+                  Choose from file manager
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </div>
           <div v-else class="flex flex-col items-center justify-center gap-4">
             <div><Icon name="upload-cloud" /></div>
@@ -206,32 +214,36 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
           </div>
         </div>
         <div v-if="acceptTypes.length > 0 || maxFileSize" class="flex flex-row gap-4">
-          <Tooltip>
-            <template #trigger>
-              <div class="flex flex-row items-center gap-1 text-muted">
-                <Icon name="information" size="xs" :fill="true" />
-                <p class="text-sm">Accepted files</p>
-              </div>
-            </template>
-            <template #content>
-              <div class="flex flex-col gap-2">
-                <div v-if="acceptTypes.length > 0" class="flex flex-col">
-                  <p class="text-sm uppercase text-white/[67%]">File types</p>
-                  <p class="text-sm">{{ acceptTypesPretty.join(', ') }}</p>
+          <TooltipProvider :delay-duration="300">
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <div class="flex flex-row items-center gap-1 text-muted">
+                  <Icon name="information" size="xs" :fill="true" />
+                  <p class="text-sm">Accepted files</p>
                 </div>
-                <div v-if="maxFileSize" class="flex flex-col">
-                  <p class="text-sm uppercase text-white/[67%]">Maximum file size</p>
-                  <p class="text-sm">{{ maxFileSize }}MB</p>
+              </TooltipTrigger>
+              <TooltipContent>
+                <div class="flex flex-col gap-2">
+                  <div v-if="acceptTypes.length > 0" class="flex flex-col">
+                    <p class="text-sm uppercase text-white/[67%]">File types</p>
+                    <p class="text-sm">{{ acceptTypesPretty.join(', ') }}</p>
+                  </div>
+                  <div v-if="maxFileSize" class="flex flex-col">
+                    <p class="text-sm uppercase text-white/[67%]">Maximum file size</p>
+                    <p class="text-sm">{{ maxFileSize }}MB</p>
+                  </div>
                 </div>
-              </div>
-            </template>
-          </Tooltip>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
     </div>
   </BaseInput>
   <Dialog v-if="fileManager && isAssetMode" v-model:open="fileManagerOpen">
-    <DialogContent class="flex h-[60vh] max-w-[60vw] flex-col">
+    <DialogContent class="flex h-[60vh] w-full min-w-0 max-w-[60vw] flex-col">
+      <DialogTitle class="sr-only">Choose file</DialogTitle>
+      <DialogDescription class="sr-only">Choose an asset from the file manager.</DialogDescription>
       <AssetPicker @select="selectFileManagerAsset" @cancel="fileManagerOpen = false" />
     </DialogContent>
   </Dialog>

@@ -9,10 +9,19 @@ import { useLoader } from '../../../query/loader'
 import { resourceLoaderIdentity, resourceLoaderParameters } from '../../../resources/loaderIdentity'
 import type { LookupInputProps, LookupModelValue } from './lookupInput.types'
 import BaseInput from '../../inputs/BaseInput.vue'
-import Button from '../../base/Button.vue'
-import Chip from '../../base/Chip.vue'
+import {
+  Button,
+  Chip,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  IconButton,
+} from '@southneuhof/loom-m3'
 import ConfirmationDialog from '../ConfirmationDialog.vue'
-import Dialog from '../../base/Dialog.vue'
+import { preserveOutsideInteraction } from '../../outsideInteraction'
 import Icon from '../../base/Icon.vue'
 import Radio from '../../inputs/Radio.vue'
 import Checkbox from '../../inputs/CheckboxInput.vue'
@@ -535,19 +544,32 @@ const displayValue = computed(() => {
 </script>
 
 <template>
-  <BaseInput v-bind="baseInputProps" v-slot="{ controlBindings }">
+  <BaseInput
+    v-bind="baseInputProps"
+    :id="typeof $attrs.id === 'string' ? $attrs.id : undefined"
+    v-slot="{ controlBindings }"
+  >
     <div class="flex flex-row items-center gap-2">
-      <Dialog v-model="dialogOpen" :disabled="disabled">
-        <template #trigger>
+      <Dialog v-model:open="dialogOpen" v-slot="{ close }">
+        <DialogTrigger as-child v-if="!disabled">
           <slot v-if="$slots.trigger" name="trigger" :control-bindings="controlBindings" />
-          <div v-else v-bind="controlBindings" class="overlay flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2 after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active">
-            <p class="min-w-max">{{ displayValue }}</p>
+          <button v-else v-bind="controlBindings" type="button" data-slot="lookup-trigger" class="m3-state-layer flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
+            <span class="min-w-max">{{ displayValue }}</span>
             <Icon name="arrow-right-up" />
-          </div>
+          </button>
+        </DialogTrigger>
+        <template v-else>
+          <slot v-if="$slots.trigger" name="trigger" :control-bindings="controlBindings" />
+          <button v-else v-bind="controlBindings" type="button" data-slot="lookup-trigger" class="m3-state-layer flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
+            <span class="min-w-max">{{ displayValue }}</span>
+            <Icon name="arrow-right-up" />
+          </button>
         </template>
-        <template #title>Select record</template>
-        <template #description>Choose a record from the list to fill this field.</template>
-        <template #content="{ setOpen }">
+        <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12" @interact-outside="preserveOutsideInteraction">
+          <DialogHeader>
+            <DialogTitle>Select record</DialogTitle>
+            <DialogDescription>Choose a record from the list to fill this field.</DialogDescription>
+          </DialogHeader>
           <div class="flex flex-col gap-4">
             <SearchBox v-model="search" class="w-full" />
             <p v-if="hydrationError" role="alert" class="text-sm text-error">{{ hydrationError }}</p>
@@ -557,9 +579,9 @@ const displayValue = computed(() => {
               <Button type="button" variant="text" @click="loadOptions">Try again</Button>
             </div>
             <div v-if="multi" class="flex flex-row flex-wrap items-center gap-2">
-              <Chip v-for="(item, index) in staged" :key="String(pickValue(item))" class="flex items-center gap-2">
-                <span>{{ viewValue(item) }}</span>
-                <Icon size="xs" name="close" class="cursor-pointer" @click="removeStaged(index)" />
+              <Chip v-for="(item, index) in staged" :key="String(pickValue(item))" variant="input" removable @remove="removeStaged(index)">
+                {{ viewValue(item) }}
+                <template #remove-icon><Icon size="xs" name="close" /></template>
               </Chip>
             </div>
             <Table
@@ -583,19 +605,19 @@ const displayValue = computed(() => {
               </template>
             </Table>
             <div class="flex flex-row items-center justify-end gap-2">
-              <Button type="button" :disabled="loadPending" @click="() => { commit(); setOpen(false) }">
-                <template #icon><Icon name="save" /></template>
+              <Button type="button" :disabled="loadPending" @click="() => { commit(); close() }">
+                <template #leading><Icon name="save" /></template>
                 Save
               </Button>
             </div>
           </div>
-        </template>
+        </DialogContent>
       </Dialog>
     </div>
     <Table v-if="multi && committed.length" v-bind="table" :context="tableContext" :data="committed" :pagination="false">
       <template v-if="!disabled" #row-actions="{ record }">
         <ConfirmationDialog :on-confirm="() => remove(record)">
-          <template #trigger><Button variant="tonal" color="error" ariaLabel="Remove selected record"><Icon name="delete-bin" /></Button></template>
+          <template #trigger><IconButton variant="tonal" tone="error" ariaLabel="Remove selected record"><Icon name="delete-bin" /></IconButton></template>
         </ConfirmationDialog>
       </template>
     </Table>

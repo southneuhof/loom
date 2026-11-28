@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDropZone } from '@vueuse/core'
 import { ref, type PropType } from 'vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
+import { Button } from '@southneuhof/loom-m3'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 
 const props = defineProps({
@@ -44,7 +44,7 @@ const fileInput = ref()
         <label class="w-fit">
           <a class="cursor-pointer">
             <Button @click="openFileDialog()">
-              <template #icon>
+              <template #leading>
                 <Icon name="add-circle"></Icon>
               </template>
               <div>Pilih dari penyimpanan</div>

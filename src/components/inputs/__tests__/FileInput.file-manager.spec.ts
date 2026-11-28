@@ -92,6 +92,15 @@ function findButton(label: string) {
     .find((button) => button.textContent?.includes(label))
 }
 
+function findMenuItem(label: string) {
+  return [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find((item) => item.textContent?.includes(label))
+}
+
+function openSourceMenu(button: HTMLButtonElement | undefined) {
+  button?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+}
+
 afterEach(() => {
   apps.splice(0).forEach((app) => app.unmount())
   document.body.innerHTML = ''
@@ -167,11 +176,11 @@ describe('FileManager asset selection', () => {
 
     const sourceButton = findButton('Choose file source')
     expect(sourceButton).toBeDefined()
-    sourceButton?.click()
+    openSourceMenu(sourceButton)
     await flush()
-    const pickerButton = findButton('Choose from file manager')
-    expect(pickerButton).toBeDefined()
-    pickerButton?.click()
+    const pickerItem = findMenuItem('Choose from file manager')
+    expect(pickerItem).toBeDefined()
+    pickerItem?.click()
     await vi.waitFor(() => expect(findButton(stored.name), document.body.textContent).toBeDefined())
     await flush()
     const assetButton = findButton(stored.name)
@@ -285,11 +294,11 @@ describe('FileManager asset selection', () => {
 
     const sourceButton = findButton('Choose file source')
     expect(sourceButton).toBeDefined()
-    sourceButton?.click()
+    openSourceMenu(sourceButton)
     await flush()
-    const pickerButton = findButton('Choose from file manager')
-    expect(pickerButton).toBeDefined()
-    pickerButton?.click()
+    const pickerItem = findMenuItem('Choose from file manager')
+    expect(pickerItem).toBeDefined()
+    pickerItem?.click()
     await vi.waitFor(() => expect(findButton(stored.name)).toBeDefined())
     const assetButton = findButton(stored.name)
     expect(assetButton).toBeDefined()
@@ -331,9 +340,9 @@ describe('FileManager asset selection', () => {
     apps.push(app)
     await flush()
 
-    findButton('Choose file source')?.click()
+    openSourceMenu(findButton('Choose file source'))
     await flush()
-    findButton('Choose from file manager')?.click()
+    findMenuItem('Choose from file manager')?.click()
     await vi.waitFor(() => expect(findButton(stored.name), document.body.textContent).toBeDefined())
     findButton(stored.name)?.click()
     expect([...pending.keys()]).toEqual([stored.id])
@@ -373,13 +382,12 @@ describe('FileManager asset selection', () => {
     apps.push(app)
     await flush()
 
-    const source = [...host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.querySelector('.ri-image-add'))
-    expect(source, host.textContent).toBeDefined()
-    source?.click()
+    const source = host.querySelector<HTMLButtonElement>('[aria-label="Choose image source"]')
+    expect(source, host.textContent).not.toBeNull()
+    openSourceMenu(source ?? undefined)
     await flush()
-    expect(findButton('Choose from file manager')).toBeDefined()
-    findButton('Choose from file manager')?.click()
+    expect(findMenuItem('Choose from file manager')).toBeDefined()
+    findMenuItem('Choose from file manager')?.click()
     await vi.waitFor(() => expect(findButton(secondStored.name)).toBeDefined())
     findButton(secondStored.name)?.click()
     expect([...pending.keys()]).toEqual([secondStored.id])

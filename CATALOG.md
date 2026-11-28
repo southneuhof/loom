@@ -15,37 +15,30 @@ Generated from source by `node scripts/generate-framework-catalog.mjs`. Do not e
 | `Detail` | `schema`, `fields`, `sections`, `labels`, `context`, `sourceGuard`, `recordIdentity`, `id`, `searchParameters`, `resource`, `namespace`, `data`, `load` | `loading`, `error`, `empty`, `read-error`, `[dynamic]` | `packages/loom/src/components/core/Detail.vue` |
 | `Form` | `schema`, `fields`, `sections`, `labels`, `validators`, `modelValue`, `initialData`, `load`, `id`, `resource`, `namespace`, `searchParameters`, `context`, `normalizeError`, `completeOnSubmit`, `disabled`, `submitLabel`, `submittingLabel`, `submit`, `name`, `target` | `[dynamic]` | `packages/loom/src/components/core/Form.vue` |
 
+## Material 3 UI controls
+
+Loom re-exports `Button`, `IconButton`, `ButtonGroup`, `SplitButton`, `Card`, `Chip`, `ChipGroup`, `Badge`, `Divider`, `ListItem`, `Dialog`, `Sheet`, `Menu`, `ContextMenu`, `Popover`, `Tooltip`, `M3Tabs`, `Accordion`, `Skeleton`, `TextField`, `Textarea`, `Checkbox`, `RadioGroup`, `Switch`, `Select`, and `Combobox` directly from `@southneuhof/loom-m3`.
+
+Use `StatusChip` for semantic display statuses and Loom `Tabs` for routed navigation.
+
 ## Base and composite components
 
 | Component | Models and props | Slots | Source |
 |---|---|---|---|
-| `Accordion` | `isOpen`, `color`, `unmount` | `preview`, `content` | `packages/loom/src/components/base/Accordion.vue` |
 | `Alert` | `type`, `defaultIcon` | `default` | `packages/loom/src/components/base/Alert.vue` |
-| `Button` | `kind`, `variant`, `color`, `disabled`, `softDisabled`, `href`, `target`, `type`, `name`, `value`, `form`, `trailingIcon`, `toggle`, `selected`, `ariaLabel`, `ariaLabelSelected`, `menuAriaLabel` | `icon`, `default`, `trailing-icon`, `menu`, `selected-icon` | `packages/loom/src/components/base/Button.vue` |
-| `ContextMenu` | `items`, `disabled`, `openOnClick`, `contentClass` | `trigger`, `content` | `packages/loom/src/components/base/ContextMenu.vue` |
-| `Card` | `variant`, `color`, `containerRole`, `disabled` | `header`, `default`, `footer` | `packages/loom/src/components/base/Card.vue` |
-| `Chip` | `color`, `variant`, `interactive` | `default` | `packages/loom/src/components/base/Chip.vue` |
-| `Dialog` | `v-model`, `closeOnOutsideClick`, `closeOnEscape`, `disabled` | `trigger`, `title`, `description`, `content`, `footer` | `packages/loom/src/components/base/Dialog.vue` |
-| `Disclosure` | `title`, `description`, `open` | `default` | `packages/loom/src/components/base/Disclosure.vue` |
-| `Drawer` | `v-model`, `title`, `description`, `side`, `closeOnOutsideClick`, `closeOnEscape`, `disabled` | `trigger`, `title`, `description`, `content`, `footer` | `packages/loom/src/components/base/Drawer.vue` |
 | `Icon` | `fill`, `size`, `name` | - | `packages/loom/src/components/base/Icon.vue` |
 | `ImagePreview` | `imageURL`, `thumbnailURL`, `asset`, `isOpen`, `square`, `disableControls` | `actions`, `image-thumbnail`, `no-image`, `trigger`, `image-detail`, `image-description` | `packages/loom/src/components/base/ImagePreview.vue` |
 | `ImagePreviewMulti` | `images`, `assets`, `isOpen`, `disableControls` | `actions`, `no-image` | `packages/loom/src/components/base/ImagePreviewMulti.vue` |
-| `ListItem` | `selected`, `disabled`, `href`, `target` | `leading`, `default`, `trailing` | `packages/loom/src/components/base/ListItem.vue` |
-| `Menu` | `disabled`, `items` | `trigger` | `packages/loom/src/components/base/Menu.vue` |
-| `Popover` | `v-model`, `matchWidth`, `anchor`, `align`, `alignOffset`, `sideOffset`, `side`, `disabled`, `contentClass` | `trigger`, `content` | `packages/loom/src/components/base/Popover.vue` |
-| `Skeleton` | `color` | - | `packages/loom/src/components/base/Skeleton.vue` |
-| `Spinner` | `color` | - | `packages/loom/src/components/base/Spinner.vue` |
+| `Loader` | `variant`, `size`, `contained`, `modelValue`, `max`, `label` | - | `packages/loom/src/components/base/Loader.vue` |
 | `Stars` | `value`, `outOf` | - | `packages/loom/src/components/base/Stars.vue` |
+| `StatusChip` | `color`, `variant`, `interactive` | `default` | `packages/loom/src/components/base/StatusChip.vue` |
 | `Timeline` | `data` | `node`, `header`, `content` | `packages/loom/src/components/base/Timeline.vue` |
 | `Toast` | `type`, `defaultIcon` | `default` | `packages/loom/src/components/base/Toast.vue` |
-| `Tooltip` | - | `content`, `trigger` | `packages/loom/src/components/base/Tooltip.vue` |
 | `ChipFilter` | `v-model`, `items`, `selection` | - | `packages/loom/src/components/composites/ChipFilter.vue` |
-| `ConfirmationDialog` | `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `data`, `disabled` | `trigger`, `title`, `icon`, `description` | `packages/loom/src/components/composites/ConfirmationDialog.vue` |
+| `ConfirmationDialog` | `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `data`, `disabled` | `trigger`, `icon`, `title`, `description` | `packages/loom/src/components/composites/ConfirmationDialog.vue` |
 | `DialogForm` | `schema`, `fields`, `sections`, `labels`, `validators`, `modelValue`, `initialData`, `load`, `id`, `resource`, `namespace`, `searchParameters`, `context`, `normalizeError`, `completeOnSubmit`, `disabled`, `submitLabel`, `submittingLabel`, `submit`, `name`, `target`, `open`, `title`, `description`, `closeOnSubmitted`, `beforeClose`, `cancelLabel` | `trigger`, `title`, `description`, `header`, `[dynamic]`, `actions`, `footer` | `packages/loom/src/components/composites/DialogForm.vue` |
-| `DisclosureGroup` | `config` | `content` | `packages/loom/src/components/composites/DisclosureGroup.vue` |
 | `IframePreviewDialog` | `url`, `title` | `trigger`, `title` | `packages/loom/src/components/composites/IframePreviewDialog.vue` |
-| `Tabs` | `label`, `variant`, `orientation`, `items`, `modelValue`, `record` | - | `packages/loom/src/components/composites/Tabs.vue` |
+| `Tabs` | `label`, `variant`, `orientation`, `items`, `modelValue`, `record` | `panel` | `packages/loom/src/components/composites/Tabs.vue` |
 | `LookupInput` | `v-model`, `table`, `context`, `loadDetail`, `searchParameters`, `namespace`, `view`, `multi`, `pick`, `placeholder`, `field`, `label`, `helperMessage`, `error`, `disabled`, `required`, `data`, `load` | `trigger` | `packages/loom/src/components/composites/form-inputs/LookupInput.vue` |
 | `TableInput` | `v-model`, `mode`, `fields`, `createRow`, `addLabel`, `table`, `disabled`, `field`, `label`, `helperMessage`, `error`, `required`, `context`, `form`, `toDraft`, `reorderable`, `rowKey` | `[dynamic]`, `create-button`, `table` | `packages/loom/src/components/composites/form-inputs/TableInput.vue` |
 | `LocationInput` | `v-model`, `mapProvider`, `operations`, `...commonProps` | - | `packages/loom/src/components/composites/form-inputs/LocationInput.vue` |
@@ -95,11 +88,6 @@ See each declaration for constraints on combinations of props.
 - Props (`DrawingCanvasProps<TMode>`) `mode?: TMode`, `maxSize?: number`, `transform?: FileTransform`, `destination?: TMode extends 'file' ? never : string`, `upload?: TMode extends 'file' ? never : UploadOperation<AssetValue>`, `disabled?: boolean`, `error?: string`, `field?: string`, `label?: string`, `helperMessage?: string`, `required?: boolean`, `width?: number`, `height?: number`, `v-model: FileInputModelValue<TMode, false>`
 - Slots None
 
-### [Drawer](src/components/base/Drawer.vue)
-
-- Props `title?: string`, `description?: string`, `side?: 'left' | 'right'`, `closeOnOutsideClick?: boolean`, `closeOnEscape?: boolean`, `disabled?: boolean`, `v-model: boolean`
-- Slots `trigger: { setOpen, disabled }`, `title: { setOpen }`, `description: { setOpen }`, `content: { setOpen }`, `footer: { setOpen }`
-
 ### [MapView](src/components/utils/MapView.vue)
 
 - Props `mapProvider?: 'openstreetmap' | 'google'`, `location?: { lat: number | string; lng: number | string; address?: string } | null`, `center?: { lat: number | string; lng: number | string }`, `lat?: number | string`, `lng?: number | string`, `zoom?: number`
@@ -122,7 +110,7 @@ See each declaration for constraints on combinations of props.
 | `time` | `TimeInput` | `v-model`, `placeholder`, `locale`, `defaultToCurrent`, `teleport`, `...commonProps` | `packages/loom/src/components/inputs/TimeInput.vue` |
 | `checkbox` | `CheckboxInput` | `v-model`, `onToggle`, `onActive`, `onDeactive`, `description`, `checked`, `static`, `...commonProps` | `packages/loom/src/components/inputs/CheckboxInput.vue` |
 | `checkbox-group` | `CheckboxGroupInput` | `v-model`, `pick`, `view`, `searchParameters`, `data`, `load`, `resource`, `namespace`, `uniqueIDAs`, `...commonProps` | `packages/loom/src/components/inputs/CheckboxGroupInput.vue` |
-| `switch` | `Switch` | `v-model`, `onToggle`, `onActive`, `onDeactive`, `label`, `description`, `size`, `disabled`, `field`, `helperMessage`, `error`, `required` | `packages/loom/src/components/inputs/Switch.vue` |
+| `switch` | `SwitchInput` | `v-model`, `onToggle`, `onActive`, `onDeactive`, `label`, `description`, `disabled`, `field`, `helperMessage`, `error`, `required` | `packages/loom/src/components/inputs/SwitchInput.vue` |
 | `file` | `FileInput` | `v-model`, `mode`, `accept`, `maxSize`, `multi`, `limit`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required` | `packages/loom/src/components/inputs/FileInput.vue` |
 | `image` | `ImageInput` | `v-model`, `mode`, `accept`, `maxSize`, `multi`, `limit`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required`, `disableInformation`, `additionalInfo` | `packages/loom/src/components/inputs/ImageInput.vue` |
 | `tag` | `TagInput` | `v-model`, `prefix`, `suffix`, `icon`, `placeholder`, `constraint`, `separator`, `validator`, `...commonProps` | `packages/loom/src/components/inputs/TagInput.vue` |

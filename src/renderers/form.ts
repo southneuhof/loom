@@ -17,7 +17,7 @@ export const builtInFormRenderers = {
   time: defineAsyncComponent(() => import('../components/inputs/TimeInput.vue')),
   checkbox: defineAsyncComponent(() => import('../components/inputs/CheckboxInput.vue')),
   'checkbox-group': defineAsyncComponent(() => import('../components/inputs/CheckboxGroupInput.vue')),
-  switch: defineAsyncComponent(() => import('../components/inputs/Switch.vue')),
+  switch: defineAsyncComponent(() => import('../components/inputs/SwitchInput.vue')),
   file: FileInput,
   image: defineAsyncComponent(() => import('../components/inputs/ImageInput.vue')),
   tag: defineAsyncComponent(() => import('../components/inputs/TagInput.vue')),

@@ -4,7 +4,7 @@ import type { RowReorderPayload } from '../../../contracts/components'
 import type { FormDraft } from '../../../contracts/forms'
 import BaseInput from '../../inputs/BaseInput.vue'
 import Table from '../../core/Table.vue'
-import Button from '../../base/Button.vue'
+import { Button, IconButton } from '@southneuhof/loom-m3'
 import Icon from '../../base/Icon.vue'
 import ConfirmationDialog from '../ConfirmationDialog.vue'
 import DialogForm from '../DialogForm.vue'
@@ -264,19 +264,19 @@ function createButtonBindings<T extends { id?: string }>(bindings: T): T {
           </slot>
         </div>
         <div class="col-span-12 flex justify-end gap-1">
-          <Button v-if="reorderable" type="button" kind="icon" variant="standard" ariaLabel="Move row up" :disabled="locked || index === 0" @click="moveInline(index, -1)">
-            <template #icon><Icon name="arrow-up" size="base" /></template>
-          </Button>
-          <Button v-if="reorderable" type="button" kind="icon" variant="standard" ariaLabel="Move row down" :disabled="locked || index === rows.length - 1" @click="moveInline(index, 1)">
-            <template #icon><Icon name="arrow-down" size="base" /></template>
-          </Button>
-          <Button type="button" kind="icon" variant="standard" color="error" ariaLabel="Delete row" :disabled="locked" @click="removeInline(index)">
-            <template #icon><Icon name="delete-bin" size="base" /></template>
-          </Button>
+          <IconButton v-if="reorderable" type="button" variant="standard" ariaLabel="Move row up" :disabled="locked || index === 0" @click="moveInline(index, -1)">
+            <Icon name="arrow-up" size="base" />
+          </IconButton>
+          <IconButton v-if="reorderable" type="button" variant="standard" ariaLabel="Move row down" :disabled="locked || index === rows.length - 1" @click="moveInline(index, 1)">
+            <Icon name="arrow-down" size="base" />
+          </IconButton>
+          <IconButton type="button" variant="standard" tone="error" ariaLabel="Delete row" :disabled="locked" @click="removeInline(index)">
+            <Icon name="delete-bin" size="base" />
+          </IconButton>
         </div>
       </article>
       <Button v-bind="{ id: addId }" type="button" variant="outlined" class="w-fit" :disabled="locked" @click="addInline">
-        <template #icon><Icon name="add" size="base" /></template>
+        <template #leading><Icon name="add" size="base" /></template>
         {{ addLabel ?? uiDefaults.addRowLabel }}
       </Button>
     </div>
@@ -288,7 +288,7 @@ function createButtonBindings<T extends { id?: string }>(bindings: T): T {
           <template #trigger>
             <slot v-if="$slots['create-button']" name="create-button" :control-bindings="createButtonBindings(controlBindings)" />
             <Button v-else v-bind="createButtonBindings(controlBindings)" type="button">
-              <template #icon><Icon name="add" size="base" /></template>
+              <template #leading><Icon name="add" size="base" /></template>
               {{ addLabel ?? uiDefaults.addLabel }}
             </Button>
           </template>
@@ -308,20 +308,16 @@ function createButtonBindings<T extends { id?: string }>(bindings: T): T {
               :submit="(payload) => replaceRow(index, payload)"
             >
               <template #trigger>
-                <Button type="button" kind="icon" variant="standard" ariaLabel="Edit row">
-                  <template #icon>
-                    <Icon name="edit" />
-                  </template>
-                </Button>
+                <IconButton type="button" variant="standard" ariaLabel="Edit row">
+                  <Icon name="edit" />
+                </IconButton>
               </template>
             </DialogForm>
             <ConfirmationDialog :on-confirm="() => deleteRow(index)">
               <template #trigger>
-                <Button type="button" kind="icon" color="error" variant="standard" ariaLabel="Delete row">
-                  <template #icon>
-                    <Icon name="delete-bin" />
-                  </template>
-                </Button>
+                <IconButton type="button" tone="error" variant="standard" ariaLabel="Delete row">
+                  <Icon name="delete-bin" />
+                </IconButton>
               </template>
             </ConfirmationDialog>
           </div>

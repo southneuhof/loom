@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { watch, type PropType } from 'vue'
+import { computed, watch, type PropType } from 'vue'
 import type { OptionLoad } from '../../contracts/load'
 import type { QueryNamespace } from '../../contracts/query'
-import Radio from '@southneuhof/loom/components/inputs/Radio.vue'
+import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
 import { sameOptionSourceContext, useOptionSource } from './useOptionSource'
@@ -30,6 +30,10 @@ const directionClass = {
   row: 'flex flex-row gap-x-8 gap-y-4',
   column: 'flex flex-col gap-1',
 }
+const selectedOption = computed(() => {
+  const index = data.value.findIndex((item) => Object.is(item[props.pick], modelValue.value))
+  return index < 0 ? '' : String(index)
+})
 let suppressDefault = false
 
 function readContext() {
@@ -61,6 +65,12 @@ function choose(value: unknown): void {
   emit('validation:touch')
 }
 
+function chooseOption(index: string | undefined) {
+  if (!index) return
+  const option = data.value[Number(index)]
+  if (option) choose(option[props.pick])
+}
+
 function applyDefault(): void {
   if (!loading.value && !suppressDefault && props.defaultValue !== undefined && modelValue.value == null) {
     setModelValue(props.defaultValue)
@@ -88,22 +98,40 @@ watch(loading, applyDefault, { immediate: true })
 </script>
 
 <template>
-  <BaseInput v-bind="props" v-slot="{ controlBindings }">
+  <BaseInput v-bind="props" group-label single-message v-slot="{ controlBindings }">
     <p v-if="loading" class="text-muted">Loading options...</p>
     <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
-    <div v-else-if="data.length" role="radiogroup" :aria-required="controlBindings['aria-required']" :aria-invalid="controlBindings['aria-invalid']" :class="`${directionClass[direction]} ${$attrs.class as string} flex-wrap`">
-      <Radio
+    <RadioGroup
+      v-else-if="data.length"
+      :model-value="selectedOption"
+      :orientation="direction === 'row' ? 'horizontal' : 'vertical'"
+      :disabled="props.disabled"
+      :required="props.required"
+      :name="typeof $attrs.name === 'string' ? $attrs.name : controlBindings.id"
+      v-bind="{
+        'aria-labelledby': $attrs['aria-labelledby'] ?? (label ? `${controlBindings.id}-label` : undefined),
+        'aria-describedby': controlBindings['aria-describedby'],
+        'aria-invalid': controlBindings['aria-invalid'],
+        'aria-required': controlBindings['aria-required'],
+      }"
+      :class="[directionClass[direction], $attrs.class]"
+      @update:model-value="chooseOption"
+    >
+      <RadioGroupItem
         v-for="(item, index) in data"
-        v-bind="{ ...controlBindings, id: index === 0 ? controlBindings.id : undefined, name: typeof $attrs.name === 'string' ? $attrs.name : controlBindings.id, required: controlBindings.required && index === 0 }"
-        @click="choose(item[pick])"
-        :description="String(item[view] ?? '')"
-        :checked="modelValue === item[pick]"
+        :key="index"
+        :id="index === 0 ? controlBindings.id : undefined"
+        :value="String(index)"
+        :label="String(item[view] ?? '')"
+        v-bind="{ 'aria-describedby': controlBindings['aria-describedby'], 'aria-invalid': controlBindings['aria-invalid'] }"
+        :class="variant === 'card' ? 'rounded-m3-sm bg-surface-container-high' : undefined"
+        @click="selectedOption === String(index) && choose(item[pick])"
       >
-        <template v-if="$slots['label']" #label>
-          <slot name="label" v-bind="{ data: item }" />
+        <template v-if="$slots.label" #default>
+          <slot name="label" :data="item" />
         </template>
-      </Radio>
-    </div>
+      </RadioGroupItem>
+    </RadioGroup>
     <p v-else class="text-muted">Tidak ada data</p>
   </BaseInput>
 </template>

@@ -1,10 +1,4 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
-/**
- * Collection surface shell.
- *
- * Owns Card, page title, toolbar, filters, and the selected collection
- * presentation. Collection owns the one data lifecycle for the body.
- */
 import { callWithAsyncErrorHandling, ErrorCodes, getCurrentInstance, computed, h, nextTick, onBeforeUnmount, reactive, ref, toRaw, useSlots, watch, type FunctionalComponent } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
 import { isCancelledError } from "@tanstack/vue-query";
@@ -31,14 +25,29 @@ import Table from "../core/Table.vue";
 import FormRendering from "../core/FormRendering.vue";
 import { useFormSession } from "../../forms/useFormSession";
 import type { FormProps } from "../../forms/props";
-import Button from "../base/Button.vue";
-import Card from "../base/Card.vue";
-import Dialog from "../base/Dialog.vue";
+import {
+  Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  IconButton,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Switch,
+} from '@southneuhof/loom-m3'
+import { preserveOutsideInteraction } from '../outsideInteraction'
 import Icon from "../base/Icon.vue";
-import Popover from "../base/Popover.vue";
 import SearchBox from "../inputs/SearchBox.vue";
-import Switch from "../inputs/Switch.vue";
-import Menu from "../base/Menu.vue";
 import { defaultExportStyles } from '../../exports/defaultStyles';
 import { useExport } from '../../exports/useExport';
 import { composeSourceGuards } from '../../resources/sourceGuard';
@@ -71,11 +80,6 @@ const RowActions: FunctionalComponent<{ record: TRecord }> = (bindings) => h(row
 defineSlots<{
   [name: `cell:${string}`]: (props: { value: unknown; record: TRecord; field: unknown; index: number }) => unknown;
   collection?: (props: CollectionSlotProps<TRecord, TQuery> & { actions?: ListViewSlotActions<TRecord>; rowActions: typeof RowActions; exportControls: ExportControls }) => unknown;
-  /**
-   * Per-standard-action overrides. The framework owns visibility: each region
-   * renders only when its action is declared and permitted, so custom content
-   * never needs its own permission checks. Props are for nuance only.
-   */
   "row-actions-view"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown;
   "row-actions-edit"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown;
   "row-actions-delete"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; deleteRecord?: ListViewSlotActions<TRecord>["deleteRecord"]; deleteState: ListViewDeleteState }) => unknown;
@@ -555,7 +559,7 @@ async function guardedDelete(record: TRecord): Promise<unknown> {
   return performDelete(record, binding);
 }
 
-async function remove(record: TRecord, close: (value: boolean) => void) {
+async function remove(record: TRecord, close: () => void) {
   const binding = deleteBinding(record);
   if (!binding) return;
   const outcome = deleteOutcome(binding);
@@ -563,13 +567,13 @@ async function remove(record: TRecord, close: (value: boolean) => void) {
   try {
     await performDelete(record, binding);
     if (!deleteBindingIsCurrent(binding)) return;
-    close(false);
+    close();
     toast.success("Record deleted.");
   } catch (error) {
     if (isStaleDeleteCompletion(error) || !deleteBindingIsCurrent(binding)) return;
     const normalized = normalizeWriteError(error, adapters.data.normalizeError);
     if (isConfirmedWriteRefreshError(normalized)) {
-      close(false);
+      close();
       toast.warning("Changes saved. Could not refresh the data.");
     } else if (!normalized.postWrite) toast.error(normalized.message);
   }
@@ -660,15 +664,14 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               custom
               :to="surface.detailRoute(record)! as RouteLocationRaw"
             >
-              <Button
-                kind="icon"
+              <IconButton
                 variant="standard"
-                :href="href"
+                as="a" v-bind="{ href }"
                 :ariaLabel="props.actionLabels?.view ?? 'View'"
                 @click.stop="navigate"
               >
-                <template #icon><Icon name="eye" size="base" /></template>
-              </Button>
+                <Icon name="eye" size="base" />
+              </IconButton>
             </RouterLink>
           </slot>
         </template>
@@ -679,15 +682,14 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               custom
               :to="surface.updateRoute(record)! as RouteLocationRaw"
             >
-              <Button
-                kind="icon"
+              <IconButton
                 variant="standard"
-                :href="href"
+                as="a" v-bind="{ href }"
                 :ariaLabel="props.actionLabels?.edit ?? 'Edit'"
                 @click.stop="navigate"
               >
-                <template #icon><Icon name="edit" size="base" /></template>
-              </Button>
+                <Icon name="edit" size="base" />
+              </IconButton>
             </RouterLink>
           </slot>
         </template>
@@ -709,36 +711,39 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
                 @click.stop="getDeleteState(record).refresh?.()"
               >Retry refresh</Button>
             </div>
-            <Dialog v-if="surface.deleteRecord" :key="deleteDialogKey(record)">
-              <template #trigger>
-                <Button
-                  kind="icon"
+            <Dialog v-if="surface.deleteRecord" :key="deleteDialogKey(record)" v-slot="{ close }">
+              <DialogTrigger as-child>
+                <IconButton
                   variant="standard"
-                  color="error"
+                  tone="error"
                   :ariaLabel="props.actionLabels?.delete ?? 'Delete'"
                   @click.stop
                 >
-                  <template #icon><Icon name="delete-bin" size="base" /></template>
-                </Button>
-              </template>
-              <template #title>Delete record?</template>
-              <template #description>This action cannot be undone.</template>
-              <template #footer="{ setOpen }">
-                <div class="flex w-full justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="text"
-                    :disabled="getDeleteState(record).pending"
-                    @click="setOpen(false)"
-                  >Cancel</Button>
-                  <Button
-                    type="button"
-                    color="error"
-                    :disabled="getDeleteState(record).disabled"
-                    @click="remove(record, setOpen)"
-                  >Delete</Button>
-                </div>
-              </template>
+                  <Icon name="delete-bin" size="base" />
+                </IconButton>
+              </DialogTrigger>
+              <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12">
+                <DialogHeader>
+                  <DialogTitle>Delete record?</DialogTitle>
+                  <DialogDescription>This action cannot be undone.</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <div class="flex w-full justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="text"
+                      :disabled="getDeleteState(record).pending"
+                      @click="close()"
+                    >Cancel</Button>
+                    <Button
+                      type="button"
+                      tone="error"
+                      :disabled="getDeleteState(record).disabled"
+                      @click="remove(record, close)"
+                    >Delete</Button>
+                  </div>
+                </DialogFooter>
+              </DialogContent>
             </Dialog>
           </slot>
         </template>
@@ -752,6 +757,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
 
       <template #toolbar>
         <SearchBox
+          class="min-w-0 flex-1 sm:w-72 sm:flex-none"
           :model-value="String(currentQuery.search ?? '')"
           @update:model-value="
             (search: string) =>
@@ -759,12 +765,12 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
           "
         />
         <Popover v-if="showFilterPopover">
-          <template #trigger>
-            <Button kind="icon" variant="standard" ariaLabel="Filter">
-              <template #icon><Icon name="filter" /></template>
-            </Button>
-          </template>
-          <template #content>
+          <PopoverTrigger as-child>
+            <IconButton variant="standard" ariaLabel="Filter">
+              <Icon name="filter" />
+            </IconButton>
+          </PopoverTrigger>
+          <PopoverContent align="start" :side-offset="4" @interact-outside="preserveOutsideInteraction">
             <FormRendering
               v-if="filterSession"
               :configuration="filterConfiguration"
@@ -776,16 +782,19 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               @click="resetFilters"
               >{{ filters?.resetLabel ?? "Reset filter" }}</Button
             >
-          </template>
+          </PopoverContent>
         </Popover>
         <Dialog>
-          <template #trigger>
-            <Button kind="icon" variant="standard" ariaLabel="Columns">
-              <template #icon><Icon name="table" /></template>
-            </Button>
-          </template>
-          <template #title>Columns</template>
-          <template #content>
+          <DialogTrigger as-child>
+            <IconButton variant="standard" ariaLabel="Columns">
+              <Icon name="table" />
+            </IconButton>
+          </DialogTrigger>
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
+            <DialogHeader>
+              <DialogTitle>Columns</DialogTitle>
+              <DialogDescription class="sr-only" />
+            </DialogHeader>
             <slot
               name="column-dialog"
               :columns="columnFields"
@@ -820,47 +829,49 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
                 >Reset columns</Button
               >
             </slot>
-          </template>
+          </DialogContent>
         </Dialog>
         <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
-          <Button
+          <IconButton
             v-if="singleDownloadOption"
             type="button"
-            kind="icon"
             variant="standard"
             :ariaLabel="singleDownloadOption.label"
             :disabled="exportControls.disabled"
             @click="exportControls.runDownload((signal) => singleDownloadOption!.run({ query: activeExportQuery(), signal }))"
           >
-            <template #icon><Icon name="download" size="base" /></template>
-          </Button>
-          <Menu v-else :items="exportMenuItems" :disabled="exportControls.disabled">
-            <template #trigger>
-              <Button type="button" kind="icon" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled">
-                <template #icon><Icon name="download" size="base" /></template>
-              </Button>
-            </template>
+            <Icon name="download" size="base" />
+          </IconButton>
+          <Menu v-else>
+            <MenuTrigger as-child :disabled="exportControls.disabled">
+              <IconButton type="button" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled">
+                <Icon name="download" size="base" />
+              </IconButton>
+            </MenuTrigger>
+            <MenuContent align="end" side="top" :side-offset="8" class="w-56">
+              <MenuItem v-for="item in exportMenuItems" :key="item.name" @select="item.action">{{ item.name }}</MenuItem>
+            </MenuContent>
           </Menu>
         </slot>
         <slot v-if="filterQueryReady" name="toolbar" :export-controls="exportControls" v-bind="filterSlotProps" />
-        <p v-if="exportControls.error" role="alert">{{ exportControls.error.message }}</p>
       </template>
 
       <template v-if="hasCreateAction || $slots['resource-action']" #controls>
         <slot v-if="$slots['resource-action']" name="resource-action" :export-controls="exportControls" />
         <template v-if="hasCreateAction">
           <slot name="create-action" v-bind="{ can: surface.can, target: surface.createRoute! }">
-            <RouterLink :to="surface.createRoute as RouteLocationRaw">
-              <Button>
-                <template #icon><Icon name="add" /></template>{{ props.actionLabels?.create ?? 'Create' }}
+            <RouterLink v-slot="{ href, navigate }" :to="surface.createRoute as RouteLocationRaw" custom>
+              <Button as="a" v-bind="{ href }" @click="navigate">
+                <template #leading><Icon name="add" /></template>{{ props.actionLabels?.create ?? 'Create' }}
               </Button>
             </RouterLink>
           </slot>
         </template>
       </template>
 
-      <template v-if="$slots.filters && filterQueryReady" #subbar>
-        <slot name="filters" v-bind="filterSlotProps" />
+      <template v-if="exportControls.error || ($slots.filters && filterQueryReady)" #subbar>
+        <p v-if="exportControls.error" role="alert" class="break-words text-sm text-error">{{ exportControls.error.message }}</p>
+        <slot v-if="filterQueryReady" name="filters" v-bind="filterSlotProps" />
       </template>
     </PageHeader>
 
@@ -868,7 +879,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
 
     <component
       :is="props.bodyVariant === 'plain' ? 'div' : Card"
-      v-bind="props.bodyVariant === 'plain' ? { class: 'is-list-view-body flex flex-col gap-2' } : { variant: 'outlined', color: 'surfaceContainer', class: 'gap-0 p-0' }"
+      v-bind="props.bodyVariant === 'plain' ? { class: 'is-list-view-body flex flex-col gap-2' } : { variant: 'outlined', class: 'bg-surface-container gap-0 p-0' }"
     >
       <slot name="body" v-bind="{ table: surface.table, exportControls }">
         <div :class="props.bodyVariant === 'plain' ? '' : 'p-3 sm:p-4'">

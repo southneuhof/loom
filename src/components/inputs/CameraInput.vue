@@ -3,10 +3,18 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { CameraInputProps, FileInputMode, FileInputModelValue } from './fileInput.types'
 import { useFileInputController } from './useFileInputController'
 import { useFileObjectUrls } from './useFileObjectUrls'
-import Dialog from '../base/Dialog.vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  IconButton,
+} from '@southneuhof/loom-m3'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Spinner from '@southneuhof/loom/components/base/Spinner.vue'
+import Loader from '@southneuhof/loom/components/base/Loader.vue'
 import BaseInput from './BaseInput.vue'
 
 const props = defineProps<CameraInputProps<TMode>>()
@@ -174,36 +182,39 @@ onBeforeUnmount(() => {
     <div class="flex flex-row gap-4">
       <img v-if="image" :src="image" class="h-36 w-36 rounded-xl bg-surface-container-highest object-scale-down" />
       <div class="flex flex-col items-center justify-center gap-2">
-        <Dialog v-model="isCameraOpen" @close="closeCamera">
-          <template #title>Camera</template>
-          <template #trigger>
-            <Button v-bind="controlBindings" type="button" :disabled="props.disabled || invalidModel || pending" @click="openCamera">
-              <template #icon><Icon :name="image ? 'refresh' : 'camera'" /></template>
+        <Dialog :open="isCameraOpen" @update:open="(value) => value ? openCamera() : closeCamera()" v-slot="{ close }">
+          <DialogTrigger as-child>
+            <Button v-bind="controlBindings" type="button" :disabled="props.disabled || invalidModel || pending">
+              <template #leading><Icon :name="image ? 'refresh' : 'camera'" /></template>
               {{ image ? 'Retake photo' : 'Open camera' }}
             </Button>
-          </template>
-          <template #content="{ setOpen }">
+          </DialogTrigger>
+          <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12">
+            <DialogHeader>
+              <DialogTitle>Camera</DialogTitle>
+              <DialogDescription class="sr-only" />
+            </DialogHeader>
             <div class="flex h-full w-full flex-col items-center gap-4">
               <div v-if="cameraLoading || pending" class="flex items-center justify-center" :style="{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }">
-                <Spinner />
+                <Loader />
               </div>
               <video v-show="!isPhotoTaken" ref="camera" class="max-w-full" :width="canvasSize.width" :height="canvasSize.height" autoplay />
               <canvas v-show="isPhotoTaken" ref="canvas" class="max-w-full" :width="canvasSize.width" :height="canvasSize.height" />
               <div class="flex w-full flex-row justify-center gap-2">
-                <Button v-if="!isPhotoTaken" type="button" kind="icon" ariaLabel="Take photo" :disabled="props.disabled || pending" @click="takePhoto" variant="tonal" class="aspect-square h-12 w-12"><Icon name="camera" /></Button>
-                <Button v-else type="button" kind="icon" ariaLabel="Retake photo" :disabled="props.disabled || pending" @click="retakePhoto" variant="tonal" class="aspect-square h-12 w-12"><Icon name="refresh" /></Button>
-                <Button v-if="isPhotoTaken" type="button" kind="icon" ariaLabel="Save photo" :disabled="props.disabled || pending" @click=";[commitPhoto(), setOpen(false)]" class="aspect-square h-12 w-12" variant="tonal" color="success"><Icon name="check" /></Button>
+                <IconButton v-if="!isPhotoTaken" type="button" ariaLabel="Take photo" :disabled="props.disabled || pending" @click="takePhoto" variant="tonal" class="aspect-square h-12 w-12"><Icon name="camera" /></IconButton>
+                <IconButton v-else type="button" ariaLabel="Retake photo" :disabled="props.disabled || pending" @click="retakePhoto" variant="tonal" class="aspect-square h-12 w-12"><Icon name="refresh" /></IconButton>
+                <IconButton v-if="isPhotoTaken" type="button" ariaLabel="Save photo" :disabled="props.disabled || pending" @click="() => { commitPhoto(); close() }" variant="tonal" :class="!(props.disabled || pending) && 'bg-success-container text-on-success-container'" class="aspect-square h-12 w-12"><Icon name="check" /></IconButton>
               </div>
             </div>
-          </template>
+          </DialogContent>
         </Dialog>
         <Button v-if="image || inputError || invalidModel" type="button" :disabled="props.disabled" @click="clearValue" class="w-full" variant="tonal">
-          <template #icon><Icon name="delete-bin" /></template>
+          <template #leading><Icon name="delete-bin" /></template>
           Remove photo
         </Button>
       </div>
       <div v-if="pending" class="flex flex-col items-center justify-center gap-2">
-        <Spinner />
+        <Loader />
         <p role="status">Processing photo</p>
         <Button v-for="row in pendingRows" :key="row.id" type="button" variant="text" :disabled="props.disabled" @click="controller.remove(row.id)">Cancel</Button>
       </div>

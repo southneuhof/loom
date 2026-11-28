@@ -3,8 +3,7 @@ import { computed, ref, useSlots, watch, type PropType } from 'vue'
 import { twMerge } from 'tailwind-merge'
 import type { AssetValue } from '../../assets/contracts'
 import { useAssetAdapter } from '../../assets/provider'
-import Button from './Button.vue'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from './Dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, IconButton } from '@southneuhof/loom-m3'
 import Icon from './Icon.vue'
 
 const props = defineProps({
@@ -107,11 +106,9 @@ function closeDialog() {
       v-if="!props.disableControls && (thumbnailSrc || detailSrc)"
       class="absolute flex h-full w-full flex-row items-center justify-center gap-2 rounded-xl bg-black/[12%] text-on-surface opacity-0 transition-opacity duration-100 hover:opacity-100"
     >
-      <Button @click="() => openDialog()" color="info" kind="icon" type="button" ariaLabel="Preview image">
-        <template #icon>
-          <Icon size="lg" name="eye"></Icon>
-        </template>
-      </Button>
+      <IconButton variant="filled" @click="() => openDialog()" class="bg-info text-on-info" type="button" ariaLabel="Preview image">
+        <Icon size="lg" name="eye"></Icon>
+      </IconButton>
       <slot name="actions" />
     </div>
     <div
@@ -135,7 +132,7 @@ function closeDialog() {
     <slot name="trigger" />
   </div>
   <Dialog v-model:open="isOpen">
-    <DialogContent class="flex max-h-[95vh] max-w-screen-lg items-center justify-center bg-transparent p-4 shadow-none">
+    <DialogContent class="flex w-full min-w-0 max-h-[95vh] max-w-screen-lg items-center justify-center bg-transparent p-4 shadow-none">
       <DialogTitle class="sr-only">Image preview</DialogTitle>
       <DialogDescription class="sr-only">Preview selected image.</DialogDescription>
       <div class="relative">

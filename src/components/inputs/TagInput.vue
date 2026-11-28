@@ -4,7 +4,7 @@ import TextInput from './TextInput.vue'
 import { commonProps } from './commonprops'
 import type { PropType } from 'vue'
 import BaseInput from './BaseInput.vue'
-import Chip from '@southneuhof/loom/components/base/Chip.vue'
+import { Chip } from '@southneuhof/loom-m3'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 
 const props = defineProps({
@@ -41,7 +41,7 @@ const props = defineProps({
 
 const modelValue = defineModel<string[]>()
 
-const tags = ref<any>(modelValue.value?.length == 0 ? [] : modelValue.value || [])
+const tags = ref<string[]>([...(modelValue.value ?? [])])
 const inputValue = ref<string>('')
 
 function removeTag(index: number) {
@@ -74,9 +74,10 @@ watch(
     <div class="flex flex-col gap-4">
       <div class="flex flex-row flex-wrap gap-2">
         <template v-if="tags.length">
-          <Chip v-for="(item, index) in tags" color="neutral" @click="() => removeTag((index as any))" interactive class="flex flex-row items-center gap-1"
-            >{{ item }} <Icon name="close" size="sm"></Icon
-          ></Chip>
+          <Chip v-for="(item, index) in tags" :key="item" variant="input" removable :disabled="props.disabled" @remove="removeTag(index)">
+            {{ item }}
+            <template #remove-icon><Icon name="close" size="sm" /></template>
+          </Chip>
         </template>
         <div v-else class="h-[25px] max-h-[25px] min-h-[25px] text-muted">No items added yet</div>
       </div>

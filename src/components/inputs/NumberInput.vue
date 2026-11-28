@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { TextField } from '@southneuhof/loom-m3'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
-import { twMerge } from 'tailwind-merge'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
+
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
   suffix: {
@@ -129,33 +131,44 @@ const localizedPrefix = computed(() => {
     .formatToParts(0)
     .find((part) => part.type === 'currency')?.value ?? props.currency
 })
-
 </script>
 
 <template>
-  <BaseInput v-bind="props">
+  <BaseInput
+    v-bind="$attrs"
+    single-message
+    :field="props.field"
+    :label="props.label"
+    :helper-message="props.helperMessage"
+    :error="props.error"
+    :disabled="props.disabled"
+    :required="props.required"
+  >
     <template #label v-if="$slots.label">
       <slot name="label"></slot>
     </template>
-    <template #default="{ controlBindings }">
-      <div
-        :class="twMerge(`flex flex-row items-center gap-4 rounded-lg bg-transparent py-3 pl-4 outline outline-1 outline-outline/[24%] transition-[outline-color,box-shadow] duration-150 ease-out focus-within:outline-secondary focus-within:ring-1 focus-within:ring-secondary/30 ${error ? 'outline-error focus-within:outline-error focus-within:ring-error/30 ' : ''} ${disabled ? 'pointer-events-none cursor-not-allowed opacity-60 ' : ''}`, ($attrs.class as string))"
+    <template #default="{ controlBindings: { disabled, required, ...controlBindings } }">
+      <TextField
+        v-bind="controlBindings"
+        :model-value="numberValue"
+        :prefix="localizedPrefix || undefined"
+        :suffix="props.suffix || undefined"
+        :placeholder="String(placeholder)"
+        :error="Boolean(error)"
+        :disabled="disabled"
+        :required="required"
+        @beforeinput="(e: Event) => checkInput(e as InputEvent)"
+        @input="emitChange"
+        @focus="focus"
+        @blur="blur"
       >
-        <Icon v-if="props.icon" :name="(props.icon as any)" />
-        <p v-if="localizedPrefix">{{ localizedPrefix }}</p>
-        <input
-          v-bind="controlBindings"
-          :placeholder="String(placeholder)"
-          :value="numberValue"
-          class="w-full bg-transparent focus:outline-none"
-          @beforeinput="(e) => checkInput(e as InputEvent)"
-          @input="(event) => emitChange(event)"
-          @focus="focus"
-          @blur="blur"
-        />
-        <p v-if="props.suffix" class="mr-4">{{ suffix }}</p>
-        <div v-if="$slots.action" class="mr-4 max-h-min"><slot name="action"></slot></div>
-      </div>
+        <template v-if="props.icon" #leading>
+          <Icon :name="(props.icon as any)" />
+        </template>
+        <template v-if="$slots.action" #trailing>
+          <slot name="action" />
+        </template>
+      </TextField>
     </template>
   </BaseInput>
 </template>

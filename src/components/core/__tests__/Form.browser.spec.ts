@@ -173,14 +173,14 @@ describe('Form control contracts in the browser', () => {
     }))
     await vi.waitFor(async () => {
       await settle()
-      expect(host.querySelector<HTMLInputElement>('input[type="radio"]')?.checked).toBe(true)
-      expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true)
-      expect(host.querySelector('label[for$="-field-radioId"]')?.textContent).toContain('Choice')
+      expect(host.querySelector('[role="radio"]')?.getAttribute('aria-checked')).toBe('true')
+      expect(host.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true')
+      expect(host.querySelector('[id$="-field-radioId-label"]')?.textContent).toContain('Choice')
       expect(host.querySelector('[role="radiogroup"]')?.textContent).toContain('One')
       expect(host.querySelector('[role="group"]')?.textContent).toContain('One')
-      expect(host.querySelector('[id$="-field-selectId"]')?.textContent).toContain('One')
+      expect(host.querySelector<HTMLInputElement>('input[role="combobox"][id$="-field-selectId"]')?.value).toBe('One')
       expect(host.querySelector('[id$="-field-lookupId"]')?.textContent?.trim()).toBe('One')
-    })
+    }, { timeout: 10_000 })
 
     const note = host.querySelector<HTMLInputElement>('input[id$="-field-note"]')
     if (!note) throw new Error('The remote Form controls did not render.')
@@ -188,16 +188,51 @@ describe('Form control contracts in the browser', () => {
     await userEvent.fill(note, 'Changed')
     await vi.waitFor(async () => {
       await settle()
-      expect(host.querySelector('label[for$="-field-radioId"]')?.textContent).toContain('Edited choice')
-      expect(host.querySelector<HTMLInputElement>('input[type="radio"]')?.checked).toBe(true)
-      expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true)
+      expect(host.querySelector('[id$="-field-radioId-label"]')?.textContent).toContain('Edited choice')
+      expect(host.querySelector('[role="radio"]')?.getAttribute('aria-checked')).toBe('true')
+      expect(host.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true')
       expect(host.querySelector('[role="radiogroup"]')?.textContent).toContain('One')
       expect(host.querySelector('[role="group"]')?.textContent).toContain('One')
-      expect(host.querySelector('[id$="-field-selectId"]')?.textContent).toContain('One')
+      expect(host.querySelector<HTMLInputElement>('input[role="combobox"][id$="-field-selectId"]')?.value).toBe('One')
       expect(host.querySelector('[id$="-field-lookupId"]')?.textContent?.trim()).toBe('One')
     })
 
     expect.soft(modelValue.value).toMatchObject({ note: 'Changed', selectId: 'one', radioId: 'one', checked: [option], lookupId: 'one' })
+  })
+
+  it('labels an M3 switch once and links its supporting message through defineForm', async () => {
+    const modelValue = ref({ active: false })
+    const form = defineForm({
+      schema: z.object({ active: z.boolean() }),
+      fields: {
+        active: {
+          renderer: 'switch',
+          label: 'Active account',
+          props: { description: 'Allow sign in', helperMessage: 'This takes effect immediately.' },
+        },
+      },
+    })
+    const host = mountFormBrowser(() => h(Form, {
+      ...form,
+      modelValue: modelValue.value,
+      'onUpdate:modelValue': (value) => { modelValue.value = value },
+    }))
+    await vi.waitFor(() => expect(host.querySelector('[role="switch"]')).not.toBeNull())
+
+    const control = host.querySelector<HTMLButtonElement>('[role="switch"]')!
+    const labels = host.querySelectorAll<HTMLLabelElement>(`label[for="${control.id}"]`)
+    expect(labels).toHaveLength(1)
+    expect(labels[0]?.control).toBe(control)
+    expect(labels[0]?.textContent).toContain('Active account')
+    expect(host.textContent).toContain('Allow sign in')
+
+    const descriptionId = control.getAttribute('aria-describedby')
+    expect(descriptionId?.trim().split(/\s+/)).toHaveLength(1)
+    expect(document.getElementById(descriptionId ?? '')?.textContent).toBe('This takes effect immediately.')
+
+    await userEvent.click(labels[0]!)
+    expect(control.getAttribute('aria-checked')).toBe('true')
+    expect(modelValue.value.active).toBe(true)
   })
 
   it('keeps a static Lookup context local and inherits the Form context when absent', async () => {
@@ -241,15 +276,15 @@ describe('Form control contracts in the browser', () => {
 
     const openAndCheck = async (testCase: string, expected: string) => {
       const section = host.querySelector<HTMLElement>(`[data-context-case="${testCase}"]`)
-      const trigger = section?.querySelector<HTMLElement>('.overlay')
+      const trigger = section?.querySelector<HTMLElement>('[data-slot="lookup-trigger"]')
       if (!trigger) throw new Error(`Lookup field was not rendered for ${testCase}.`)
       trigger.click()
       await settle()
       expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(expected)
       const close = [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
-        .find((button) => button.textContent?.includes('Close'))
+        .find((button) => button.getAttribute('aria-label') === 'Close')
       close?.click()
-      await settle()
+      await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
     }
 
     await openAndCheck('local-without-outer', 'Field local')

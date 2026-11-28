@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [vue()],
   resolve: {
     alias: {
+      '@southneuhof/loom-m3': fileURLToPath(new URL('../loom-m3/src', import.meta.url)),
       '@southneuhof/loom': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },

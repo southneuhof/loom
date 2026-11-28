@@ -4,9 +4,19 @@ import type { Coordinate, LocationOperations } from '../../../contracts/location
 import LocationInput from './LocationInput.vue'
 import BaseInput from '../../inputs/BaseInput.vue'
 import { commonProps } from '../../inputs/commonprops'
-import Dialog from '../../base/Dialog.vue'
-import Button from '../../base/Button.vue'
-import Card from '../../base/Card.vue'
+import {
+  Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  IconButton,
+} from '@southneuhof/loom-m3'
+import { preserveOutsideInteraction } from '../../outsideInteraction'
 import Icon from '../../base/Icon.vue'
 
 const props = defineProps({
@@ -27,24 +37,24 @@ function openAdd() {
   tempLocation.value = undefined
 }
 
-function saveAdded(setOpen: (open: boolean) => void) {
+function saveAdded(close: () => void) {
   if (!tempLocation.value) return
   modelValue.value = [...locations.value, { ...tempLocation.value }]
   tempLocation.value = undefined
   emit('validation:touch')
-  setOpen(false)
+  close()
 }
 
 function openEdit(item: Coordinate) {
   tempLocation.value = { ...item }
 }
 
-function saveEdited(index: number, setOpen: (open: boolean) => void) {
+function saveEdited(index: number, close: () => void) {
   if (!tempLocation.value) return
   modelValue.value = locations.value.map((item, current) => (current === index ? { ...tempLocation.value! } : item))
   tempLocation.value = undefined
   emit('validation:touch')
-  setOpen(false)
+  close()
 }
 
 function removeAt(index: number) {
@@ -58,58 +68,61 @@ function removeAt(index: number) {
   <BaseInput v-bind="props" v-slot="{ controlBindings }">
     <div :id="controlBindings.id" role="group" class="flex flex-col gap-3">
       <div v-if="!props.disabled">
-        <Dialog @open="openAdd" @close="tempLocation = undefined">
-          <template #trigger>
+        <Dialog @update:open="(value) => value ? openAdd() : tempLocation = undefined" v-slot="{ close }">
+          <DialogTrigger as-child>
             <Button type="button" variant="outlined">
-              <template #icon><Icon name="add" /></template>
+              <template #leading><Icon name="add" /></template>
               {{ props.addLabel }}
             </Button>
-          </template>
-          <template #title>{{ props.addLabel }}</template>
-          <template #description>Select a location on the map and save.</template>
-          <template #content>
+          </DialogTrigger>
+          <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12" @interact-outside="preserveOutsideInteraction">
+            <DialogHeader>
+              <DialogTitle>{{ props.addLabel }}</DialogTitle>
+              <DialogDescription>Select a location on the map and save.</DialogDescription>
+            </DialogHeader>
             <LocationInput v-model="tempLocation" :operations="operations" :map-provider="mapProvider" />
-          </template>
-          <template #footer="{ setOpen }">
-            <div class="flex w-full justify-end gap-2">
-              <Button type="button" variant="text" @click="setOpen(false)">Cancel</Button>
-              <Button type="button" :disabled="!tempLocation" @click="saveAdded(setOpen)">Save</Button>
-            </div>
-          </template>
+            <DialogFooter>
+              <div class="flex w-full justify-end gap-2">
+                <Button type="button" variant="text" @click="close()">Cancel</Button>
+                <Button type="button" :disabled="!tempLocation" @click="saveAdded(close)">Save</Button>
+              </div>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
       </div>
       <div v-if="locations.length" class="flex flex-wrap gap-3">
         <div v-for="(item, index) in locations" :key="`${index}-${item.lat}-${item.lng}`" class="flex items-center gap-1">
-          <Dialog :disabled="props.disabled" @open="openEdit(item)" @close="tempLocation = undefined">
-            <template #trigger>
-              <Card color="surfaceContainerHigh" class="flex max-w-fit cursor-pointer flex-row items-center gap-2 px-3 py-2 text-sm tabular-nums">
+          <Dialog @update:open="(value) => value ? openEdit(item) : tempLocation = undefined" v-slot="{ close }">
+            <DialogTrigger as-child>
+              <Card as="button" v-bind="{ type: 'button' }" variant="filled" :disabled="props.disabled" :interactive="!props.disabled" class="bg-surface-container-high max-w-fit flex-row items-center gap-2 px-3 py-2 text-sm tabular-nums">
                 <Icon name="map-pin" />
                 <span>{{ item.lat }}, {{ item.lng }}</span>
               </Card>
-            </template>
-            <template #title>Edit location</template>
-            <template #description>Update the selected coordinates and save.</template>
-            <template #content>
+            </DialogTrigger>
+            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh] pe-12" @interact-outside="preserveOutsideInteraction">
+              <DialogHeader>
+                <DialogTitle>Edit location</DialogTitle>
+                <DialogDescription>Update the selected coordinates and save.</DialogDescription>
+              </DialogHeader>
               <LocationInput v-model="tempLocation" :operations="operations" :map-provider="mapProvider" />
-            </template>
-            <template #footer="{ setOpen }">
-              <div class="flex w-full justify-end gap-2">
-                <Button type="button" variant="text" @click="setOpen(false)">Cancel</Button>
-                <Button type="button" :disabled="!tempLocation" @click="saveEdited(index, setOpen)">Save</Button>
-              </div>
-            </template>
+              <DialogFooter>
+                <div class="flex w-full justify-end gap-2">
+                  <Button type="button" variant="text" @click="close()">Cancel</Button>
+                  <Button type="button" :disabled="!tempLocation" @click="saveEdited(index, close)">Save</Button>
+                </div>
+              </DialogFooter>
+            </DialogContent>
           </Dialog>
-          <Button
+          <IconButton
             v-if="!props.disabled"
             type="button"
-            kind="icon"
             variant="standard"
-            color="error"
+            tone="error"
             :ariaLabel="`Remove location ${index + 1}`"
             @click="removeAt(index)"
           >
-            <template #icon><Icon name="close" /></template>
-          </Button>
+            <Icon name="close" />
+          </IconButton>
         </div>
       </div>
       <p v-else class="text-sm text-on-surface-variant">{{ props.emptyLabel }}</p>

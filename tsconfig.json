@@ -7,6 +7,8 @@
     "resolvePackageJsonExports": true,
     "resolvePackageJsonImports": false,
     "paths": {
+      "@southneuhof/loom-m3": ["../loom-m3/src/index.ts"],
+      "@southneuhof/loom-m3/*": ["../loom-m3/src/*"],
       "@southneuhof/loom": [
         "./src/index.ts"
       ],
@@ -53,6 +55,7 @@
   ],
   "vueCompilerOptions": {
     "strictTemplates": true,
+    "dataAttributes": ["data-*"],
     "checkUnknownProps": true,
     "checkUnknownEvents": false,
     "checkUnknownDirectives": false,

@@ -9,21 +9,6 @@ import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
 import { defineResource } from '../../../resources/defineResource'
 
-vi.mock('../../base/Dialog.vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  return {
-    default: defineComponent({
-      setup(_, { slots }) {
-        const setOpen = () => {}
-        return () => h('div', [
-          h('div', { class: 'dialog-trigger' }, slots.trigger?.({ setOpen })),
-          h('div', { class: 'dialog-content' }, slots.content?.({ setOpen })),
-        ])
-      },
-    }),
-  }
-})
-
 vi.mock('../../core/Table.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return {
@@ -44,24 +29,6 @@ vi.mock('../../core/Table.vue', async () => {
             onClick: () => emit('row-click', record),
           }, record.name),
         ))
-      },
-    }),
-  }
-})
-
-vi.mock('../../base/Button.vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  return {
-    default: defineComponent({
-      inheritAttrs: false,
-      props: { disabled: Boolean },
-      emits: ['click'],
-      setup(props, { attrs, emit, slots }) {
-        return () => h('button', {
-          ...attrs,
-          disabled: props.disabled,
-          onClick: (event: MouseEvent) => emit('click', event),
-        }, slots.default?.())
       },
     }),
   }
@@ -112,15 +79,20 @@ function mountLookup(mountOptions: {
     }),
   }))
   app.use(FrameworkPlugin, { queryClient: mountOptions.queryClient ?? createFrameworkQueryClient({ retry: 0, staleTime: Infinity }) })
+  app.config.idPrefix = `lookup-${apps.length}`
   app.mount(host)
   apps.push(app)
+  const trigger = host.querySelector<HTMLButtonElement>('[data-slot="lookup-trigger"]')
+  trigger?.click()
+  const content = () => document.getElementById(trigger?.getAttribute('aria-controls') ?? '')
   return {
     host,
     model,
     setSearchParameters: (value: Record<string, unknown>) => { searchParameters.value = value },
-    display: () => host.querySelector('.dialog-trigger p')?.textContent,
-    row: (index: number) => host.querySelectorAll<HTMLButtonElement>('.lookup-row')[index]!,
-    save: () => [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Save'))!,
+    display: () => trigger?.textContent?.trim(),
+    content,
+    row: (index: number) => content()?.querySelectorAll<HTMLButtonElement>('.lookup-row')[index]!,
+    save: () => [...(content()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((button) => button.textContent?.includes('Save'))!,
   }
 }
 
@@ -193,7 +165,7 @@ describe('LookupInput selection labels', () => {
       signal: expect.any(AbortSignal),
     })
     expect(view.display()).toBe('Select')
-    expect(view.host.querySelector('.lookup-options')?.getAttribute('data-total')).toBe('2')
+    expect(view.content()?.querySelector('.lookup-options')?.getAttribute('data-total')).toBe('2')
   })
 
   it('cancels stale option loads when contextual search parameters change', async () => {
@@ -216,7 +188,7 @@ describe('LookupInput selection labels', () => {
     await flush()
 
     expect(firstSignal?.aborted).toBe(true)
-    expect(view.host.querySelector('.lookup-options .lookup-row')?.textContent).toBe('Option two')
+    expect(view.content()?.querySelector('.lookup-options .lookup-row')?.textContent).toBe('Option two')
   })
 
   it('emits selected multi records without scalar conversion', async () => {
@@ -225,6 +197,7 @@ describe('LookupInput selection labels', () => {
       multi: true,
     })
 
+    await flush()
     view.row(0).click()
     view.save().click()
     await flush()
@@ -258,6 +231,7 @@ describe('LookupInput selection labels', () => {
     const loadDetail = vi.fn(async () => options[0])
     const view = mountLookup({ model: null, loadDetail })
 
+    await flush()
     view.row(0).click()
     view.save().click()
     await flush()
@@ -336,6 +310,7 @@ describe('LookupInput selection labels', () => {
     const view = mountLookup({ model: 'one', loadDetail: () => detail.promise })
     await flush()
 
+    await flush()
     view.row(0).click()
     detail.resolve(options[0]!)
     await flush()

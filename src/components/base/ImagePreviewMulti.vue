@@ -3,8 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type PropType } from 
 import { twMerge } from 'tailwind-merge'
 import type { AssetValue } from '../../assets/contracts'
 import { useAssetAdapter } from '../../assets/provider'
-import Button from './Button.vue'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from './Dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, IconButton } from '@southneuhof/loom-m3'
 import Icon from './Icon.vue'
 
 type ImageSource = { url: string; thumbnail?: string; alt?: string }
@@ -95,7 +94,7 @@ onBeforeUnmount(() => {
       v-if="!props.disableControls && (currentImage?.thumbnail || currentImage?.url)"
       class="absolute flex h-full w-full flex-row items-center justify-center gap-2 rounded-xl bg-black/[12%] text-on-surface opacity-0 transition-opacity duration-100 hover:opacity-100"
     >
-      <Button @click="() => openDialog(currentIndex)" color="info" ariaLabel="Preview image"><Icon name="eye"></Icon></Button>
+      <IconButton variant="filled" @click="() => openDialog(currentIndex)" class="bg-info text-on-info" ariaLabel="Preview image"><Icon name="eye"></Icon></IconButton>
       <slot name="actions" />
     </div>
     <div
@@ -119,7 +118,7 @@ onBeforeUnmount(() => {
   <div v-if="invalidAssets" role="alert" class="text-sm text-error">Invalid asset value.</div>
 
   <Dialog v-model:open="isOpen">
-    <DialogContent class="flex max-h-[95vh] max-w-screen-lg items-center justify-center bg-transparent p-4 shadow-none">
+    <DialogContent class="flex w-full min-w-0 max-h-[95vh] max-w-screen-lg items-center justify-center bg-transparent p-4 shadow-none">
       <DialogTitle class="sr-only">Image preview</DialogTitle>
       <DialogDescription class="sr-only">Preview selected image.</DialogDescription>
       <div class="relative">
@@ -129,9 +128,9 @@ onBeforeUnmount(() => {
         <img v-if="currentImage?.url" class="h-full w-full rounded-xl object-scale-down" :src="currentImage.url" :alt="currentImage.alt ?? ''" />
         <div v-else class="flex h-[240px] w-[240px] items-center justify-center text-error">{{ currentImage?.invalid ? 'Invalid asset value.' : 'No image available.' }}</div>
         <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between">
-          <Button :disabled="currentIndex === 0" ariaLabel="Previous image" @click="prevImage"><Icon name="arrow-left-s"></Icon></Button>
+          <IconButton variant="filled" :disabled="currentIndex === 0" ariaLabel="Previous image" @click="prevImage"><Icon name="arrow-left-s"></Icon></IconButton>
           <span class="text-white">{{ images.length === 0 ? '0 / 0' : `${currentIndex + 1} / ${images.length}` }}</span>
-          <Button :disabled="currentIndex >= images.length - 1" ariaLabel="Next image" @click="nextImage"><Icon name="arrow-right-s"></Icon></Button>
+          <IconButton variant="filled" :disabled="currentIndex >= images.length - 1" ariaLabel="Next image" @click="nextImage"><Icon name="arrow-right-s"></Icon></IconButton>
         </div>
       </div>
     </DialogContent>

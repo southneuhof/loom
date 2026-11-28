@@ -107,6 +107,47 @@ describe('DialogForm close lifecycle', () => {
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
   })
 
+  it('keeps the form open for portaled editor and date-picker controls', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const definition = defineForm({
+      schema,
+      fields: { name: { renderer: 'text' } },
+      submit: async (value) => value,
+    })
+    const app = createApp({
+      render: () => h(DialogForm, {
+        ...definition,
+        title: 'Edit name',
+      }, {
+        trigger: () => h('button', 'Open editor'),
+      }),
+    })
+    app.use(FrameworkPlugin)
+    app.mount(host)
+    apps.push(app)
+
+    const dialog = () => document.querySelector('[role="dialog"][data-state="open"]')
+    const press = (target: HTMLElement) => target.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, pointerType: 'mouse',
+    }))
+    button('Open editor').click()
+    await frame()
+    expect(dialog()).not.toBeNull()
+
+    const portal = document.createElement('button')
+    document.body.append(portal)
+    for (const className of ['tox-tinymce-aux', 'dp__menu', 'dp__overlay']) {
+      portal.className = className
+      press(portal)
+      await frame()
+      expect(dialog()).not.toBeNull()
+    }
+
+    press(document.body)
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+  })
+
   it('keeps the parent draft when a controlled form reopens during its exit', async () => {
     const open = ref(false)
     const model = ref({ name: 'Parent value' })

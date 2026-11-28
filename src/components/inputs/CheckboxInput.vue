@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, useAttrs, watch } from 'vue'
+import { Checkbox as M3Checkbox } from '@southneuhof/loom-m3'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
+
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
   onToggle: {
@@ -35,6 +38,7 @@ const props = defineProps({
   ...commonProps,
 })
 
+const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 const modelValue = defineModel<boolean | 'Y' | 'N'>()
 if (modelValue.value === 'Y') modelValue.value = true
 else if (modelValue.value === 'N') modelValue.value = false
@@ -49,8 +53,9 @@ if (props.static)
     { immediate: true }
   )
 
-function handleClick() {
-  inputValue.value = !inputValue.value
+function setChecked(value: boolean | 'indeterminate') {
+  if (props.disabled || typeof value !== 'boolean') return
+  inputValue.value = value
   props.onToggle(inputValue.value)
   if (inputValue.value) props.onActive()
   else props.onDeactive()
@@ -61,13 +66,37 @@ watch(
   () => modelValue.value,
   (value) => (inputValue.value = value === true || value === 'Y')
 )
+const attrs = useAttrs()
+
+function nativeAttributes() {
+  const { class: _class, style: _style, id: _id, 'aria-describedby': _description, 'aria-invalid': _invalid, 'aria-required': _required, ...rest } = attrs
+  return rest
+}
 </script>
 
 <template>
-  <BaseInput v-bind="props" :label="''" v-slot="{ controlBindings }">
-    <div @click="handleClick" class="group/checkbox flex cursor-default flex-row items-center gap-2">
-      <input v-bind="controlBindings" type="checkbox" class="h-4 w-4 cursor-pointer rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" :checked="inputValue || checked" @change="handleClick" @click.stop />
-      <div v-if="label || description">{{ label || description }}</div>
+  <BaseInput
+    v-bind="props"
+    :label="''"
+    :class="attrs.class"
+    :style="attrs.style"
+    :id="attrs.id as string | undefined"
+    :ariaDescribedby="attrs['aria-describedby'] as string | undefined"
+    :ariaInvalid="attrs['aria-invalid'] as string | boolean | undefined"
+    :ariaRequired="attrs['aria-required'] as string | boolean | undefined"
+    single-message
+    v-slot="{ controlBindings }"
+    @validation:touch="emit('validation:touch')"
+  >
+    <div class="flex w-fit items-center gap-2" @click.stop>
+      <M3Checkbox
+        v-bind="{ ...nativeAttributes(), ...controlBindings }"
+        :model-value="inputValue || checked"
+        :label="attrs['aria-labelledby'] ? undefined : label || description"
+        :error="Boolean(error)"
+        @update:model-value="setChecked"
+      />
+      <span v-if="attrs['aria-labelledby'] && (label || description)">{{ label || description }}</span>
     </div>
   </BaseInput>
 </template>

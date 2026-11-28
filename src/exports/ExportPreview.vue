@@ -4,8 +4,15 @@ import { prepareDocument } from '@southneuhof/spool'
 import type { ExportControls, ExportOptions, ExportFormat } from './contracts'
 import type { ViewExportSnapshot } from './document'
 import ExportBody from './ExportBody.vue'
-import Dialog from '../components/base/Dialog.vue'
-import Button from '../components/base/Button.vue'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@southneuhof/loom-m3'
 const props = defineProps<{ snapshot?: ViewExportSnapshot<TRecord, TContext>; configuration: ExportOptions; controls: ExportControls; outputFormats?: readonly ExportFormat[]; documentTarget?: HTMLElement }>()
 const emit = defineEmits<{ error: [error: Error] }>()
 const open = defineModel<boolean>({ default: false })
@@ -64,20 +71,22 @@ onBeforeUnmount(() => { revision++; prepared?.dispose() })
       <ExportBody v-else :snapshot="snapshot" />
     </div>
   </div>
-  <Dialog v-model="open" class="max-w-6xl" close-on-outside-click close-on-escape>
-    <template #title>Pratinjau ekspor</template>
-    <template #description>{{ snapshot?.document.title ?? 'Dokumen ekspor' }}</template>
-    <template #content>
+  <Dialog v-model:open="open">
+    <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12">
+      <DialogHeader>
+        <DialogTitle>Pratinjau ekspor</DialogTitle>
+        <DialogDescription>{{ snapshot?.document.title ?? 'Dokumen ekspor' }}</DialogDescription>
+      </DialogHeader>
       <div v-if="sheets.length > 1" role="tablist" aria-label="Lembar kerja" class="flex gap-2">
         <button v-for="(sheet, index) in sheets" :id="`${panelId}-tab-${index}`" ref="tabButtons" :key="index" type="button" role="tab" :tabindex="selected === index ? 0 : -1" :aria-controls="panelId" :aria-selected="selected === index" class="rounded px-3 py-2" :class="selected === index ? 'bg-surface-container-high font-semibold' : ''" @keydown="navigateSheets" @click="showSheet(index)">{{ sheet.name }}</button>
       </div>
       <div :id="panelId" ref="previewHost" role="tabpanel" :aria-labelledby="sheets.length > 1 ? `${panelId}-tab-${selected}` : undefined" />
       <p v-if="previewError" role="alert">{{ previewError.message }}</p>
       <p v-if="controls.error" role="alert">{{ controls.error.message }}</p>
-    </template>
-    <template #footer>
-      <Button v-if="controls.formats.includes('pdf') && (!outputFormats || outputFormats.includes('pdf'))" variant="outlined" :disabled="controls.disabled" @click="controls.printPdf">Cetak / Simpan PDF</Button>
-      <Button v-if="controls.formats.includes('xlsx') && (!outputFormats || outputFormats.includes('xlsx'))" :disabled="controls.disabled" @click="controls.downloadXlsx">Unduh Excel</Button>
-    </template>
+      <DialogFooter>
+        <Button v-if="controls.formats.includes('pdf') && (!outputFormats || outputFormats.includes('pdf'))" variant="outlined" :disabled="controls.disabled" @click="controls.printPdf">Cetak / Simpan PDF</Button>
+        <Button v-if="controls.formats.includes('xlsx') && (!outputFormats || outputFormats.includes('xlsx'))" :disabled="controls.disabled" @click="controls.downloadXlsx">Unduh Excel</Button>
+      </DialogFooter>
+    </DialogContent>
   </Dialog>
 </template>

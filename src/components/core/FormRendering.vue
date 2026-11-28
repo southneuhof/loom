@@ -19,8 +19,15 @@ import type { RuntimeFormField } from '../../forms/definitionTypes'
 import { formArrayContextKey } from '../../forms/arrayField'
 import type { FormSession } from '../../forms/useFormSession'
 import { useRendererRegistry } from '../../renderers/registry'
-import Button from '../base/Button.vue'
-import Dialog from '../base/Dialog.vue'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@southneuhof/loom-m3'
 import BaseInput from '../inputs/BaseInput.vue'
 import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
@@ -35,7 +42,7 @@ const props = new Proxy(rendering.configuration, {
   get: (_target, key) => Reflect.get(rendering.configuration, key),
 })
 const session = rendering.session
-defineSlots<FormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
+const slots = defineSlots<FormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
 const attrs = useAttrs()
 const attrsRevision = ref(0)
 const fieldModels = new Map<string, WritableComputedRef<unknown>>()
@@ -111,8 +118,25 @@ function fieldDisabled(field: RuntimeFormField<TInput, TKeys>): boolean {
   return props.disabled === true || submitting.value || submitPending.value || typeof field.behavior?.derived === 'function' || field.props.disabled === true
 }
 
+function isChoiceGroup(field: RuntimeFormField<TInput, TKeys>): boolean {
+  return !slots[`input:${field.key}`] && (field.renderer === 'radio' || field.renderer === 'checkbox-group')
+}
+
+function fieldLabelId(field: RuntimeFormField<TInput, TKeys>): string {
+  return `${fieldId(field)}-label`
+}
+
 function rendererProps(field: RuntimeFormField<TInput, TKeys>): Readonly<Record<string, unknown>> {
   if (field.renderer === 'table') return { ...field.props, field: field.key, label: field.label, context: field.props.context ?? props.context }
+  if (isChoiceGroup(field)) {
+    return { ...field.props, label: undefined, 'aria-labelledby': field.props['aria-labelledby'] ?? fieldLabelId(field) }
+  }
+  if (field.renderer === 'switch' || field.renderer === 'checkbox') {
+    return { ...field.props, 'aria-labelledby': field.props['aria-labelledby'] ?? fieldLabelId(field) }
+  }
+  if (field.renderer === 'text' || field.renderer === 'textarea' || field.renderer === 'password' || field.renderer === 'select') {
+    return { ...field.props, label: undefined }
+  }
   if (field.renderer !== 'lookup') return field.props
   if (Object.hasOwn(field.props, 'context') || props.context === undefined) return field.props
   return { ...field.props, context: props.context }
@@ -241,10 +265,15 @@ function reset(): void {
 
         <div class="grid grid-cols-12 gap-x-4 gap-y-5">
           <div v-for="field in group.fields" :key="field.key" class="is-form-field flex min-w-0 flex-col gap-2" :style="{ gridColumn: `span ${fieldSpan(field)} / span ${fieldSpan(field)}` }">
-            <label :for="fieldId(field)" class="text-sm font-medium leading-5 text-on-surface">
+            <component
+              :is="isChoiceGroup(field) ? 'span' : 'label'"
+              :id="fieldLabelId(field)"
+              :for="isChoiceGroup(field) ? undefined : fieldId(field)"
+              class="text-sm font-medium leading-5 text-on-surface"
+            >
               {{ field.label }}
               <span v-if="field.required" class="text-error" aria-hidden="true">*</span>
-            </label>
+            </component>
 
             <BaseInput
               v-if="$slots[`input:${field.key}`]"
@@ -300,12 +329,16 @@ function reset(): void {
       </slot>
     </template>
   </form>
-  <Dialog :model-value="!!confirmation" @update:model-value="open => { if (!open) session.settleConfirmation(false) }">
-    <template #title>{{ confirmation?.title }}</template>
-    <template #description>{{ confirmation?.message }}</template>
-    <template #footer>
-      <Button type="button" variant="text" @click="session.settleConfirmation(false)">Cancel</Button>
-      <Button type="button" @click="session.settleConfirmation(true)">Continue</Button>
-    </template>
+  <Dialog :open="!!confirmation" @update:open="open => { if (!open) session.settleConfirmation(false) }">
+    <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12">
+      <DialogHeader>
+        <DialogTitle>{{ confirmation?.title }}</DialogTitle>
+        <DialogDescription>{{ confirmation?.message }}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button type="button" variant="text" @click="session.settleConfirmation(false)">Cancel</Button>
+        <Button type="button" @click="session.settleConfirmation(true)">Continue</Button>
+      </DialogFooter>
+    </DialogContent>
   </Dialog>
 </template>

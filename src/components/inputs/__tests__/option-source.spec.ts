@@ -25,10 +25,10 @@ describe('explicit option sources', () => {
     await mounted.flush()
     expect(mounted.model.value).toBe(false)
     expect(touch).not.toHaveBeenCalled()
-    mounted.host.querySelectorAll<HTMLElement>('.group\\/radio')[1]?.click()
+    mounted.host.querySelectorAll<HTMLElement>('[role="radio"]')[1]?.click()
     await mounted.flush()
     expect(mounted.model.value).toBe(true)
-    mounted.host.querySelectorAll<HTMLElement>('.group\\/radio')[0]?.click()
+    mounted.host.querySelectorAll<HTMLElement>('[role="radio"]')[0]?.click()
     await mounted.flush()
     expect(mounted.model.value).toBe(false)
     expect(touch).toHaveBeenCalledTimes(2)
@@ -126,19 +126,19 @@ describe('explicit option sources', () => {
     const b = { id: 2, name: 'B' }
     const c = { id: 3, name: 'C' }
     const mounted = mountInput(CheckboxGroupInput, { model: [a, b], props: { data: [a, b, c] } })
-    const inputs = mounted.host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')
+    const inputs = mounted.host.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')
 
-    inputs[2].parentElement!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    inputs[2].dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await mounted.flush()
     expect(mounted.model.value).toEqual([a, b, c])
 
-    inputs[0].parentElement!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    inputs[0].dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await mounted.flush()
     expect(mounted.model.value).toEqual([b, c])
 
     mounted.model.value = [a]
     await mounted.flush()
-    inputs[2].parentElement!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    inputs[2].dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await mounted.flush()
     expect(mounted.model.value).toEqual([a, c])
     mounted.cleanup()
@@ -150,7 +150,7 @@ describe('explicit option sources', () => {
       model: [existing],
       props: { data: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }], uniqueIDAs: 'choiceId' },
     })
-    mounted.host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1].parentElement!
+    mounted.host.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')[1]
       .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await mounted.flush()
     expect(mounted.model.value).toEqual([existing, { name: 'B', choiceId: 2 }])
@@ -225,7 +225,7 @@ describe('explicit option sources', () => {
     expect(mounted.model.value).toBeUndefined()
     expect(touch).not.toHaveBeenCalled()
 
-    mounted.host.querySelector<HTMLElement>('.group\\/radio')?.click()
+    mounted.host.querySelector<HTMLElement>('[role="radio"]')?.click()
     await mounted.flush()
     expect(mounted.model.value).toBe('south')
     expect(touch).toHaveBeenCalledOnce()

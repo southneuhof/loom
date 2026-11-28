@@ -41,11 +41,6 @@ vi.mock('../../inputs/SearchBox.vue', async () => {
   }
 })
 
-vi.mock('../../base/Tooltip.vue', async () => {
-  const { defineComponent } = await import('vue')
-  return { default: defineComponent({ setup(_, { slots }) { return () => slots.trigger?.({}) } }) }
-})
-
 vi.mock('../../base/Icon.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return { default: defineComponent({ render: () => h('span') }) }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { z } from 'zod/v4'
 import { FrameworkPlugin } from '../../../adapters/plugin'
@@ -71,6 +71,7 @@ describe('TableInput row editor', () => {
 
     expect(rows.value).toEqual([{ id: 'one', name: 'Changed first' }, second])
     expect(host.textContent).toContain('Changed first')
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
 
     host.querySelectorAll<HTMLButtonElement>('[aria-label="Edit row"]')[1]!.click()
     await frame()

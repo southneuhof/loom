@@ -28,7 +28,7 @@ export interface BuiltInFormRendererComponents {
   time: typeof import('../components/inputs/TimeInput.vue').default
   checkbox: typeof import('../components/inputs/CheckboxInput.vue').default
   'checkbox-group': typeof import('../components/inputs/CheckboxGroupInput.vue').default
-  switch: typeof import('../components/inputs/Switch.vue').default
+  switch: typeof import('../components/inputs/SwitchInput.vue').default
   file: typeof import('../components/inputs/FileInput.vue').default
   image: typeof import('../components/inputs/ImageInput.vue').default
   tag: typeof import('../components/inputs/TagInput.vue').default

@@ -6,8 +6,7 @@ import { useFileManager } from '../../../../file-manager/provider'
 import { commonProps } from '../../../inputs/commonprops'
 import { useAssetAdapter } from '../../../../assets/provider'
 import BaseInput from '../../../inputs/BaseInput.vue'
-import Dialog from '../../../base/Dialog.vue'
-import Button from '../../../base/Button.vue'
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3'
 import AssetPicker from '../../../../file-manager/AssetPicker.vue'
 
 const props = defineProps({ ...commonProps, multi: Boolean })
@@ -89,9 +88,13 @@ const label = computed(() => selected.value.map((asset) => asset.name).join(', '
 
 <template>
   <BaseInput v-bind="props" :error="error || props.error" v-slot="{ controlBindings }">
-    <Dialog>
-      <template #trigger><Button v-bind="controlBindings" type="button" :disabled="props.disabled">{{ label }}</Button></template>
-      <template #content="{ setOpen }"><AssetPicker @select="async (asset) => { await select(asset); setOpen(false) }" @cancel="setOpen(false)" /></template>
+    <Dialog v-slot="{ close }">
+      <DialogTrigger as-child><Button v-bind="controlBindings" type="button" :disabled="props.disabled">{{ label }}</Button></DialogTrigger>
+      <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12">
+        <DialogTitle class="sr-only">Choose file</DialogTitle>
+        <DialogDescription class="sr-only">Choose an asset from the file manager.</DialogDescription>
+        <AssetPicker @select="async (asset) => { await select(asset); close() }" @cancel="close()" />
+      </DialogContent>
     </Dialog>
   </BaseInput>
 </template>

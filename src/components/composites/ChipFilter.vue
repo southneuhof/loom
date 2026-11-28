@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
-import Chip from '@southneuhof/loom/components/base/Chip.vue'
+import { Chip, ChipGroup } from '@southneuhof/loom-m3'
 
 const modelValue = defineModel()
 
@@ -25,16 +25,15 @@ function select(itemId: string) {
 </script>
 
 <template>
-  <div class="flex flex-row items-center gap-2">
+  <ChipGroup>
     <Chip
       v-for="item in props.items"
       :key="item.id"
-      class="cursor-pointer"
-      @click="select(item.id)"
-      color="primary"
-      :variant="modelValue == item.id ? 'tonal' : 'outline'"
+      variant="filter"
+      :selected="modelValue == item.id"
+      @update:selected="select(item.id)"
     >
       {{ item.label }}
     </Chip>
-  </div>
+  </ChipGroup>
 </template>

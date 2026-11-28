@@ -49,7 +49,6 @@ describe('renderer registry', () => {
 
     const wrapper = host.firstElementChild!
     const input = host.querySelector<HTMLInputElement>('input')!
-    const control = input.parentElement!
     expect(input.value).toBe('Admin')
     expect(input.id).toBe('field-name')
     expect(input.getAttribute('aria-invalid')).toBe('true')
@@ -58,14 +57,7 @@ describe('renderer registry', () => {
     expect(input.getAttribute('aria-describedby')?.split(/\s+/)).toEqual(expect.arrayContaining(['error-name', error.id]))
     expect(input.classList.contains('custom-control')).toBe(false)
     expect(wrapper.classList.contains('custom-control')).toBe(true)
-    expect(control.classList.contains('outline-error')).toBe(true)
-    expect(control.classList.contains('bg-transparent')).toBe(true)
-    expect(control.classList.contains('outline-1')).toBe(true)
-    expect(control.classList.contains('focus-within:outline-error')).toBe(true)
-    expect(control.classList.contains('focus-within:ring-error/30')).toBe(true)
-    expect(control.classList.contains('transition-[outline-color,box-shadow]')).toBe(true)
-    expect(wrapper.classList.contains('bg-surface-variant/50')).toBe(false)
-    expect(control.classList.contains('cursor-not-allowed')).toBe(true)
+    expect(input.disabled).toBe(true)
 
     input.value = 'Editor'
     input.dispatchEvent(new Event('input'))

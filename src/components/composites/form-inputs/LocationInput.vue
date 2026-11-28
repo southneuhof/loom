@@ -1,6 +1,16 @@
 <script setup lang="ts">
-import Popover from '../../base/Popover.vue'
-import Tooltip from '../../base/Tooltip.vue'
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+  cn,
+} from '@southneuhof/loom-m3'
+import { menuItem, menuStack } from '@southneuhof/loom-m3/lib/menu-classes'
+import { preserveOutsideInteraction } from '../../outsideInteraction'
 import OpenStreetMap from '../../utils/OpenStreetMap.vue'
 import { GoogleMap, Marker } from 'vue3-google-map'
 import { computed, onBeforeUnmount, onMounted, ref, watch, useAttrs, useId, type InputHTMLAttributes, type PropType } from 'vue'
@@ -9,7 +19,7 @@ import { commonProps } from '../../inputs/commonprops'
 import SearchBox from '../../inputs/SearchBox.vue'
 import BaseInput from '../../inputs/BaseInput.vue'
 import Icon from '../../base/Icon.vue'
-import Spinner from '../../base/Spinner.vue'
+import Loader from '../../base/Loader.vue'
 
 const props = defineProps({
   ...commonProps,
@@ -24,6 +34,13 @@ const searchOpen = ref(false)
 const searching = ref(false)
 const activePrediction = ref(-1)
 const searchAnchor = ref<HTMLDivElement>()
+
+function guardSearchOutside(event: CustomEvent<{ originalEvent: Event }>) {
+  const target = event.detail.originalEvent.target
+  if (target instanceof Node && searchAnchor.value?.contains(target)) event.preventDefault()
+  preserveOutsideInteraction(event)
+}
+
 const resultsId = useId()
 
 function searchBindings(): InputHTMLAttributes {
@@ -300,47 +317,52 @@ onBeforeUnmount(() => {
         <div />
       </div>
       <div class="absolute inset-x-3 top-3 z-[1000] sm:right-auto sm:w-[min(28rem,calc(100%-1.5rem))]">
-        <Popover v-model="searchOpen" anchor match-width content-class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto w-full">
-          <template #trigger>
+        <Popover v-model:open="searchOpen">
+          <PopoverAnchor as-child>
             <div ref="searchAnchor" class="map-search relative w-full rounded-full text-on-surface">
-              <SearchBox v-model="query" v-bind="{ ...controlBindings, ...searchBindings() }" :debounced="false" :placeholder="searchPlaceholder" class="w-full rounded-full" />
+              <SearchBox v-model="query" v-bind="{ ...controlBindings, ...searchBindings() }" :debounced="false" :clearable="false" :placeholder="searchPlaceholder" class="pe-22" />
               <div class="absolute inset-y-0 right-1 flex items-center">
-                <Tooltip v-if="modelValue">
-                  <template #trigger>
-                    <button type="button" class="map-tool" aria-label="Clear location" :disabled="props.disabled" @click="clearLocation">
-                      <Icon name="close" />
-                    </button>
-                  </template>
-                  <template #content>Clear location</template>
-                </Tooltip>
-                <Tooltip>
-                  <template #trigger>
-                    <button type="button" class="map-tool" aria-label="Use current location" :disabled="props.disabled || loading" @click="getCurrentLocation">
-                      <Icon name="crosshair" />
-                    </button>
-                  </template>
-                  <template #content>Use current location</template>
-                </Tooltip>
+                <TooltipProvider v-if="modelValue" :delay-duration="300">
+                  <Tooltip>
+                    <TooltipTrigger as-child>
+                      <button type="button" class="map-tool" aria-label="Clear location" :disabled="props.disabled" @click="clearLocation">
+                        <Icon name="close" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Clear location</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                <TooltipProvider :delay-duration="300">
+                  <Tooltip>
+                    <TooltipTrigger as-child>
+                      <button type="button" class="map-tool" aria-label="Use current location" :disabled="props.disabled || loading" @click="getCurrentLocation">
+                        <Icon name="crosshair" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Use current location</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
             </div>
-          </template>
-          <template #content>
+          </PopoverAnchor>
+          <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto w-full" align="start" :side-offset="4" @open-auto-focus.prevent @close-auto-focus.prevent @interact-outside="guardSearchOutside">
             <div v-if="searching" role="status" class="flex min-h-24 flex-col items-center justify-center gap-2 px-4 py-5 text-center text-sm text-muted">
-              <Spinner class="h-5 !min-h-0 w-5" />
+              <Loader size="sm" />
               <span>Searching...</span>
             </div>
             <div v-else-if="!predictions.length && !error" role="status" class="flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-5 text-center text-sm">
               <span>No results</span>
               <span class="text-muted">Try another place or address.</span>
             </div>
-            <div v-else-if="predictions.length" :id="resultsId" role="listbox" aria-label="Location search results" class="flex flex-col">
+            <div v-else-if="predictions.length" :id="resultsId" role="listbox" aria-label="Location search results" :class="menuStack">
               <button
                 v-for="(prediction, index) in predictions"
                 v-bind="{ id: resultsId + '-' + index, role: 'option', 'aria-selected': activePrediction === index }"
                 :key="prediction.id"
                 type="button"
                 tabindex="-1"
-                class="location-result flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left"
+                :class="cn(menuItem, 'w-full text-left')"
+                :data-highlighted="activePrediction === index ? '' : undefined"
                 @pointerdown.prevent
                 @pointermove="activePrediction = index"
                 @click="selectPrediction(prediction)"
@@ -352,7 +374,7 @@ onBeforeUnmount(() => {
                 </span>
               </button>
             </div>
-          </template>
+          </PopoverContent>
         </Popover>
         <div v-if="error" role="alert" class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-surface px-3 py-2 text-sm text-on-surface shadow-md">
           <span>{{ error.message }}</span>
@@ -393,18 +415,6 @@ onBeforeUnmount(() => {
 .map-search:focus-within {
   background: rgb(var(--md-sys-color-on-surface) / 6%);
 }
-.map-search :deep(input) {
-  min-width: 0;
-  padding-right: 88px;
-  color: inherit;
-}
-.map-search :deep(input::placeholder) {
-  color: inherit;
-  opacity: 0.75;
-}
-.map-search :deep(.text-primary) {
-  color: inherit;
-}
 @media (prefers-reduced-transparency: reduce) {
   .map-top-shade {
     background: rgb(var(--md-sys-color-surface));
@@ -413,46 +423,9 @@ onBeforeUnmount(() => {
     backdrop-filter: none;
   }
 }
-:global(.location-search-results .location-result:hover),
-:global(.location-search-results .location-result[aria-selected='true']) {
-  background: rgb(var(--md-sys-color-on-surface) / 6%);
-}
-:global([data-state]:has(> .location-search-results)) {
-  transform-origin: var(--reka-popover-content-transform-origin);
-}
-:global([data-state='open']:has(> .location-search-results)) {
-  animation: location-popover-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-:global([data-state='closed']:has(> .location-search-results)) {
-  animation: location-popover-out 120ms ease-in both;
-}
-@keyframes location-popover-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes location-popover-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .map-search,
-  :global(.location-search-results .location-result) {
+  .map-search {
     transition: none;
-  }
-  :global([data-state]:has(> .location-search-results)) {
-    animation: none;
   }
 }
 .map-tool {

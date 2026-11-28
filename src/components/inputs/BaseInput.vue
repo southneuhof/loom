@@ -45,6 +45,8 @@ const props = defineProps({
     required: false,
     default: undefined,
   },
+  groupLabel: Boolean,
+  singleMessage: Boolean,
   disabled: Boolean,
   required: Boolean,
 })
@@ -59,6 +61,8 @@ const attrs = useAttrs()
 const inputId = useId()
 const helperId = `${inputId}-helper`
 const errorId = `${inputId}-error`
+const supportingId = `${inputId}-supporting`
+const combinedMessage = () => props.singleMessage && Boolean(props.helperMessage && props.error)
 
 function wrapperAttributes(): Record<string, unknown> {
   return Object.fromEntries(
@@ -78,8 +82,7 @@ function controlBindings(): BaseInputControlBindings {
     : []
   const ids = [
     ...describedBy,
-    props.helperMessage ? helperId : undefined,
-    props.error ? errorId : undefined,
+    ...(combinedMessage() ? [supportingId] : [props.helperMessage ? helperId : undefined, props.error ? errorId : undefined]),
   ].filter((id): id is string => id !== undefined)
   const uniqueIds = [...new Set(ids)]
 
@@ -104,16 +107,28 @@ function onFocusOut(event: FocusEvent) {
 <template>
   <div v-bind="wrapperAttributes()" ref="containerRef" @focusout="onFocusOut" :class="`${twMerge(`flex flex-col gap-2`, $attrs.class as string)}`">
     <div v-if="props.label || $slots.label" class="text-sm font-medium">
-      <label v-if="props.label" :for="controlBindings().id" class="text-sm font-medium">
+      <component
+        v-if="props.label"
+        :is="groupLabel ? 'span' : 'label'"
+        :id="groupLabel ? `${controlBindings().id}-label` : undefined"
+        :for="groupLabel ? undefined : controlBindings().id"
+        class="text-sm font-medium"
+      >
         <template v-if="!$slots.label">
           {{ props.label }}
           <span v-if="required" class="text-error">*</span>
         </template>
         <slot v-else name="label"></slot>
-      </label>
+      </component>
     </div>
     <slot :control-bindings="controlBindings()"></slot>
-    <p v-if="props.helperMessage" :id="helperId" class="text-sm text-on-surface/[67%]">{{ props.helperMessage }}</p>
-    <p v-if="props.error" :id="errorId" role="alert" class="text-sm leading-5 text-error">{{ props.error }}</p>
+    <div v-if="combinedMessage()" :id="supportingId" class="flex flex-col gap-2">
+      <p class="text-sm text-on-surface/67">{{ props.helperMessage }}</p>
+      <p role="alert" class="text-sm leading-5 text-error">{{ props.error }}</p>
+    </div>
+    <template v-else>
+      <p v-if="props.helperMessage" :id="helperId" class="text-sm text-on-surface/[67%]">{{ props.helperMessage }}</p>
+      <p v-if="props.error" :id="errorId" role="alert" class="text-sm leading-5 text-error">{{ props.error }}</p>
+    </template>
   </div>
 </template>

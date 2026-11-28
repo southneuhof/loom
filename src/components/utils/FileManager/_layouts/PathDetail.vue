@@ -3,7 +3,8 @@ import { watch } from 'vue'
 import type { ManagedAsset } from '../../../../file-manager/contracts'
 import { useFileManager } from '../../../../file-manager/provider'
 import { useDirectoryList } from '../../../../file-manager/useDirectoryList'
-import Button from '../../../base/Button.vue'
+import { IconButton } from '@southneuhof/loom-m3'
+import Icon from '../../../base/Icon.vue'
 
 const props = defineProps<{ folder: ManagedAsset; ancestry?: ManagedAsset[] }>()
 const selected = defineModel<ManagedAsset | undefined>('selected')
@@ -28,7 +29,9 @@ watch(() => props.folder.id, load, { immediate: true })
     <div v-else class="grid gap-2">
       <div v-for="asset in assets" :key="asset.id" class="flex items-center justify-between rounded-lg p-3 outline outline-1 outline-outline/[24%]">
         <button type="button" class="flex-1 text-left" @click="asset.kind === 'folder' ? emit('navigate', asset) : selected = asset">{{ asset.name }}</button>
-        <Button v-if="provider.operations.remove" kind="icon" color="error" @click="remove(asset)">Hapus</Button>
+        <IconButton v-if="provider.operations.remove" variant="filled" tone="error" :ariaLabel="`Hapus ${asset.name}`" @click="remove(asset)">
+          <Icon name="delete-bin" />
+        </IconButton>
       </div>
     </div>
   </section>

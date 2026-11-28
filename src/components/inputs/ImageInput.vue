@@ -8,12 +8,21 @@ import { useFileObjectUrls } from './useFileObjectUrls'
 import ImagePreview from '@southneuhof/loom/components/base/ImagePreview.vue'
 import Draggable from 'vuedraggable'
 import BaseInput from './BaseInput.vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Chip from '@southneuhof/loom/components/base/Chip.vue'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  IconButton,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+} from '@southneuhof/loom-m3'
+import StatusChip from '../base/StatusChip.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Spinner from '@southneuhof/loom/components/base/Spinner.vue'
-import Popover from '@southneuhof/loom/components/base/Popover.vue'
-import { Dialog, DialogContent } from '@southneuhof/loom/components/base/Dialog/index'
+import Loader from '@southneuhof/loom/components/base/Loader.vue'
 import type { ManagedAsset } from '../../file-manager/contracts'
 import { useOptionalFileManager } from '../../file-manager/provider'
 
@@ -66,7 +75,6 @@ const invalidModel = controller.invalidModel
 const pending = controller.pending
 const pendingCount = controller.pendingCount
 const values = controller.values
-const sourcePopoverOpen = ref(false)
 const fileManagerOpen = ref(false)
 const isAssetMode = computed(() => mode.value === 'asset')
 const canAddImage = computed(() => {
@@ -102,13 +110,11 @@ function handleDragOver(event: DragEvent): void {
 
 function openDevicePicker(): void {
   if (props.disabled || controller.invalidModel.value || !canAddImage.value) return
-  sourcePopoverOpen.value = false
   acquisition.openPicker()
 }
 
 function openFileManager(): void {
   if (props.disabled || invalidModel.value || !fileManager || !isAssetMode.value || !canAddImage.value) return
-  sourcePopoverOpen.value = false
   fileManagerOpen.value = true
 }
 
@@ -142,7 +148,7 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
             <div class="font-bold text-tertiary">Upload image</div>
             <div class="text-sm text-muted">Maximum file size {{ maxFileSize }} MB</div>
             <div v-if="props.limit !== undefined" class="text-sm text-muted">Up to {{ props.limit }} images</div>
-            <div v-if="props.additionalInfo" class="mt-2"><Chip color="info">{{ props.additionalInfo }}</Chip></div>
+            <div v-if="props.additionalInfo" class="mt-2"><StatusChip color="info">{{ props.additionalInfo }}</StatusChip></div>
           </div>
           <div v-else class="font-semibold text-tertiary">{{ imageRows.length }} {{ imageRows.length === 1 ? 'image' : 'images' }} selected</div>
         </div>
@@ -150,15 +156,15 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
           <Draggable v-if="imageRows.length" v-model="imageRows" :move="allowMove" item-key="id" class="flex flex-row items-center gap-4">
             <template #item="{ element, index }">
               <div
-                class="overlay w-fit cursor-move rounded-xl after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active"
+                class="m3-state-layer w-fit cursor-move rounded-xl"
                 @dragover="handleDragOver"
                 @drop="handleDrop"
               >
                 <ImagePreview :image-u-r-l="element.value.kind === 'file' ? previewUrl(element.value) : undefined" :thumbnail-u-r-l="element.value.kind === 'file' ? previewUrl(element.value) : undefined" :asset="element.value.kind === 'asset' ? element.value.asset : undefined" class="h-40 w-40">
                   <template #actions>
-                    <Button color="error" kind="icon" ariaLabel="Remove image" :disabled="props.disabled || invalidModel" type="button" @click="controller.remove(element.id)">
-                      <template #icon><Icon name="delete-bin" /></template>
-                    </Button>
+                    <IconButton variant="filled" tone="error" ariaLabel="Remove image" :disabled="props.disabled || invalidModel" type="button" @click="controller.remove(element.id)">
+                      <Icon name="delete-bin" />
+                    </IconButton>
                   </template>
                   <template #image-description>{{ element.value.kind === 'file' ? element.value.file.name : element.value.asset.name }}</template>
                 </ImagePreview>
@@ -166,21 +172,23 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
             </template>
           </Draggable>
           <div v-for="row in rows.filter((item) => item.kind === 'pending')" :key="row.id" v-bind="{ 'data-testid': 'file-upload-progress' }" class="relative flex h-40 w-40 flex-col items-center justify-center gap-2 rounded-xl outline-dashed outline-2 outline-outline">
-            <Spinner />
+            <Loader />
             <p role="status" aria-live="polite" class="text-xs">{{ row.stage === 'uploading' ? 'Uploading...' : 'Processing...' }}</p>
             <span v-if="progressPercentage(row.progress) != null" class="text-xs">{{ progressPercentage(row.progress) }}%</span>
-            <Button type="button" kind="icon" color="error" ariaLabel="Remove pending image" :disabled="props.disabled" @click="controller.remove(row.id)">
-              <template #icon><Icon name="delete-bin" /></template>
-            </Button>
+            <IconButton variant="filled" type="button" tone="error" ariaLabel="Remove pending image" :disabled="props.disabled" @click="controller.remove(row.id)">
+              <Icon name="delete-bin" />
+            </IconButton>
           </div>
-          <Popover v-if="canAddImage && (multi || rows.length === 0)" v-model="sourcePopoverOpen" contentClass="p-0">
-            <template #trigger>
+          <Menu v-if="canAddImage && (multi || rows.length === 0)">
+            <MenuTrigger as-child :disabled="props.disabled || invalidModel">
               <button
                 ref="dropZone"
                 type="button"
                 :disabled="props.disabled || invalidModel"
-                class="overlay relative flex h-40 w-40 items-center justify-center rounded-xl outline-dashed outline-2 outline-outline-variant after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active"
-                :class="{ 'after:bg-primary-drag after:opacity-100 outline-primary/[33%]': isOverDropZone }"
+                aria-label="Choose image source"
+                class="m3-state-layer relative flex h-40 w-40 items-center justify-center rounded-xl outline-dashed outline-2 outline-outline-variant"
+                :data-dragging="isOverDropZone"
+                :class="{ 'outline-primary/[33%] [--md-state-layer-color:var(--md-sys-color-primary)]': isOverDropZone }"
                 @dragover="handleDragOver"
               >
                 <Icon name="image-add" size="2xl" class="text-on-surface" />
@@ -188,20 +196,18 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
                 <div v-if="pending" class="absolute h-40 w-40 rounded-xl bg-surface-container-high/50" />
                 </div>
               </button>
-            </template>
-            <template #content>
-              <div class="flex flex-col">
-                <button type="button" :disabled="props.disabled || !canAddImage" class="overlay flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active" @click="openDevicePicker">
-                  <Icon name="upload-cloud" size="sm" />
-                  <span>Upload from device</span>
-                </button>
-                <button v-if="fileManager && isAssetMode" type="button" :disabled="props.disabled || !canAddImage" class="overlay flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active" @click="openFileManager">
-                  <Icon name="folder-2" size="sm" />
-                  <span>Choose from file manager</span>
-                </button>
-              </div>
-            </template>
-          </Popover>
+            </MenuTrigger>
+            <MenuContent align="start" :side-offset="4">
+              <MenuItem :disabled="props.disabled || !canAddImage" @select="openDevicePicker">
+                <template #leading><Icon name="upload-cloud" size="sm" /></template>
+                Upload from device
+              </MenuItem>
+              <MenuItem v-if="fileManager && isAssetMode" :disabled="props.disabled || !canAddImage" @select="openFileManager">
+                <template #leading><Icon name="folder-2" size="sm" /></template>
+                Choose from file manager
+              </MenuItem>
+            </MenuContent>
+          </Menu>
           <input
             v-bind="{ ...controlAttrs, ...controlBindings, required: false }"
             ref="fileInput"
@@ -218,7 +224,9 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
     </div>
   </BaseInput>
   <Dialog v-if="fileManager && isAssetMode" v-model:open="fileManagerOpen">
-    <DialogContent class="flex h-[60vh] max-w-[60vw] flex-col">
+    <DialogContent class="flex h-[60vh] w-full min-w-0 max-w-[60vw] flex-col">
+      <DialogTitle class="sr-only">Choose image</DialogTitle>
+      <DialogDescription class="sr-only">Choose an asset from the file manager.</DialogDescription>
       <AssetPicker :accept="(asset) => asset.kind === 'file' && !!asset.mimeType?.startsWith('image/')" @select="selectFileManagerAsset" @cancel="fileManagerOpen = false" />
     </DialogContent>
   </Dialog>

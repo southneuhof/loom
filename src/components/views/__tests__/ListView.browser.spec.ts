@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+import { page } from 'vitest/browser'
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { z } from 'zod'
@@ -7,6 +8,7 @@ import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
 import type { CollectionLoadContext, CollectionResult, CollectionSlotProps, QueryLocationAdapter, QueryValues, TableProps } from '../../../contracts'
 import type { ListViewActions } from '../../../contracts/views'
+import toolbarStyles from './ListView.browser.css?inline'
 
 type Role = { name: string }
 type RoleQuery = { page?: number; limit?: number } & Record<string, unknown>
@@ -28,6 +30,52 @@ afterEach(() => {
 })
 
 describe('ListView collection presentation', () => {
+  it('keeps the search and toolbar buttons in one row at desktop and mobile widths', async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+    onTestFinished(() => page.viewport(viewport.width, viewport.height))
+    const host = document.createElement('div')
+    const style = document.createElement('style')
+    style.textContent = toolbarStyles
+    document.body.append(style, host)
+    const table: TableProps<Role, RoleQuery> = {
+      namespace: 'browser-list-view-toolbar',
+      schema: z.object({ name: z.string() }),
+      columns: { name: { label: 'Name' } },
+      data: [{ name: 'Administrator' }],
+    }
+    const app = createApp(defineComponent({
+      setup: () => () => h(ListView, {
+        title: 'Roles',
+        table,
+        export: { formats: ['xlsx'] },
+        filters: {
+          schema: z.object({ status: z.string() }),
+          fields: { status: { label: 'Status', renderer: 'text' } },
+          queryKeys: ['status'],
+          toDraft: query => typeof query.status === 'string' ? { status: query.status } : {},
+        },
+      }),
+    }))
+    app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] }))
+    app.use(FrameworkPlugin)
+    app.mount(host)
+    apps.push(app)
+
+    for (const width of [1280, 390]) {
+      await page.viewport(width, 720)
+      const search = page.getByRole('search').element().getBoundingClientRect()
+      expect(search.height).toBe(56)
+      let right = search.right
+      for (const name of ['Filter', 'Columns', 'Export']) {
+        const button = (await page.getByRole('button', { name, exact: true }).findElement()).getBoundingClientRect()
+        expect(button.left, `${name} at ${width}px`).toBeGreaterThanOrEqual(right)
+        expect(button.y + button.height / 2, `${name} at ${width}px`).toBeCloseTo(search.y + search.height / 2)
+        right = button.right
+      }
+      expect(right).toBeLessThanOrEqual(width)
+    }
+  })
+
   it('renders its custom empty slot when loading returns no records', async () => {
     const table: TableProps<Role, RoleQuery> = {
       namespace: 'browser-list-view-empty-slot',

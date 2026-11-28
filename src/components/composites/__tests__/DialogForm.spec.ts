@@ -10,32 +10,6 @@ import Table from '../../core/Table.vue'
 import { toast } from 'vue-sonner'
 import { deferred, flush, mountCore } from '../../core/__tests__/harness'
 
-vi.mock('../../base/Dialog.vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  return {
-    default: defineComponent({
-      inheritAttrs: false,
-      props: { modelValue: Boolean },
-      emits: ['update:modelValue', 'open', 'close'],
-      setup(props, { attrs, emit, slots }) {
-        const setOpen = (value: boolean) => {
-          emit('update:modelValue', value)
-          emit(value ? 'open' : 'close')
-        }
-        return () => h('section', { ...attrs, class: ['dialog-mock', attrs.class], 'data-dialog-root': '' }, [
-          slots.trigger?.({ setOpen, disabled: false, 'data-trigger-binding': '' }),
-          props.modelValue ? h('div', { role: 'dialog' }, [
-            slots.title?.({ setOpen }),
-            slots.description?.({ setOpen }),
-            slots.content?.({ setOpen }),
-            h('button', { type: 'button', onClick: () => setOpen(false) }, 'Dismiss'),
-          ]) : null,
-        ])
-      },
-    }),
-  }
-})
-
 const schema = z.object({ name: z.string() })
 type Input = z.input<typeof schema>
 const fields = { name: { renderer: 'text' } } satisfies FormFields<Input>
@@ -102,21 +76,22 @@ function mountDialogForm(options: DialogMountOptions = {}) {
   return { view, events, setParentOpen: (value: boolean) => { open.value = value } }
 }
 
-function input(view: ReturnType<typeof mountCore>): HTMLInputElement {
-  const element = view.find<HTMLInputElement>('input')
+function input(): HTMLInputElement {
+  const element = document.querySelector<HTMLInputElement>('[role="dialog"] input')
   if (!element) throw new Error('DialogForm did not render its input.')
   return element
 }
 
-function enterName(view: ReturnType<typeof mountCore>, value: string): void {
-  const element = input(view)
+function enterName(value: string): void {
+  const element = input()
   element.value = value
   element.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-function button(view: ReturnType<typeof mountCore>, label: string): HTMLButtonElement | undefined {
-  const element = view.all('button').find((entry) => entry.textContent?.trim() === label)
-  return element instanceof HTMLButtonElement ? element : undefined
+function button(label: string): HTMLButtonElement | undefined {
+  return [...document.querySelectorAll<HTMLButtonElement>('button')].find((entry) =>
+    entry.textContent?.trim() === label || entry.getAttribute('aria-label') === label,
+  )
 }
 
 const mounted: Array<ReturnType<typeof mountDialogForm>['view']> = []
@@ -196,7 +171,7 @@ describe('DialogForm', () => {
     expect(errors).toEqual([])
     expect(openUpdates).toEqual([false])
     expect(open.value).toBe(false)
-    expect(view.find('[role="dialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
     expect(toastWarning).toHaveBeenCalledOnce()
   })
 
@@ -211,7 +186,7 @@ describe('DialogForm', () => {
     })
     await flush()
 
-    button(view.view, 'Submit')?.click()
+    button('Submit')?.click()
     await flush()
 
     expect(originalSubmit).not.toHaveBeenCalled()
@@ -220,7 +195,7 @@ describe('DialogForm', () => {
     expect(view.events.submitted).toEqual(['effective'])
     expect(view.view.exposed().open).toBe(false)
     expect(view.events.openUpdates).toEqual([false])
-    expect(view.view.find('[role="dialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
   })
 
   it('guards duplicate close requests while a dirty draft awaits approval', async () => {
@@ -235,20 +210,20 @@ describe('DialogForm', () => {
       props: { beforeClose },
     })
     await flush()
-    enterName(view.view, 'Ada')
+    enterName('Ada')
 
-    button(view.view, 'Cancel')?.click()
+    button('Cancel')?.click()
     await flush()
     expect(contexts).toEqual([{ reason: 'cancel', dirty: true, submitting: false, validating: false }])
-    expect(button(view.view, 'Cancel')?.disabled).toBe(true)
-    button(view.view, 'Dismiss')?.click()
+    expect(button('Cancel')?.disabled).toBe(true)
+    button('Close')?.click()
     await flush()
     expect(beforeClose).toHaveBeenCalledOnce()
 
     decision.resolve(true)
     await flush()
     expect(view.events.openUpdates).toEqual([false])
-    expect(view.view.find('[role="dialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
   })
 
   it('ignores deferred close approval after reopen and while submitting', async () => {
@@ -266,7 +241,7 @@ describe('DialogForm', () => {
     })
     await flush()
 
-    button(view.view, 'Cancel')?.click()
+    button('Cancel')?.click()
     await flush()
     expect(closeIndex).toBe(1)
     view.setParentOpen(false)
@@ -276,10 +251,10 @@ describe('DialogForm', () => {
     closeDecisions[0]!.resolve(true)
     await flush()
 
-    expect(view.view.find('[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).not.toBeNull()
     expect(view.events.openUpdates).toEqual([])
 
-    button(view.view, 'Cancel')?.click()
+    button('Cancel')?.click()
     await flush()
     expect(closeIndex).toBe(2)
     const dialogForm: unknown = view.view.exposed().dialogForm
@@ -293,7 +268,7 @@ describe('DialogForm', () => {
     closeDecisions[1]!.resolve(true)
     await flush()
 
-    expect(view.view.find('[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).not.toBeNull()
     expect(view.events.openUpdates).toEqual([])
 
     submitDecision.resolve('saved')
@@ -302,7 +277,7 @@ describe('DialogForm', () => {
 
     expect(view.events.submitted).toEqual(['saved'])
     expect(view.events.openUpdates).toEqual([false])
-    expect(view.view.find('[role="dialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
   })
 
   it('keeps the dialog open when a close guard returns false', async () => {
@@ -314,11 +289,11 @@ describe('DialogForm', () => {
     const view = mount({ initialOpen: true, props: { beforeClose } })
     await flush()
 
-    button(view.view, 'Dismiss')?.click()
+    button('Close')?.click()
     await flush()
 
     expect(contexts).toEqual([{ reason: 'dismiss', dirty: false, submitting: false, validating: false }])
-    expect(view.view.find('[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).not.toBeNull()
     expect(view.events.openUpdates).toEqual([])
   })
 
@@ -329,7 +304,7 @@ describe('DialogForm', () => {
     const view = mount({ initialOpen: true, props: { submit, initialData: { name: 'Ada' } } })
     await flush()
 
-    button(view.view, 'Submit')?.click()
+    button('Submit')?.click()
     const dialogForm = view.view.exposed().dialogForm as Record<string, unknown> | null
     const exposedSubmit = dialogForm?.submit
     if (typeof exposedSubmit !== 'function') throw new Error('DialogForm does not expose submit().')
@@ -337,9 +312,9 @@ describe('DialogForm', () => {
     await flush()
 
     expect(dialogForm?.postWriteError).toMatchObject({ postWrite: true })
-    expect(button(view.view, 'Submit')?.disabled).toBe(true)
-    expect(button(view.view, 'Cancel')?.disabled).toBe(false)
-    expect(view.view.find('[role="alert"]')?.textContent).toContain('Check the record before starting another save.')
+    expect(button('Submit')?.disabled).toBe(true)
+    expect(button('Cancel')?.disabled).toBe(false)
+    expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain('Check the record before starting another save.')
     expect(view.events.errors).toHaveLength(1)
   })
 
@@ -360,7 +335,7 @@ describe('DialogForm', () => {
     })
     await flush()
 
-    button(view.view, 'Save')?.click()
+    button('Save')?.click()
     await vi.waitFor(() => expect(actionScopes.at(-1)?.postWriteError).toMatchObject({ postWrite: true }))
 
     expect(submit).toHaveBeenCalledOnce()
@@ -390,10 +365,10 @@ describe('DialogForm', () => {
     expect(actionScopes[0]?.submit).toBeTypeOf('function')
     expect(actionScopes[0]?.requestClose).toBeTypeOf('function')
     expect(inputScopes[0]?.field).toMatchObject({ key: 'name' })
-    button(view.view, 'Custom cancel')?.click()
+    button('Custom cancel')?.click()
     await flush()
     expect(view.events.openUpdates).toEqual([false])
-    expect(view.view.find('[role="dialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
   })
 
 })

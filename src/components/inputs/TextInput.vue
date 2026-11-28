@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, useAttrs, watch } from 'vue'
+import { TextField } from '@southneuhof/loom-m3'
 import BaseInput from './BaseInput.vue'
-import { twMerge } from 'tailwind-merge'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import type { TextInputConstraint, TextInputNativeAttributes, TextInputProps } from './textInput.types'
 
@@ -72,30 +72,18 @@ watch(modelValue, (value) => {
   inputValue.value = value
 })
 
-function dataAttributes(): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(attrs).filter(([key]) => key.startsWith('data-')))
-}
-
-function nativeAttributes(): TextInputNativeAttributes {
+function nativeAttributes() {
   return {
-    id: props.id,
-    name: props.name,
-    autocomplete: props.autocomplete,
+    ...Object.fromEntries(Object.entries(attrs).filter(([key]) => key.startsWith('data-') || key.startsWith('aria-'))),
     inputmode: props.inputmode,
-    maxlength: props.maxlength,
     minlength: props.minlength,
     pattern: props.pattern,
-    readonly: props.readonly,
-    placeholder: props.placeholder,
     title: props.title,
     tabindex: props.tabindex,
     'aria-label': Reflect.get(props, 'ariaLabel'),
     'aria-labelledby': Reflect.get(props, 'ariaLabelledby'),
-    'aria-describedby': Reflect.get(props, 'ariaDescribedby'),
     'aria-details': Reflect.get(props, 'ariaDetails'),
     'aria-errormessage': Reflect.get(props, 'ariaErrormessage'),
-    'aria-invalid': Reflect.get(props, 'ariaInvalid'),
-    'aria-required': Reflect.get(props, 'ariaRequired'),
     'aria-disabled': Reflect.get(props, 'ariaDisabled'),
     'aria-autocomplete': Reflect.get(props, 'ariaAutocomplete'),
     'aria-busy': Reflect.get(props, 'ariaBusy'),
@@ -126,6 +114,7 @@ function requiredAttribute(): TextInputNativeAttributes['aria-required'] {
 
 <template>
   <BaseInput
+    single-message
     :class="$attrs.class"
     :style="$attrs.style"
     :field="props.field"
@@ -143,29 +132,38 @@ function requiredAttribute(): TextInputNativeAttributes['aria-required'] {
     <template #label v-if="$slots.label">
       <slot name="label"></slot>
     </template>
-    <template #default="{ controlBindings }">
-      <div
-        :class="twMerge(`flex flex-row items-center gap-4 rounded-lg bg-transparent py-3 pl-4 outline outline-1 outline-outline/[24%] transition-[outline-color,box-shadow] duration-150 ease-out focus-within:outline-secondary focus-within:ring-1 focus-within:ring-secondary/30 ${props.error ? 'outline-error focus-within:outline-error focus-within:ring-error/30 ' : ''} ${props.disabled ? 'pointer-events-none cursor-not-allowed opacity-60 ' : ''}`)"
+    <template #default="{ controlBindings: { disabled, required, ...controlBindings } }">
+      <TextField
+        v-bind="{ ...nativeAttributes(), ...controlBindings }"
+        :model-value="inputValue == null ? '' : String(inputValue)"
+        :type="props.type ?? 'text'"
+        :error="Boolean(props.error) || controlBindings['aria-invalid'] === 'true' || controlBindings['aria-invalid'] === true"
+        :disabled="disabled"
+        :readonly="Boolean(props.readonly)"
+        :required="required"
+        :prefix="props.prefix || undefined"
+        :suffix="props.suffix || undefined"
+        :placeholder="props.placeholder"
+        :name="props.name"
+        :autocomplete="props.autocomplete"
+        :max-length="props.maxlength != null ? Number(props.maxlength) : undefined"
+        @update:model-value="(value) => (inputValue = value)"
+        @beforeinput="(e: Event) => checkInput(e as InputEvent)"
+        @input="emit('input', $event)"
+        @change="emit('change', $event)"
+        @focus="emit('focus', $event)"
+        @blur="emit('blur', $event)"
+        @keydown="emit('keydown', $event)"
+        @keyup="emit('keyup', $event)"
+        @click="emit('click', $event)"
       >
-        <Icon v-if="props.icon" :name="(props.icon as any)" />
-        <p v-if="props.prefix">{{ props.prefix }}</p>
-        <input
-          :type="props.type ?? 'text'"
-          class="w-full bg-transparent focus-visible:outline-none"
-          v-bind="{ ...nativeAttributes(), ...dataAttributes(), ...controlBindings }"
-          v-model="inputValue"
-          @beforeinput="(e) => checkInput(e as InputEvent)"
-          @input="emit('input', $event)"
-          @change="emit('change', $event)"
-          @focus="emit('focus', $event)"
-          @blur="emit('blur', $event)"
-          @keydown="emit('keydown', $event)"
-          @keyup="emit('keyup', $event)"
-          @click="emit('click', $event)"
-        />
-        <p v-if="props.suffix" class="mr-4 min-w-max">{{ props.suffix }}</p>
-        <div v-if="$slots.action" class="mr-4 max-h-min"><slot name="action"></slot></div>
-      </div>
+        <template v-if="props.icon" #leading>
+          <Icon :name="(props.icon as any)" />
+        </template>
+        <template v-if="$slots.action" #trailing>
+          <slot name="action" />
+        </template>
+      </TextField>
     </template>
   </BaseInput>
 </template>

@@ -1,7 +1,4 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
-/**
- * Loaded-row table presentation. Collection owns data loading and query state.
- */
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRef, useSlots, watch } from 'vue'
 import { getCoreRowModel, getExpandedRowModel, useVueTable, type ColumnDef, type ColumnSizingState, type ExpandedState, type Row } from '@tanstack/vue-table'
 import type { QueryValues, RowReorderPayload, TableContentProps, TreeRowContext } from '../../contracts'
@@ -10,7 +7,7 @@ import { displayFieldForRecord, readDisplayValue, resolveDisplayFields, resolveD
 import DisplayValue from '../../display/DisplayValue.vue'
 
 import { useRendererRegistry } from '../../renderers/registry'
-import Button from '../base/Button.vue'
+import { IconButton } from '@southneuhof/loom-m3'
 import Icon from '../base/Icon.vue'
 import SelectInput from '../inputs/SelectInput.vue'
 import { useTablePreferences } from './useTablePreferences'
@@ -29,7 +26,6 @@ interface TableTreeHierarchy<TRecord extends object> {
 }
 
 type TableContentRendererProps<TRecord extends object, TQuery extends object, TContext extends object> = TableContentProps<TRecord, TQuery, TContext> & {
-  /** @internal Supplied only by TreeTableContent for shared nested rendering. */
   hierarchy?: TableTreeHierarchy<TRecord>
 }
 
@@ -87,10 +83,6 @@ const preferences = useTablePreferences(
   fieldKeys,
   minimumColumnWidth
 )
-// Runtime VNode props can retain kebab-case names from templates.  Detecting
-// control through that object made `:visible-columns` look uncontrolled until
-// remount.  The resolved prop is stable for both template and render-function
-// callers.
 const hasVisibleColumns = props.visibleColumns !== undefined
 const hasColumnSizing = props.columnSizing !== undefined
 const visibleFields = computed(() => {
@@ -585,7 +577,7 @@ function hasCellSlot(key: string): boolean {
                 <button
                   v-if="field.sortable && !props.reorderable"
                   type="button"
-                  class="overlay -mx-2 inline-flex rounded-md px-2 font-semibold after:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:after:bg-primary-active active:after:bg-primary-active"
+                  class="m3-state-layer [--md-state-layer-color:var(--md-sys-color-primary)] -mx-2 inline-flex rounded-md px-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   @click="table.getColumn(field.key)?.toggleSorting()"
                 >
                   {{ field.label }}
@@ -610,7 +602,7 @@ function hasCellSlot(key: string): boolean {
           </thead>
           <Draggable v-if="props.reorderable" v-model="orderedRows" tag="tbody" :item-key="rowIdentity" class="divide-y divide-outline/[12%]" @end="reorder">
             <template #item="{ element: record, index }">
-              <tr class="group transition-none hover:bg-primary-hover focus-within:bg-primary-active active:bg-primary-active" @click="emit('row-click', record, index)">
+              <tr class="group transition-none hover:bg-primary/8 focus-within:bg-primary/10 active:bg-primary/10" @click="emit('row-click', record, index)">
                 <td v-if="$slots['row-prefix']" class="w-px whitespace-nowrap px-3 py-2" style="width: 1%" @click.stop>
                   <slot name="row-prefix" :record="record" :index="index" />
                 </td>
@@ -635,7 +627,7 @@ function hasCellSlot(key: string): boolean {
               <tr
                 v-if="kind === 'record'"
                 v-bind="props.hierarchy ? { 'data-tree-key': row.id } : {}"
-                class="group transition-none hover:bg-primary-hover focus-within:bg-primary-active active:bg-primary-active"
+                class="group transition-none hover:bg-primary/8 focus-within:bg-primary/10 active:bg-primary/10"
                 @click="emit('row-click', row.original, index)"
               >
                 <td v-if="$slots['row-prefix']" class="w-px whitespace-nowrap pr-0 pl-3 py-2" style="width: 1%" @click.stop>
@@ -650,10 +642,9 @@ function hasCellSlot(key: string): boolean {
                 >
                   <template v-if="props.hierarchy && field.key === props.hierarchy.treeColumn">
                     <div class="is-tree-table-cell flex min-w-0 gap-2" :style="{ '--loom-tree-depth': row.depth }">
-                      <Button
+                      <IconButton
                         v-if="row.getCanExpand()"
                         :ref="(element) => setDisclosureElement(row.id, element)"
-                        kind="icon"
                         variant="standard"
                         type="button"
                         class="is-tree-table-disclosure h-8 w-8 min-w-8 shrink-0 aspect-square p-1"
@@ -661,8 +652,8 @@ function hasCellSlot(key: string): boolean {
                         v-bind="{ 'aria-expanded': String(row.getIsExpanded()) }"
                         @click.stop="row.toggleExpanded()"
                       >
-                        <template #icon><Icon :name="row.getIsExpanded() ? 'arrow-down-s' : 'arrow-right-s'" size="base" /></template>
-                      </Button>
+                        <Icon :name="row.getIsExpanded() ? 'arrow-down-s' : 'arrow-right-s'" size="base" />
+                      </IconButton>
                       <span v-else aria-hidden="true" class="is-tree-table-disclosure-spacer inline-block h-8 w-8 shrink-0" />
                       <span class="is-tree-table-label min-w-0 flex-1 whitespace-normal">
                         <div
@@ -710,20 +701,28 @@ function hasCellSlot(key: string): boolean {
 
       <nav v-if="showPagination" class="flex flex-wrap items-center justify-between gap-3 px-1 pt-1" aria-label="Pagination">
         <div class="flex items-center gap-1">
-          <Button kind="icon" variant="standard" ariaLabel="Previous page" :disabled="!table.getCanPreviousPage()" @click="table.previousPage()">
-            <template #icon><Icon name="arrow-left-s" /></template>
-          </Button>
+          <IconButton variant="standard" ariaLabel="Previous page" :disabled="!table.getCanPreviousPage()" @click="table.previousPage()">
+            <Icon name="arrow-left-s" />
+          </IconButton>
           <span class="min-w-8 rounded-md text-center text-xs font-medium tabular-nums text-muted"> {{ pagination.pageIndex + 1 }} / {{ totalPage }} </span>
-          <Button kind="icon" variant="standard" ariaLabel="Next page" :disabled="!table.getCanNextPage()" @click="table.nextPage()">
-            <template #icon><Icon name="arrow-right-s" /></template>
-          </Button>
+          <IconButton variant="standard" ariaLabel="Next page" :disabled="!table.getCanNextPage()" @click="table.nextPage()">
+            <Icon name="arrow-right-s" />
+          </IconButton>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <slot name="pagination-summary" :start="pageStart" :end="pageEnd" :total="meta?.total" :query="activeQuery">
             <span v-if="meta?.total != null" class="text-xs text-on-surface-variant">Showing data {{ pageStart }}–{{ pageEnd }} out of {{ meta.total }}</span>
           </slot>
           <slot name="page-size-control" :options="pageSizeOptions" :limit="pagination.pageSize" :set-page-size="setPageSize">
-            <SelectInput :model-value="String(pagination.pageSize)" :data="pageSizeItems" :searchable="false" :clearable="false" @update:model-value="setPageSize" />
+            <SelectInput
+              :model-value="String(pagination.pageSize)"
+              :data="pageSizeItems"
+              :searchable="false"
+              :clearable="false"
+              v-bind="{ 'aria-label': 'Rows per page' }"
+              class="min-w-22 w-auto"
+              @update:model-value="setPageSize"
+            />
           </slot>
         </div>
       </nav>
@@ -793,12 +792,12 @@ function hasCellSlot(key: string): boolean {
 }
 
 .group:hover .is-table-row-action {
-  --is-table-row-layer: var(--md-sys-color-primary-hover);
+  --is-table-row-layer: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
 }
 
 .group:focus-within .is-table-row-action,
 .group:active .is-table-row-action {
-  --is-table-row-layer: var(--md-sys-color-primary-active);
+  --is-table-row-layer: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
 }
 
 @media (pointer: fine) {

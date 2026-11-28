@@ -7,9 +7,18 @@ import type { DetailViewControls, DetailViewDeleteState, DetailViewProps, Detail
 import { useFrameworkAdapters } from '../../adapters/projectAdapters'
 import { useRecord } from '../core/useRecord'
 import Detail from '../core/Detail.vue'
-import Card from '../base/Card.vue'
-import Button from '../base/Button.vue'
-import Dialog from '../base/Dialog.vue'
+import {
+  Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  IconButton,
+} from '@southneuhof/loom-m3'
 import Icon from '../base/Icon.vue'
 import ExportPreview from '../../exports/ExportPreview.vue'
 import { defaultExportStyles } from '../../exports/defaultStyles'
@@ -118,13 +127,13 @@ async function guardedDelete(record: TRecord): Promise<unknown> {
   }
 }
 
-async function removeRecord(record: TRecord, close: (value: boolean) => void): Promise<void> {
+async function removeRecord(record: TRecord, close: () => void): Promise<void> {
   if (deleteState.value.disabled) return
   const run = deleteRun + 1
   try {
     await guardedDelete(record)
     if (!mounted || run !== deleteRun) return
-    close(false)
+    close()
     toast.success('Record deleted.')
     const destination = props.afterDeleteTo === false ? undefined : (props.afterDeleteTo ?? backTo.value)
     if (destination === 'history') {
@@ -136,7 +145,7 @@ async function removeRecord(record: TRecord, close: (value: boolean) => void): P
     if (!mounted || run !== deleteRun) return
     const normalized = normalizeWriteError(error, adapters.data.normalizeError)
     if (isConfirmedWriteRefreshError(normalized)) {
-      close(false)
+      close()
       toast.warning('Changes saved. Could not refresh the data.')
     } else if (!normalized.postWrite) {
       toast.error(normalized.message)
@@ -218,15 +227,15 @@ const hasHeaderControls = computed(() =>
         </template>
         <template v-if="hasHeaderControls" #controls>
           <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
-            <Button type="button" kind="icon" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled" @click="exportControls.printPdf">
-              <template #icon><Icon name="download" size="base" /></template>
-            </Button>
+            <IconButton type="button" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled" @click="exportControls.printPdf">
+              <Icon name="download" size="base" />
+            </IconButton>
           </slot>
           <template v-if="reader.record.value && updateTarget">
             <slot name="edit-action" :record="reader.record.value" :can="props.can" :target="updateTarget">
               <RouterLink v-slot="{ href, navigate }" custom :to="updateTarget as RouteLocationRaw">
-                <Button type="button" variant="outlined" :href="href" @click="navigate">
-                  <template #icon><Icon name="edit" size="base" /></template>
+                <Button type="button" variant="outlined" as="a" v-bind="{ href }" @click="navigate">
+                  <template #leading><Icon name="edit" size="base" /></template>
                   {{ props.actionLabels?.edit ?? 'Edit' }}
                 </Button>
               </RouterLink>
@@ -234,21 +243,25 @@ const hasHeaderControls = computed(() =>
           </template>
           <template v-if="reader.record.value && canDelete">
             <slot name="delete-action" :record="reader.record.value" :can="props.can" :delete-record="guardedDelete" :delete-state="deleteState">
-              <Dialog>
-                <template #trigger>
-                  <Button type="button" variant="outlined" color="error" :disabled="deleteState.disabled">
-                    <template #icon><Icon name="delete-bin" size="base" /></template>
+              <Dialog v-slot="{ close }">
+                <DialogTrigger as-child>
+                  <Button type="button" variant="outlined" tone="error" :disabled="deleteState.disabled">
+                    <template #leading><Icon name="delete-bin" size="base" /></template>
                     {{ props.actionLabels?.delete ?? 'Delete' }}
                   </Button>
-                </template>
-                <template #title>Delete record?</template>
-                <template #description>This action cannot be undone.</template>
-                <template #footer="{ setOpen }">
-                  <div class="flex w-full justify-end gap-2">
-                    <Button type="button" variant="text" :disabled="deleteState.pending" @click="setOpen(false)">Cancel</Button>
-                    <Button type="button" color="error" :disabled="deleteState.disabled" @click="removeRecord(reader.record.value!, setOpen)">Delete</Button>
-                  </div>
-                </template>
+                </DialogTrigger>
+                <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12">
+                  <DialogHeader>
+                    <DialogTitle>Delete record?</DialogTitle>
+                    <DialogDescription>This action cannot be undone.</DialogDescription>
+                  </DialogHeader>
+                  <DialogFooter>
+                    <div class="flex w-full justify-end gap-2">
+                      <Button type="button" variant="text" :disabled="deleteState.pending" @click="close()">Cancel</Button>
+                      <Button type="button" tone="error" :disabled="deleteState.disabled" @click="removeRecord(reader.record.value!, close)">Delete</Button>
+                    </div>
+                  </DialogFooter>
+                </DialogContent>
               </Dialog>
             </slot>
           </template>
@@ -281,7 +294,7 @@ const hasHeaderControls = computed(() =>
         <p role="alert">{{ reader.error.value.message }}</p>
       </slot>
       <slot v-if="$slots.body" name="body" v-bind="readyProps" />
-      <Card v-else variant="outlined" color="surfaceContainer" class="p-0">
+      <Card v-else variant="outlined" class="bg-surface-container gap-4 p-0">
         <div class="p-3 sm:p-4">
           <Detail v-bind="readyProps.detail">
             <template v-for="name in detailSlotNames()" #[name]="slotProps" :key="name">

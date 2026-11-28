@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useVirtualList } from '@vueuse/core'
+import { computed, ref } from 'vue'
+import { useMediaQuery, useVirtualList } from '@vueuse/core'
 import BaseInput from './BaseInput.vue'
+import SearchBox from './SearchBox.vue'
 import { commonProps } from './commonprops'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Dialog from '../base/Dialog.vue'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+  IconButton,
+} from '@southneuhof/loom-m3'
 import { extractRemixiconClassNamesFromStyleSheets, filterRemixiconClassNames, normalizeRemixiconClass, toIconRows } from './iconSelect.utils'
 
-const GRID_COLUMNS = 12
 const ROW_HEIGHT = 44
 
 const props = defineProps({
@@ -27,7 +34,9 @@ const loadingIcons = ref(false)
 
 const selectedClass = computed(() => normalizeRemixiconClass(modelValue.value))
 const filteredIcons = computed(() => filterRemixiconClassNames(allIcons.value, query.value))
-const iconRows = computed(() => toIconRows(filteredIcons.value, GRID_COLUMNS))
+const widePicker = useMediaQuery('(min-width: 640px)')
+const columns = computed(() => widePicker.value ? 12 : 5)
+const iconRows = computed(() => toIconRows(filteredIcons.value, columns.value))
 
 const { list: virtualRows, containerProps, wrapperProps } = useVirtualList(iconRows, {
   itemHeight: ROW_HEIGHT,
@@ -52,43 +61,40 @@ function loadIconsFromStylesheets() {
 
 function openPicker() {
   if (props.disabled) return
-  open.value = true
   if (!allIcons.value.length) {
     loadIconsFromStylesheets()
   }
 }
-
-onMounted(() => {
-  // Keep extraction lazy by default; this ensures document is available and avoids SSR access.
-})
 </script>
 
 <template>
   <BaseInput v-bind="props" v-slot="{ controlBindings }">
     <div class="flex w-full flex-col gap-2">
       <div class="flex items-center gap-3">
-        <Dialog v-model="open" :disabled="disabled">
-          <template #trigger>
-            <div
+        <Dialog v-model:open="open">
+          <DialogTrigger as-child>
+            <Button
               v-bind="controlBindings"
-              :key="`${selectedClass}`"
-              class="overlay flex max-w-fit cursor-pointer flex-row items-center justify-between gap-3 rounded-lg bg-surface-container-high px-4 py-2 after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active"
+              type="button"
+              variant="tonal"
+              class="min-w-0 max-w-full"
               @click="openPicker"
             >
-              <template v-if="selectedClass">
+              <template v-if="selectedClass" #leading>
                 <i :class="selectedClass" class="text-lg"></i>
-                <p class="min-w-max">{{ selectedClass }}</p>
               </template>
-              <p v-else class="min-w-max">Select icon</p>
-            </div>
-          </template>
-          <template #content>
-            <div class="flex items-center gap-3 border-b border-outline-variant pb-4">
-              <input
+              <span class="truncate">{{ selectedClass || 'Select icon' }}</span>
+            </Button>
+          </DialogTrigger>
+          <DialogContent v-if="!disabled" show-close class="w-[calc(100%-1.5rem)] min-w-0 max-w-6xl max-h-[95vh] p-4 sm:p-6">
+            <div class="flex items-center gap-2 border-b border-outline-variant pb-4 pe-12 sm:gap-3 sm:pe-10">
+              <DialogTitle class="sr-only">Select icon</DialogTitle>
+              <DialogDescription class="sr-only">Search for an icon or choose one from the list.</DialogDescription>
+              <SearchBox
                 v-model="query"
-                type="text"
+                :debounced="false"
                 placeholder="Search icons..."
-                class="w-full rounded-lg bg-surface-container px-3 py-2 text-sm outline outline-1 outline-outline/[24%]"
+                class="min-w-0 flex-1"
               />
               <Button type="button" variant="outlined" @click="clearSelection" :disabled="disabled || !selectedClass">Clear</Button>
             </div>
@@ -110,27 +116,24 @@ onMounted(() => {
                 <div
                   v-for="row in virtualRows"
                   :key="row.index"
-                  class="grid grid-cols-12 gap-1"
-                  :style="{ height: `${ROW_HEIGHT}px` }"
+                  class="grid justify-items-center gap-1"
+                  :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, height: `${ROW_HEIGHT}px` }"
                 >
-                  <Button
+                  <IconButton
                     v-for="iconClass in row.data"
                     :key="iconClass"
-                    kind="icon"
                     :variant="selectedClass === iconClass ? 'outlined' : 'standard'"
                     type="button"
                     :ariaLabel="iconClass"
                     v-bind="{ title: iconClass }"
                     @click="pickIcon(iconClass)"
                   >
-                    <template #icon>
-                      <i :class="iconClass" class="text-xl"></i>
-                    </template>
-                  </Button>
+                    <i :class="iconClass" class="text-xl"></i>
+                  </IconButton>
                 </div>
               </div>
             </div>
-          </template>
+          </DialogContent>
         </Dialog>
       </div>
     </div>
