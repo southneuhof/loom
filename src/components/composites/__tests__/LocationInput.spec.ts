@@ -120,7 +120,7 @@ describe('LocationInput model form', () => {
     await flush()
     enter(searchInput(view.host), 'missing')
     await flush()
-    expect(view.host.textContent).toContain('Searching...')
+    expect(view.host.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Searching…')
     expect(view.host.textContent).not.toContain('No results')
     pending.resolve([])
     await flush()

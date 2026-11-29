@@ -4,6 +4,7 @@ import type { ManagedAsset } from './contracts'
 import { useFileManager } from './provider'
 import { useDirectoryList } from './useDirectoryList'
 import { Button } from '@southneuhof/loom-m3'
+import LoadingState from '../components/base/LoadingState.vue'
 
 const props = withDefaults(defineProps<{ accept?: (asset: ManagedAsset) => boolean }>(), {
   accept: (asset: ManagedAsset) => asset.kind === 'file',
@@ -21,7 +22,7 @@ onMounted(() => openFolder(activeParent.value))
 
 <template>
   <div class="flex min-h-64 flex-col gap-3">
-    <p v-if="loading">Memuat…</p>
+    <LoadingState v-if="loading" label="Memuat…" />
     <p v-else-if="error" role="alert">{{ error }} <button type="button" @click="openFolder(activeParent)">Coba lagi</button></p>
     <div v-else class="grid gap-2">
       <button v-for="asset in assets" :key="asset.id" type="button" class="rounded-lg p-3 text-left outline outline-1 outline-outline/[24%]" @click="asset.kind === 'folder' ? openFolder(asset.id) : props.accept(asset) && emit('select', asset)">

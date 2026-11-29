@@ -90,7 +90,7 @@ const label = computed(() => selected.value.map((asset) => asset.name).join(', '
   <BaseInput v-bind="props" :error="error || props.error" v-slot="{ controlBindings }">
     <Dialog v-slot="{ close }">
       <DialogTrigger as-child><Button v-bind="controlBindings" type="button" :disabled="props.disabled">{{ label }}</Button></DialogTrigger>
-      <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12">
+      <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]">
         <DialogTitle class="sr-only">Choose file</DialogTitle>
         <DialogDescription class="sr-only">Choose an asset from the file manager.</DialogDescription>
         <AssetPicker @select="async (asset) => { await select(asset); close() }" @cancel="close()" />

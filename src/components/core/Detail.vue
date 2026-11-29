@@ -11,6 +11,7 @@ import DisplayValue from '../../display/DisplayValue.vue'
 import { resolveDisplayFields, resolveDisplayValue } from '../../display/resolveDisplay'
 import { schemaOutputKeys } from '../../schemas/schemaRuntime'
 import { useRendererRegistry } from '../../renderers/registry'
+import LoadingState from '../base/LoadingState.vue'
 import { useRecord } from './useRecord'
 import { assertSingleDataSource } from './useCoreData'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
@@ -89,7 +90,7 @@ defineExpose({ refresh: recordReader.refresh })
 <template>
   <div class="is-detail">
     <slot v-if="recordReader.loading.value && !record" name="loading">
-      <p role="status" aria-live="polite">{{ uiDefaults.loadingLabel }}</p>
+      <LoadingState />
     </slot>
 
     <slot v-else-if="recordReader.error.value && !record" name="error" :error="recordReader.error.value">

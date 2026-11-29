@@ -189,7 +189,7 @@ onBeforeUnmount(() => {
               {{ image ? 'Retake photo' : 'Open camera' }}
             </Button>
           </DialogTrigger>
-          <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12">
+          <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]">
             <DialogHeader>
               <DialogTitle>Camera</DialogTitle>
               <DialogDescription class="sr-only" />

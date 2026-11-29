@@ -3,6 +3,7 @@ import { computed, watch, type PropType } from 'vue'
 import type { OptionLoad } from '../../contracts/load'
 import type { QueryNamespace } from '../../contracts/query'
 import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3'
+import LoadingState from '../base/LoadingState.vue'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
 import { sameOptionSourceContext, useOptionSource } from './useOptionSource'
@@ -99,7 +100,7 @@ watch(loading, applyDefault, { immediate: true })
 
 <template>
   <BaseInput v-bind="props" group-label single-message v-slot="{ controlBindings }">
-    <p v-if="loading" class="text-muted">Loading options...</p>
+    <LoadingState v-if="loading" size="sm" label="Loading options…" />
     <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
     <RadioGroup
       v-else-if="data.length"

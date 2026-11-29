@@ -100,7 +100,7 @@ describe('Detail core', () => {
   it('renders loading, missing, and error states', async () => {
     const pending = deferred<typeof record | undefined>()
     const loading = mountCore(Detail, { fields, load: () => pending.promise })
-    expect(loading.text()).toContain('Loading')
+    expect(loading.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
     pending.resolve(undefined)
     await flush()
     expect(loading.text()).toContain('Record not found.')

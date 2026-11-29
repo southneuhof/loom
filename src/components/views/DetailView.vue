@@ -20,6 +20,7 @@ import {
   IconButton,
 } from '@southneuhof/loom-m3'
 import Icon from '../base/Icon.vue'
+import LoadingState from '../base/LoadingState.vue'
 import ExportPreview from '../../exports/ExportPreview.vue'
 import { defaultExportStyles } from '../../exports/defaultStyles'
 import { useExport } from '../../exports/useExport'
@@ -250,7 +251,7 @@ const hasHeaderControls = computed(() =>
                     {{ props.actionLabels?.delete ?? 'Delete' }}
                   </Button>
                 </DialogTrigger>
-                <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12">
+                <DialogContent show-close class="min-w-0 max-h-[95vh]">
                   <DialogHeader>
                     <DialogTitle>Delete record?</DialogTitle>
                     <DialogDescription>This action cannot be undone.</DialogDescription>
@@ -281,7 +282,7 @@ const hasHeaderControls = computed(() =>
     </aside>
 
     <slot v-if="!reader.record.value && reader.loading.value" name="loading">
-      <p role="status" aria-live="polite">{{ uiDefaults.loadingLabel }}</p>
+      <LoadingState />
     </slot>
     <slot v-else-if="!reader.record.value && reader.error.value" name="error" :error="reader.error.value" :refresh="reader.refresh">
       <p role="alert">{{ reader.error.value.message }}</p>

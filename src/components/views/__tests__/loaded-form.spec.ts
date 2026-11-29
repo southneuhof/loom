@@ -42,7 +42,7 @@ describe('resource-loaded edit forms', () => {
     await flush()
     expect(configured).not.toHaveBeenCalled()
     expect(view.find('input')).toBeNull()
-    expect(view.text()).toContain('Loading')
+    expect(view.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
     pending.resolve({ id: 1, name: 'Original', version: 7 })
     await flush(20)
     expect(configured).toHaveBeenCalledOnce()

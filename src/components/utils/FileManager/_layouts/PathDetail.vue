@@ -5,6 +5,7 @@ import { useFileManager } from '../../../../file-manager/provider'
 import { useDirectoryList } from '../../../../file-manager/useDirectoryList'
 import { IconButton } from '@southneuhof/loom-m3'
 import Icon from '../../../base/Icon.vue'
+import LoadingState from '../../../base/LoadingState.vue'
 
 const props = defineProps<{ folder: ManagedAsset; ancestry?: ManagedAsset[] }>()
 const selected = defineModel<ManagedAsset | undefined>('selected')
@@ -24,7 +25,7 @@ watch(() => props.folder.id, load, { immediate: true })
 <template>
   <section class="flex flex-col gap-3">
     <nav class="flex gap-1 text-sm"><button v-for="ancestor in ancestry" :key="ancestor.id" type="button" @click="emit('navigate', ancestor)">{{ ancestor.name }}</button></nav>
-    <p v-if="loading">Memuat…</p>
+    <LoadingState v-if="loading" label="Memuat…" />
     <p v-else-if="error" role="alert">{{ error }}</p>
     <div v-else class="grid gap-2">
       <div v-for="asset in assets" :key="asset.id" class="flex items-center justify-between rounded-lg p-3 outline outline-1 outline-outline/[24%]">

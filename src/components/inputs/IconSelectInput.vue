@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useMediaQuery, useVirtualList } from '@vueuse/core'
+import LoadingState from '../base/LoadingState.vue'
 import BaseInput from './BaseInput.vue'
 import SearchBox from './SearchBox.vue'
 import { commonProps } from './commonprops'
@@ -9,6 +10,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogHeader,
   DialogTitle,
   DialogTrigger,
   IconButton,
@@ -86,8 +88,8 @@ function openPicker() {
               <span class="truncate">{{ selectedClass || 'Select icon' }}</span>
             </Button>
           </DialogTrigger>
-          <DialogContent v-if="!disabled" show-close class="w-[calc(100%-1.5rem)] min-w-0 max-w-6xl max-h-[95vh] p-4 sm:p-6">
-            <div class="flex items-center gap-2 border-b border-outline-variant pb-4 pe-12 sm:gap-3 sm:pe-10">
+          <DialogContent v-if="!disabled" show-close class="w-[calc(100%-1.5rem)] min-w-0 max-w-6xl max-h-[95vh]">
+            <DialogHeader class="flex-row items-center gap-2 border-b border-outline-variant pb-4 sm:gap-3">
               <DialogTitle class="sr-only">Select icon</DialogTitle>
               <DialogDescription class="sr-only">Search for an icon or choose one from the list.</DialogDescription>
               <SearchBox
@@ -97,11 +99,9 @@ function openPicker() {
                 class="min-w-0 flex-1"
               />
               <Button type="button" variant="outlined" @click="clearSelection" :disabled="disabled || !selectedClass">Clear</Button>
-            </div>
+            </DialogHeader>
 
-            <div v-if="loadingIcons" class="flex h-full items-center justify-center text-sm text-muted">
-              Loading icons...
-            </div>
+            <LoadingState v-if="loadingIcons" size="sm" label="Loading icons…" class="h-full" />
 
             <div v-else-if="!filteredIcons.length" class="flex h-full items-center justify-center text-sm text-muted">
               No icons found.

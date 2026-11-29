@@ -29,6 +29,7 @@ import {
   DialogTitle,
 } from '@southneuhof/loom-m3'
 import BaseInput from '../inputs/BaseInput.vue'
+import LoadingState from '../base/LoadingState.vue'
 import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 
@@ -231,9 +232,7 @@ function reset(): void {
     </div>
 
     <slot v-if="loading" name="loading">
-      <div class="rounded-lg bg-surface-container px-4 py-3 text-sm text-on-surface">
-        <p role="status" aria-live="polite">Loading…</p>
-      </div>
+      <LoadingState class="rounded-lg bg-surface-container px-4 py-3" />
     </slot>
 
     <template v-else-if="loadError">
@@ -330,7 +329,7 @@ function reset(): void {
     </template>
   </form>
   <Dialog :open="!!confirmation" @update:open="open => { if (!open) session.settleConfirmation(false) }">
-    <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12">
+    <DialogContent show-close class="min-w-0 max-h-[95vh]">
       <DialogHeader>
         <DialogTitle>{{ confirmation?.title }}</DialogTitle>
         <DialogDescription>{{ confirmation?.message }}</DialogDescription>

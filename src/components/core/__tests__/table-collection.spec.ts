@@ -19,7 +19,7 @@ describe('Table collection slot', () => {
       { slots: { collection } },
     )
 
-    expect(view.find('[role="status"]')).not.toBeNull()
+    expect(view.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
     expect(collection).not.toHaveBeenCalled()
     view.unmount()
   })
@@ -119,7 +119,7 @@ describe('Table collection slot', () => {
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2))
 
     expect(view.text()).not.toContain('Page one')
-    expect(view.find('[role="status"]')).not.toBeNull()
+    expect(view.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
     nextPage.resolve({ data: [{ id: 2, name: 'Page two' }], meta: { total: 20, totalPage: 2 } })
     await vi.waitFor(() => expect(view.text()).toContain('Page two'))
     expect(view.text()).not.toContain('Page one')

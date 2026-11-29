@@ -152,7 +152,7 @@ async function handleAction(action: ConfirmationDialogActions, setOpen: (open: b
     </DialogTrigger>
     <DialogContent show-close :class="[$attrs.class, { 'pointer-events-none': isPending }]">
       <template v-if="$slots.icon" #icon><slot name="icon" /></template>
-      <DialogHeader class="pe-12">
+      <DialogHeader>
         <DialogTitle><slot name="title">{{ resolvedTitle }}</slot></DialogTitle>
         <DialogDescription><slot name="description">{{ resolvedMessage }}</slot></DialogDescription>
       </DialogHeader>

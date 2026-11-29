@@ -7,9 +7,9 @@ import { displayFieldForRecord, readDisplayValue, resolveDisplayFields, resolveD
 import DisplayValue from '../../display/DisplayValue.vue'
 
 import { useRendererRegistry } from '../../renderers/registry'
-import { IconButton } from '@southneuhof/loom-m3'
+import { IconButton, Select, SelectContent, SelectItem, SelectTrigger } from '@southneuhof/loom-m3'
 import Icon from '../base/Icon.vue'
-import SelectInput from '../inputs/SelectInput.vue'
+import LoadingState from '../base/LoadingState.vue'
 import { useTablePreferences } from './useTablePreferences'
 import Draggable from 'vuedraggable'
 import TreeSubtreeFooter from './TreeSubtreeFooter.vue'
@@ -147,7 +147,6 @@ const pageSizeOptions = computed(() => {
   const current = Number(activeQuery.value.limit ?? defaultPageSize.value)
   return [...new Set([...values, current])].sort((left, right) => left - right)
 })
-const pageSizeItems = computed(() => pageSizeOptions.value.map((value) => ({ id: String(value), name: String(value) })))
 const pageStart = computed(() => {
   const total = meta.value?.total
   if (total == null || total === 0) return 0
@@ -505,7 +504,7 @@ function hasCellSlot(key: string): boolean {
   <div class="is-table flex flex-col gap-3 text-sm text-on-surface" :class="{ 'is-tree-table': Boolean(props.hierarchy) }">
     <div v-if="props.loading" class="flex min-h-40 items-center justify-center rounded-xl bg-surface-container px-6 py-10 text-on-surface-variant">
       <slot name="loading">
-        <p role="status" aria-live="polite">{{ uiDefaults.loadingLabel }}</p>
+        <LoadingState class="min-h-0" />
       </slot>
     </div>
 
@@ -714,15 +713,12 @@ function hasCellSlot(key: string): boolean {
             <span v-if="meta?.total != null" class="text-xs text-on-surface-variant">Showing data {{ pageStart }}–{{ pageEnd }} out of {{ meta.total }}</span>
           </slot>
           <slot name="page-size-control" :options="pageSizeOptions" :limit="pagination.pageSize" :set-page-size="setPageSize">
-            <SelectInput
-              :model-value="String(pagination.pageSize)"
-              :data="pageSizeItems"
-              :searchable="false"
-              :clearable="false"
-              v-bind="{ 'aria-label': 'Rows per page' }"
-              class="min-w-22 w-auto"
-              @update:model-value="setPageSize"
-            />
+            <Select :model-value="String(pagination.pageSize)" @update:model-value="setPageSize">
+              <SelectTrigger variant="filled" v-bind="{ 'aria-label': 'Rows per page' }" />
+              <SelectContent align="start" :side-offset="4" class="min-w-[var(--reka-select-trigger-width)]">
+                <SelectItem v-for="option in pageSizeOptions" :key="option" :value="String(option)">{{ option }}</SelectItem>
+              </SelectContent>
+            </Select>
           </slot>
         </div>
       </nav>

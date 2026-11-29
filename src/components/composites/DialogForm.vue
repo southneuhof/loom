@@ -254,7 +254,7 @@ defineExpose({
       :style="props.style"
       @interact-outside="preserveOutsideInteraction"
     >
-      <DialogHeader class="pe-12" :class="{ 'sr-only': !props.title && !$slots.title && !props.description && !$slots.description }">
+      <DialogHeader :class="{ 'sr-only': !props.title && !$slots.title && !props.description && !$slots.description }">
         <DialogTitle :class="{ 'sr-only': !props.title && !$slots.title }">
           <slot name="title" :request-close="requestClose">{{ props.title ?? submitLabel }}</slot>
         </DialogTitle>

@@ -72,7 +72,7 @@ onBeforeUnmount(() => { revision++; prepared?.dispose() })
     </div>
   </div>
   <Dialog v-model:open="open">
-    <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12">
+    <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]">
       <DialogHeader>
         <DialogTitle>Pratinjau ekspor</DialogTitle>
         <DialogDescription>{{ snapshot?.document.title ?? 'Dokumen ekspor' }}</DialogDescription>

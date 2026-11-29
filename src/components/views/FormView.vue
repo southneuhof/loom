@@ -15,6 +15,7 @@ import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router
 import { toast } from 'vue-sonner'
 import type { AfterSubmitContext, FormExposed, FormViewProps, FormViewSlots, RecordLoadContext, RouteTarget, SubmitError } from '../../contracts'
 import Form from '../core/Form.vue'
+import LoadingState from '../base/LoadingState.vue'
 import type { FormProps } from '../../forms/props'
 import { useFrameworkAdapters } from '../../adapters/projectAdapters'
 import { useLoader, stableValue } from '../../query'
@@ -261,7 +262,7 @@ onBeforeUnmount(() => {
           </div>
         </slot>
         <template v-else-if="!form">
-          <slot v-if="reader.loading.value" name="loading"><p role="status">{{ uiDefaults.loadingLabel }}</p></slot>
+          <slot v-if="reader.loading.value" name="loading"><LoadingState /></slot>
           <slot v-else-if="loadError" name="load-error" :error="loadError" :refresh="refresh">
             <p role="alert">{{ loadError.message }}</p>
             <Button type="button" variant="text" @click="refresh()">{{ uiDefaults.retryLabel }}</Button>
@@ -290,7 +291,7 @@ onBeforeUnmount(() => {
 
     <Dialog v-model:open="discardDialogOpen" @update:open="(value) => { if (!value) settlePendingLeave(false) }">
       <DialogTrigger as-child><button type="button" class="sr-only" aria-hidden="true" tabindex="-1">Open discard changes dialog</button></DialogTrigger>
-      <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12">
+      <DialogContent show-close class="min-w-0 max-h-[95vh]">
         <DialogHeader>
           <DialogTitle>Discard unsaved changes?</DialogTitle>
           <DialogDescription>You have unsaved changes. If you leave now, they will be lost.</DialogDescription>

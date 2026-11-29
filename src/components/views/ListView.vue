@@ -722,7 +722,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
                   <Icon name="delete-bin" size="base" />
                 </IconButton>
               </DialogTrigger>
-              <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12">
+              <DialogContent show-close class="min-w-0 max-h-[95vh]">
                 <DialogHeader>
                   <DialogTitle>Delete record?</DialogTitle>
                   <DialogDescription>This action cannot be undone.</DialogDescription>

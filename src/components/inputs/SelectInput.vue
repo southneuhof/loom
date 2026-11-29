@@ -12,6 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger,
 } from '@southneuhof/loom-m3'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import LoadingState from '../base/LoadingState.vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 
 defineOptions({ inheritAttrs: false })
@@ -364,7 +365,7 @@ onMounted(() => {
           <template v-if="showClear" #trailing-icon><span /></template>
         </SelectTrigger>
         <SelectContent align="start" :side-offset="4" class="max-h-80 min-w-[var(--reka-select-trigger-width)]">
-          <p v-if="loading" role="status" class="px-4 py-3 text-xs text-muted">{{ uiDefaults.loadingLabel }}</p>
+          <LoadingState v-if="loading" size="sm" />
           <div v-else-if="sourceError" role="alert" class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-error">
             <span>{{ sourceError.message }}</span>
             <Button type="button" variant="text" @click="source.refresh">{{ uiDefaults.retryLabel }}</Button>
@@ -427,7 +428,7 @@ onMounted(() => {
         <ComboboxTrigger v-bind="{ type: 'button' }" />
       </ComboboxAnchor>
       <ComboboxContent align="start" :side-offset="4" class="max-h-80">
-        <p v-if="loading" role="status" class="px-4 py-3 text-xs text-muted">{{ uiDefaults.loadingLabel }}</p>
+        <LoadingState v-if="loading" size="sm" />
         <div v-else-if="sourceError" role="alert" class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-error">
           <span>{{ sourceError.message }}</span>
           <Button type="button" variant="text" @click="source.refresh">{{ uiDefaults.retryLabel }}</Button>

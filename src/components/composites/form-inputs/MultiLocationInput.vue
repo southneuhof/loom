@@ -75,7 +75,7 @@ function removeAt(index: number) {
               {{ props.addLabel }}
             </Button>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh] pe-12" @interact-outside="preserveOutsideInteraction">
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
             <DialogHeader>
               <DialogTitle>{{ props.addLabel }}</DialogTitle>
               <DialogDescription>Select a location on the map and save.</DialogDescription>
@@ -99,7 +99,7 @@ function removeAt(index: number) {
                 <span>{{ item.lat }}, {{ item.lng }}</span>
               </Card>
             </DialogTrigger>
-            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh] pe-12" @interact-outside="preserveOutsideInteraction">
+            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
               <DialogHeader>
                 <DialogTitle>Edit location</DialogTitle>
                 <DialogDescription>Update the selected coordinates and save.</DialogDescription>

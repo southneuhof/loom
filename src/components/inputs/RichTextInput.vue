@@ -18,6 +18,7 @@ function processEditorQueue() {
 <script setup lang="ts">
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
+import LoadingState from '../base/LoadingState.vue'
 import { onBeforeUnmount, ref, type PropType } from 'vue'
 import 'tinymce/tinymce'
 import 'tinymce/skins/ui/oxide/skin.css'
@@ -105,21 +106,15 @@ onBeforeUnmount(() => {
   <BaseInput v-bind="props">
     <template #default="{ controlBindings }">
       <RichTextEditorControl v-if="shouldMount" v-model="modelValue" :control-bindings="controlBindings" :init="init" />
-      <div v-else class="editor-placeholder" :style="{ height: `${props.height}px` }">
-        <span>Loading editor...</span>
-      </div>
+      <LoadingState v-else label="Loading editor…" class="editor-placeholder min-h-0 flex-none" :style="{ height: `${props.height}px` }" />
     </template>
   </BaseInput>
 </template>
 
 <style scoped>
 .editor-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   border: 1px solid #ccc;
   border-radius: 4px;
   background-color: #f5f5f5;
-  color: #999;
 }
 </style>

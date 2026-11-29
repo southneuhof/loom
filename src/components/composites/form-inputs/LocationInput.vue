@@ -19,7 +19,7 @@ import { commonProps } from '../../inputs/commonprops'
 import SearchBox from '../../inputs/SearchBox.vue'
 import BaseInput from '../../inputs/BaseInput.vue'
 import Icon from '../../base/Icon.vue'
-import Loader from '../../base/Loader.vue'
+import LoadingState from '../../base/LoadingState.vue'
 
 const props = defineProps({
   ...commonProps,
@@ -346,10 +346,7 @@ onBeforeUnmount(() => {
             </div>
           </PopoverAnchor>
           <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto w-full" align="start" :side-offset="4" @open-auto-focus.prevent @close-auto-focus.prevent @interact-outside="guardSearchOutside">
-            <div v-if="searching" role="status" class="flex min-h-24 flex-col items-center justify-center gap-2 px-4 py-5 text-center text-sm text-muted">
-              <Loader size="sm" />
-              <span>Searching...</span>
-            </div>
+            <LoadingState v-if="searching" size="sm" label="Searching…" class="min-h-24 px-4 py-5" />
             <div v-else-if="!predictions.length && !error" role="status" class="flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-5 text-center text-sm">
               <span>No results</span>
               <span class="text-muted">Try another place or address.</span>

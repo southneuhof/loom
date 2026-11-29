@@ -23,6 +23,7 @@ import {
 import ConfirmationDialog from '../ConfirmationDialog.vue'
 import { preserveOutsideInteraction } from '../../outsideInteraction'
 import Icon from '../../base/Icon.vue'
+import LoadingState from '../../base/LoadingState.vue'
 import Radio from '../../inputs/Radio.vue'
 import Checkbox from '../../inputs/CheckboxInput.vue'
 import SearchBox from '../../inputs/SearchBox.vue'
@@ -565,7 +566,7 @@ const displayValue = computed(() => {
             <Icon name="arrow-right-up" />
           </button>
         </template>
-        <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh] pe-12" @interact-outside="preserveOutsideInteraction">
+        <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
           <DialogHeader>
             <DialogTitle>Select record</DialogTitle>
             <DialogDescription>Choose a record from the list to fill this field.</DialogDescription>
@@ -573,7 +574,7 @@ const displayValue = computed(() => {
           <div class="flex flex-col gap-4">
             <SearchBox v-model="search" class="w-full" />
             <p v-if="hydrationError" role="alert" class="text-sm text-error">{{ hydrationError }}</p>
-            <p v-if="loadPending" role="status" class="text-sm text-muted">Loading records...</p>
+            <LoadingState v-if="loadPending" label="Loading records…" />
             <div v-else-if="loadError" class="flex items-center gap-2 text-sm text-error">
               <p role="alert">{{ loadError }}</p>
               <Button type="button" variant="text" @click="loadOptions">Try again</Button>

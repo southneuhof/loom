@@ -567,7 +567,7 @@ describe('useFormSession loading and identity', () => {
     expect(load).toHaveBeenCalledTimes(2)
     first.resolve({ name: 'stale record' })
     await flush()
-    expect(view.text()).toContain('Loading')
+    expect(view.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
     second.resolve({ name: 'current record' })
     await flush(12)
 
