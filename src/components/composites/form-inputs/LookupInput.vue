@@ -19,9 +19,8 @@ import {
   DialogTitle,
   DialogTrigger,
   IconButton,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import ConfirmationDialog from '../ConfirmationDialog.vue'
-import { preserveOutsideInteraction } from '../../outsideInteraction'
 import Icon from '../../base/Icon.vue'
 import LoadingState from '../../base/LoadingState.vue'
 import Radio from '../../inputs/Radio.vue'
@@ -566,7 +565,7 @@ const displayValue = computed(() => {
             <Icon name="arrow-right-up" />
           </button>
         </template>
-        <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
+        <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]" :preserve-outside-interaction="true">
           <DialogHeader>
             <DialogTitle>Select record</DialogTitle>
             <DialogDescription>Choose a record from the list to fill this field.</DialogDescription>

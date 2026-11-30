@@ -171,7 +171,7 @@ describe('DialogForm', () => {
     expect(errors).toEqual([])
     expect(openUpdates).toEqual([false])
     expect(open.value).toBe(false)
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
     expect(toastWarning).toHaveBeenCalledOnce()
   })
 
@@ -195,7 +195,7 @@ describe('DialogForm', () => {
     expect(view.events.submitted).toEqual(['effective'])
     expect(view.view.exposed().open).toBe(false)
     expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
   })
 
   it('guards duplicate close requests while a dirty draft awaits approval', async () => {
@@ -223,7 +223,7 @@ describe('DialogForm', () => {
     decision.resolve(true)
     await flush()
     expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
   })
 
   it('ignores deferred close approval after reopen and while submitting', async () => {
@@ -251,7 +251,7 @@ describe('DialogForm', () => {
     closeDecisions[0]!.resolve(true)
     await flush()
 
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).not.toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull()
     expect(view.events.openUpdates).toEqual([])
 
     button('Cancel')?.click()
@@ -268,7 +268,7 @@ describe('DialogForm', () => {
     closeDecisions[1]!.resolve(true)
     await flush()
 
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).not.toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull()
     expect(view.events.openUpdates).toEqual([])
 
     submitDecision.resolve('saved')
@@ -277,7 +277,7 @@ describe('DialogForm', () => {
 
     expect(view.events.submitted).toEqual(['saved'])
     expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
   })
 
   it('keeps the dialog open when a close guard returns false', async () => {
@@ -293,7 +293,7 @@ describe('DialogForm', () => {
     await flush()
 
     expect(contexts).toEqual([{ reason: 'dismiss', dirty: false, submitting: false, validating: false }])
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).not.toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull()
     expect(view.events.openUpdates).toEqual([])
   })
 
@@ -368,7 +368,7 @@ describe('DialogForm', () => {
     button('Custom cancel')?.click()
     await flush()
     expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
   })
 
 })

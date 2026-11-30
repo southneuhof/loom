@@ -12,7 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 const props = defineProps<{ snapshot?: ViewExportSnapshot<TRecord, TContext>; configuration: ExportOptions; controls: ExportControls; outputFormats?: readonly ExportFormat[]; documentTarget?: HTMLElement }>()
 const emit = defineEmits<{ error: [error: Error] }>()
 const open = defineModel<boolean>({ default: false })

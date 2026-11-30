@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import type { ManagedAsset } from '../../../../file-manager/contracts'
 import { useFileManager } from '../../../../file-manager/provider'
 import { useDirectoryList } from '../../../../file-manager/useDirectoryList'
-import { IconButton } from '@southneuhof/loom-m3'
+import { IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '../../../base/Icon.vue'
 import LoadingState from '../../../base/LoadingState.vue'
 

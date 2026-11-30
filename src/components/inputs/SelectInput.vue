@@ -10,12 +10,14 @@ import {
   Button, IconButton,
   Combobox, ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxTrigger,
   Select, SelectContent, SelectItem, SelectTrigger,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 
 defineOptions({ inheritAttrs: false })
+
+const SearchCombobox = Combobox<string, boolean>
 
 type Option = Record<string, unknown>
 type SelectionContext = ReturnType<typeof readContext>
@@ -201,6 +203,10 @@ function wrapperAttributes() {
   )))
 }
 
+function updateComboboxQuery(value: string): void {
+  if (query.value !== null || value !== displayValue.value) query.value = value
+}
+
 function updateComboboxOpen(open: boolean | undefined): void {
   comboboxOpen.value = Boolean(open)
   if (!open) query.value = null
@@ -300,7 +306,7 @@ function commitSelection(selection: Option | Option[] | null): void {
   emit('validation:touch')
 }
 
-function handleControlValueChange(value: string | string[] | undefined): void {
+function handleControlValueChange(value: string | string[] | null | undefined): void {
   if (Array.isArray(value)) {
     const options = new Map(keyedOptions.value.map(({ key, item }) => [key, item]))
     commitSelection(value.map((key) => options.get(key)).filter((item) => item !== undefined))
@@ -353,7 +359,7 @@ onMounted(() => {
     v-slot="{ controlBindings }"
   >
     <div v-if="!props.searchable" class="relative min-w-0">
-      <Select :model-value="controlValue" :multiple="props.multi" :disabled="props.disabled" @update:model-value="handleControlValueChange">
+      <Select :model-value="controlValue ?? ''" :multiple="props.multi" :disabled="props.disabled" @update:model-value="handleControlValueChange">
         <SelectTrigger
           v-bind="{ ...controlBindings, 'aria-label': $attrs['aria-label'], 'aria-labelledby': $attrs['aria-labelledby'] }"
           :error="Boolean(error)"
@@ -364,7 +370,7 @@ onMounted(() => {
           <span class="min-w-0 truncate" :class="{ 'text-muted': !displayValue }">{{ displayValue || resolvedPlaceholder }}</span>
           <template v-if="showClear" #trailing-icon><span /></template>
         </SelectTrigger>
-        <SelectContent align="start" :side-offset="4" class="max-h-80 min-w-[var(--reka-select-trigger-width)]">
+        <SelectContent align="start" :side-offset="4" class="max-h-80 min-w-[var(--m3-trigger-width)]">
           <LoadingState v-if="loading" size="sm" />
           <div v-else-if="sourceError" role="alert" class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-error">
             <span>{{ sourceError.message }}</span>
@@ -389,9 +395,9 @@ onMounted(() => {
         <Icon name="close" />
       </IconButton>
     </div>
-    <Combobox
+    <SearchCombobox
       v-else
-      :model-value="controlValue"
+      :model-value="controlValue ?? null"
       :open="comboboxOpen"
       :multiple="props.multi"
       :disabled="props.disabled"
@@ -407,13 +413,14 @@ onMounted(() => {
           v-bind="{
             ...controlBindings,
             required: undefined,
-            'aria-label': $attrs['aria-label'],
             'aria-labelledby': $attrs['aria-labelledby'],
             placeholder: (props.multi && displayValue) || resolvedPlaceholder,
           }"
+          :ariaLabel="typeof $attrs['aria-label'] === 'string' ? $attrs['aria-label'] : undefined"
           :model-value="inputValue"
+          :display-value="() => displayValue"
           :class="['truncate', props.multi && displayValue && 'placeholder:text-on-surface']"
-          @update:model-value="query = $event"
+          @update:model-value="updateComboboxQuery"
           @keydown.enter="preventSearchSubmit"
         />
         <IconButton
@@ -440,6 +447,6 @@ onMounted(() => {
         </template>
         <ComboboxEmpty v-else class="text-xs text-muted">{{ uiDefaults.emptyOptionsLabel }}</ComboboxEmpty>
       </ComboboxContent>
-    </Combobox>
+    </SearchCombobox>
   </BaseInput>
 </template>

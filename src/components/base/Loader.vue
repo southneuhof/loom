@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { CircularProgress, LoadingIndicator, cn, type ClassValue } from '@southneuhof/loom-m3'
+import { cn, type ClassValue } from '@southneuhof/loom-m3-core'
+import { CircularProgress, LoadingIndicator } from '@southneuhof/loom-m3-vue'
 
 const props = withDefaults(defineProps<{
   variant?: 'indicator' | 'circular'

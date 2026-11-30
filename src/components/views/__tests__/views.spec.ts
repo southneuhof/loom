@@ -90,7 +90,7 @@ describe('ListView', () => {
   })
 
   it('updates visible columns immediately, coalesces persistence, and reset cancels pending visibility', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const storage = installStorage()
     let view: ReturnType<typeof mountCore> | undefined
     try {
@@ -108,8 +108,9 @@ describe('ListView', () => {
       await flush()
 
       view.find<HTMLButtonElement>('[aria-label="Columns"]')!.click()
+      await vi.advanceTimersByTimeAsync(0)
       await flush()
-      const statusSwitch = [...document.querySelectorAll<HTMLButtonElement>('label button')][1]
+      const statusSwitch = [...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="switch"]')][1]
       statusSwitch.click()
       await flush()
       expect(view.all('th').map((cell) => cell.textContent)).toEqual(['Nama'])
@@ -144,7 +145,7 @@ describe('ListView', () => {
   })
 
   it('flushes final column visibility when unmounted before debounce expiry', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const storage = installStorage()
     let view: ReturnType<typeof mountCore> | undefined
     try {
@@ -161,8 +162,9 @@ describe('ListView', () => {
       })
       await flush()
       view.find<HTMLButtonElement>('[aria-label="Columns"]')!.click()
+      await vi.advanceTimersByTimeAsync(0)
       await flush()
-      ;[...document.querySelectorAll<HTMLButtonElement>('label button')][1].click()
+      ;[...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="switch"]')][1].click()
       await flush()
 
       view.unmount()
@@ -1275,7 +1277,7 @@ describe('FormView', () => {
     const cards = view.all('.is-form-view > div')
     expect(cards).toHaveLength(2)
     expect(cards.every((card) => card.classList.contains('bg-surface-container'))).toBe(true)
-    expect(cards.every((card) => card.classList.contains('border-outline-variant'))).toBe(true)
+    expect(cards.every((card) => card.getAttribute('data-variant') === 'outlined')).toBe(true)
     expect(view.find('h1')?.classList.contains('text-lg')).toBe(true)
     expect(view.text()).toContain('Set user access.')
     expect(cards[1].contains(view.find('form')!)).toBe(true)
@@ -1346,8 +1348,8 @@ describe('FormView', () => {
     const submit = actions.querySelector<HTMLButtonElement>('button[type="submit"]')!
     expect(actions.classList.contains('border-t')).toBe(true)
     expect(actions.classList.contains('sm:flex-row')).toBe(true)
-    expect(cancel.classList.contains('bg-transparent')).toBe(true)
-    expect(submit.classList.contains('bg-primary')).toBe(true)
+    expect(cancel.getAttribute('data-variant')).toBe('text')
+    expect(submit.getAttribute('data-variant')).toBe('filled')
     expect(cancel.classList.contains('w-full')).toBe(true)
     expect(submit.textContent).toBe('Save role')
     view.find('form')!.dispatchEvent(new Event('submit'))

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SearchBar } from '@southneuhof/loom-m3'
+import { SearchBar } from '@southneuhof/loom-m3-vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 defineOptions({ inheritAttrs: false })

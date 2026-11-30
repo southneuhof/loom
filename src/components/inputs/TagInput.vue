@@ -4,7 +4,7 @@ import TextInput from './TextInput.vue'
 import { commonProps } from './commonprops'
 import type { PropType } from 'vue'
 import BaseInput from './BaseInput.vue'
-import { Chip } from '@southneuhof/loom-m3'
+import { Chip } from '@southneuhof/loom-m3-vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 
 const props = defineProps({

@@ -7,10 +7,8 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-  cn,
-} from '@southneuhof/loom-m3'
-import { menuItem, menuStack } from '@southneuhof/loom-m3/lib/menu-classes'
-import { preserveOutsideInteraction } from '../../outsideInteraction'
+} from '@southneuhof/loom-m3-vue'
+import { DEFAULT_ALLOWED_OUTSIDE_SELECTORS } from '@southneuhof/loom-m3-core'
 import OpenStreetMap from '../../utils/OpenStreetMap.vue'
 import { GoogleMap, Marker } from 'vue3-google-map'
 import { computed, onBeforeUnmount, onMounted, ref, watch, useAttrs, useId, type InputHTMLAttributes, type PropType } from 'vue'
@@ -35,12 +33,7 @@ const searching = ref(false)
 const activePrediction = ref(-1)
 const searchAnchor = ref<HTMLDivElement>()
 
-function guardSearchOutside(event: CustomEvent<{ originalEvent: Event }>) {
-  const target = event.detail.originalEvent.target
-  if (target instanceof Node && searchAnchor.value?.contains(target)) event.preventDefault()
-  preserveOutsideInteraction(event)
-}
-
+const searchOutsideSelectors = ['.map-search', ...DEFAULT_ALLOWED_OUTSIDE_SELECTORS]
 const resultsId = useId()
 
 function searchBindings(): InputHTMLAttributes {
@@ -345,20 +338,20 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </PopoverAnchor>
-          <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto w-full" align="start" :side-offset="4" @open-auto-focus.prevent @close-auto-focus.prevent @interact-outside="guardSearchOutside">
+          <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto" align="start" :side-offset="4" :auto-focus-on-open="false" :restore-focus-on-close="false" :preserve-outside-interaction="searchOutsideSelectors">
             <LoadingState v-if="searching" size="sm" label="Searching…" class="min-h-24 px-4 py-5" />
             <div v-else-if="!predictions.length && !error" role="status" class="flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-5 text-center text-sm">
               <span>No results</span>
               <span class="text-muted">Try another place or address.</span>
             </div>
-            <div v-else-if="predictions.length" :id="resultsId" role="listbox" aria-label="Location search results" :class="menuStack">
+            <div v-else-if="predictions.length" :id="resultsId" role="listbox" aria-label="Location search results" data-slot="menu-viewport">
               <button
                 v-for="(prediction, index) in predictions"
                 v-bind="{ id: resultsId + '-' + index, role: 'option', 'aria-selected': activePrediction === index }"
                 :key="prediction.id"
                 type="button"
                 tabindex="-1"
-                :class="cn(menuItem, 'w-full text-left')"
+                data-slot="menu-item"
                 :data-highlighted="activePrediction === index ? '' : undefined"
                 @pointerdown.prevent
                 @pointermove="activePrediction = index"

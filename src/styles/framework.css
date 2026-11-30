@@ -2,7 +2,7 @@
 @import url('./themes/dark.css');
 @import url('./themes/light-extension.css');
 @import url('./themes/dark-extension.css');
-@import '@southneuhof/loom-m3/styles/state-layer.css';
+@import '@southneuhof/loom-m3-core/styles/state-layer.css';
 
 @tailwind base;
 @tailwind components;
@@ -81,7 +81,7 @@ hr {
 }
 
 
-body:has(.tox-dialog-wrap) :is([data-reka-dialog-overlay], [data-slot="dialog-overlay"], [data-slot="sheet-overlay"]) {
+body:has(.tox-dialog-wrap) :is([data-slot="dialog-overlay"], [data-slot="sheet-overlay"]) {
   pointer-events: none !important;
 }
 

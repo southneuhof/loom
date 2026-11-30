@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, ref, type PropType } from 'vue'
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, IconButton, SplitButton } from '@southneuhof/loom-m3'
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, IconButton, SplitButton } from '@southneuhof/loom-m3-vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 
 type ButtonKind = 'button' | 'icon' | 'split'

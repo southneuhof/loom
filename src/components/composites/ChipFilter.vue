@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
-import { Chip, ChipGroup } from '@southneuhof/loom-m3'
+import { Chip, ChipGroup } from '@southneuhof/loom-m3-vue'
 
 const modelValue = defineModel()
 

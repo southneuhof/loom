@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type PropType } from 
 import { twMerge } from 'tailwind-merge'
 import type { AssetValue } from '../../assets/contracts'
 import { useAssetAdapter } from '../../assets/provider'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, IconButton } from '@southneuhof/loom-m3'
+import { Dialog, DialogContent, DialogDescription, DialogTitle, IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from './Icon.vue'
 
 type ImageSource = { url: string; thumbnail?: string; alt?: string }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, useAttrs, watch } from 'vue'
-import { Checkbox as M3Checkbox } from '@southneuhof/loom-m3'
+import { Checkbox as M3Checkbox } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
 

@@ -15,8 +15,7 @@ import type { FormDraftSnapshot, FormExposed } from '../../contracts/forms'
 import type { SchemaParseResult } from '../../contracts/schema'
 import type { SubmitError } from '../../contracts/results'
 import type { DialogFormCloseContext, DialogFormCloseReason, DialogFormProps, DialogFormSlots, FormProps } from '../../forms/props'
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3'
-import { preserveOutsideInteraction } from '../outsideInteraction'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'
 import Form from '../core/Form.vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 
@@ -252,7 +251,7 @@ defineExpose({
       class="w-full min-w-0 max-w-6xl max-h-[95vh]"
       :class="props.class"
       :style="props.style"
-      @interact-outside="preserveOutsideInteraction"
+      :preserve-outside-interaction="true"
     >
       <DialogHeader :class="{ 'sr-only': !props.title && !$slots.title && !props.description && !$slots.description }">
         <DialogTitle :class="{ 'sr-only': !props.title && !$slots.title }">

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
 import type { RouteTarget } from '../../contracts/views'
-import { Card, IconButton } from '@southneuhof/loom-m3'
+import { Card, IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import { useFrameworkUiDefaults } from './uiDefaults'
 import { withCurrentQuery } from './routeQuery'

@@ -6,7 +6,7 @@ import { useFileManager } from '../../../../file-manager/provider'
 import { commonProps } from '../../../inputs/commonprops'
 import { useAssetAdapter } from '../../../../assets/provider'
 import BaseInput from '../../../inputs/BaseInput.vue'
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3'
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'
 import AssetPicker from '../../../../file-manager/AssetPicker.vue'
 
 const props = defineProps({ ...commonProps, multi: Boolean })

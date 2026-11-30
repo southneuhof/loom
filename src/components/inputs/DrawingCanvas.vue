@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DrawingCanvasProps, FileInputMode, FileInputModelValue } from './fileInput.types'
 import { useFileInputController } from './useFileInputController'
 import BaseInput from './BaseInput.vue'
-import { IconButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3'
+import { IconButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3-vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import Loader from '@southneuhof/loom/components/base/Loader.vue'
 

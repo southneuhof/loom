@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { TextField } from '@southneuhof/loom-m3'
+import { TextField } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'

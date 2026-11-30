@@ -44,8 +44,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Switch,
-} from '@southneuhof/loom-m3'
-import { preserveOutsideInteraction } from '../outsideInteraction'
+} from '@southneuhof/loom-m3-vue'
 import Icon from "../base/Icon.vue";
 import SearchBox from "../inputs/SearchBox.vue";
 import { defaultExportStyles } from '../../exports/defaultStyles';
@@ -770,7 +769,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               <Icon name="filter" />
             </IconButton>
           </PopoverTrigger>
-          <PopoverContent align="start" :side-offset="4" @interact-outside="preserveOutsideInteraction">
+          <PopoverContent align="start" :side-offset="4" :preserve-outside-interaction="true">
             <FormRendering
               v-if="filterSession"
               :configuration="filterConfiguration"
@@ -790,7 +789,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               <Icon name="table" />
             </IconButton>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="true">
             <DialogHeader>
               <DialogTitle>Columns</DialogTitle>
               <DialogDescription class="sr-only" />

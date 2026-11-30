@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
   IconButton,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import ExportPreview from '../../exports/ExportPreview.vue'

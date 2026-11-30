@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Chip } from '@southneuhof/loom-m3'
+import { Chip } from '@southneuhof/loom-m3-vue'
 import { computed } from 'vue'
 
 type StatusChipColor = 'primary' | 'secondary' | 'tertiary' | 'warning' | 'error' | 'info' | 'success' | 'neutral'

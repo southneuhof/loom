@@ -27,7 +27,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import BaseInput from '../inputs/BaseInput.vue'
 import LoadingState from '../base/LoadingState.vue'
 import type { BaseInputControlBindings } from '../../contracts/formControlBindings'

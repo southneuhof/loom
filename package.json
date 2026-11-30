@@ -24,7 +24,8 @@
     "vue-router": "^5.1.0"
   },
   "dependencies": {
-    "@southneuhof/loom-m3": "workspace:*",
+    "@southneuhof/loom-m3-core": "workspace:*",
+    "@southneuhof/loom-m3-vue": "workspace:*",
     "@southneuhof/utilities": "workspace:^",
     "@tanstack/vue-query": "5.101.4",
     "@tanstack/vue-table": "8.21.3",
@@ -34,7 +35,6 @@
     "date-fns": "^4.1.0",
     "html2pdf.js": "^0.10.3",
     "leaflet": "^1.9.4",
-    "reka-ui": "^2.9.8",
     "tailwind-merge": "^3.7.1",
     "tinymce": "^7.2.1",
     "uuid": "^11.0.2",

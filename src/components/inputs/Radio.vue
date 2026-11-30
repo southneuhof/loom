@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAttrs, type PropType } from 'vue'
-import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3'
+import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 
 defineOptions({ inheritAttrs: false })
 

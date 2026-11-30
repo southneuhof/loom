@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Tabs as M3Tabs, TabsContent, TabsList, TabsTrigger } from '@southneuhof/loom-m3'
+import { Tabs as M3Tabs, TabsContent, TabsList, TabsTrigger } from '@southneuhof/loom-m3-vue'
 import { computed, inject } from 'vue'
 import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
 import { defaultAccessAdapter, frameworkAdaptersKey } from '../../adapters/projectAdapters'

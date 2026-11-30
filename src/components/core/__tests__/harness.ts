@@ -38,12 +38,17 @@ export function mountCore(component: Component, props: Record<string, unknown>, 
     uiDefaults: options.uiDefaults,
     queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }),
   })
+  const mountErrors: unknown[] = []
+  app.config.errorHandler = (error) => { mountErrors.push(error) }
   try {
     app.mount(host)
+    if (mountErrors.length) throw mountErrors[0]
   } catch (error) {
     app.unmount()
     host.remove()
     throw error
+  } finally {
+    app.config.errorHandler = undefined
   }
 
   return {

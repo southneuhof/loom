@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cn, type ClassValue } from '@southneuhof/loom-m3'
+import { cn, type ClassValue } from '@southneuhof/loom-m3-core'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 import Loader from './Loader.vue'
 

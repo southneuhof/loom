@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import TextInput from './TextInput.vue'
-import { IconButton } from '@southneuhof/loom-m3'
+import { IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import type { PasswordInputProps } from './textInput.types'
 

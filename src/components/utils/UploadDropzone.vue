@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDropZone } from '@vueuse/core'
 import { ref, type PropType } from 'vue'
-import { Button } from '@southneuhof/loom-m3'
+import { Button } from '@southneuhof/loom-m3-vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 
 const props = defineProps({

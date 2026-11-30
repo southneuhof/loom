@@ -112,7 +112,7 @@ describe('SelectInput browser behavior', () => {
     expect(model.value).toBe('two')
     expect(touch).toHaveBeenCalledOnce()
 
-    await page.getByRole('button', { name: 'Show popup' }).click()
+    await page.getByRole('button', { name: 'Show options' }).click()
     await expect.element(two).toHaveAttribute('aria-selected', 'true')
     await expect.element(one).toBeVisible()
     const field = input.element().closest('[data-slot="combobox-anchor"]')!.getBoundingClientRect()

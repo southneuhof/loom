@@ -30,7 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import PageHeader from './PageHeader.vue'
 import { useFrameworkUiDefaults } from './uiDefaults'
 import { withCurrentQuery } from './routeQuery'

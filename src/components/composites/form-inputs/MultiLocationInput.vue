@@ -15,8 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
   IconButton,
-} from '@southneuhof/loom-m3'
-import { preserveOutsideInteraction } from '../../outsideInteraction'
+} from '@southneuhof/loom-m3-vue'
 import Icon from '../../base/Icon.vue'
 
 const props = defineProps({
@@ -75,7 +74,7 @@ function removeAt(index: number) {
               {{ props.addLabel }}
             </Button>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="true">
             <DialogHeader>
               <DialogTitle>{{ props.addLabel }}</DialogTitle>
               <DialogDescription>Select a location on the map and save.</DialogDescription>
@@ -99,7 +98,7 @@ function removeAt(index: number) {
                 <span>{{ item.lat }}, {{ item.lng }}</span>
               </Card>
             </DialogTrigger>
-            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" @interact-outside="preserveOutsideInteraction">
+            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="true">
               <DialogHeader>
                 <DialogTitle>Edit location</DialogTitle>
                 <DialogDescription>Update the selected coordinates and save.</DialogDescription>

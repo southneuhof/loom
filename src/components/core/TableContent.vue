@@ -7,7 +7,7 @@ import { displayFieldForRecord, readDisplayValue, resolveDisplayFields, resolveD
 import DisplayValue from '../../display/DisplayValue.vue'
 
 import { useRendererRegistry } from '../../renderers/registry'
-import { IconButton, Select, SelectContent, SelectItem, SelectTrigger } from '@southneuhof/loom-m3'
+import { IconButton, Select, SelectContent, SelectItem, SelectTrigger } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import { useTablePreferences } from './useTablePreferences'
@@ -715,7 +715,7 @@ function hasCellSlot(key: string): boolean {
           <slot name="page-size-control" :options="pageSizeOptions" :limit="pagination.pageSize" :set-page-size="setPageSize">
             <Select :model-value="String(pagination.pageSize)" @update:model-value="setPageSize">
               <SelectTrigger variant="filled" v-bind="{ 'aria-label': 'Rows per page' }" />
-              <SelectContent align="start" :side-offset="4" class="min-w-[var(--reka-select-trigger-width)]">
+              <SelectContent align="start" :side-offset="4" class="min-w-[max(var(--m3-trigger-width),6rem)]">
                 <SelectItem v-for="option in pageSizeOptions" :key="option" :value="String(option)">{{ option }}</SelectItem>
               </SelectContent>
             </Select>

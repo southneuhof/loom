@@ -302,9 +302,10 @@ describe('Form control contracts in the browser', () => {
       'onUpdate:modelValue': (value) => { modelValue.value = value },
       submit: submitResult,
     }))
-    await vi.waitFor(() => expect(host.querySelector('[data-test-id="dp-input"]')).not.toBeNull())
+    const field = '[data-slot="date-picker"] [data-slot="text-field-input"]'
+    await vi.waitFor(() => expect(host.querySelector(field)).not.toBeNull())
 
-    const input = host.querySelector<HTMLInputElement>('[data-test-id="dp-input"]')
+    const input = host.querySelector<HTMLInputElement>(field)
     if (!input) throw new Error('DateInput did not render its real text input.')
     input.focus()
     const clipboard = new DataTransfer()

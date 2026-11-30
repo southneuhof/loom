@@ -10,11 +10,10 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   optimizeDeps: {
     entries: ['src/**/*.browser.spec.ts'],
-    include: ['vue', 'reka-ui', 'tailwind-merge'],
+    include: ['vue', 'tailwind-merge'],
   },
   resolve: {
     alias: {
-      '@southneuhof/loom-m3': fileURLToPath(new URL('../loom-m3/src', import.meta.url)),
       '@southneuhof/loom': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },

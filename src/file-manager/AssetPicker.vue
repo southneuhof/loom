@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import type { ManagedAsset } from './contracts'
 import { useFileManager } from './provider'
 import { useDirectoryList } from './useDirectoryList'
-import { Button } from '@southneuhof/loom-m3'
+import { Button } from '@southneuhof/loom-m3-vue'
 import LoadingState from '../components/base/LoadingState.vue'
 
 const props = withDefaults(defineProps<{ accept?: (asset: ManagedAsset) => boolean }>(), {

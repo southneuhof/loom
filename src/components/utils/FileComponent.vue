@@ -7,7 +7,7 @@ import { getFileExtension, isPreviewableExtension } from '@southneuhof/utilities
 import type { AssetValue } from '../../assets/contracts'
 import { useAssetAdapter } from '../../assets/provider'
 import Icon from '../base/Icon.vue'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3-vue'
 
 type IconName = (typeof remixiconTags)[number]
 

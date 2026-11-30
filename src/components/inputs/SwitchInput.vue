@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAttrs, type PropType } from 'vue'
-import { Switch as M3Switch } from '@southneuhof/loom-m3'
+import { Switch as M3Switch } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
 
 const props = defineProps({

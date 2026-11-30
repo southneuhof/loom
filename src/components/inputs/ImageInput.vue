@@ -19,7 +19,7 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import StatusChip from '../base/StatusChip.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import Loader from '@southneuhof/loom/components/base/Loader.vue'

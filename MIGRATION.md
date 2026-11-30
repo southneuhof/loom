@@ -1,6 +1,6 @@
 # Migrate from Loom 2.x to 3.0.0
 
-Import pure UI controls from `@southneuhof/loom-m3`. Loom also re-exports these
+Import pure UI controls from `@southneuhof/loom-m3-vue`. Loom also re-exports these
 controls. Update imports from deleted `components/base` paths.
 
 | Loom 2.x | Loom 3.0.0 |
@@ -10,7 +10,7 @@ controls. Update imports from deleted `components/base` paths.
 | `Button kind="split"` | Use `SplitButton` with `SplitButtonMenuItem` in `#menu`. Use the `#primary` slot for a native form submit. |
 | Action `color="error"` or `href` | Set `tone="error"` for destructive actions. Set `as="a"` and pass `href` for links. |
 | `Card` with `color` or `container-role` | Use `filled`, `outlined`, or `elevated`. Add surface and layout classes such as `bg-surface-container-high p-4 gap-4` as needed. |
-| `Chip` for a status | Use Loom `StatusChip` with `color` and `variant`. Load `@southneuhof/loom-m3/styles/semantic-extension.css` for info, success, and warning colors. |
+| `Chip` for a status | Use Loom `StatusChip` with `color` and `variant`. Load `@southneuhof/loom-m3-core/styles/semantic-extension.css` for info, success, and warning colors. |
 | `Chip` for a filter or tag | Use M3 `Chip` with `variant="filter"` or `variant="input"`. For a removable tag, set `removable` and handle `@remove`. |
 | `Dialog` and `Dialog/*` | Use `Dialog` with `DialogTrigger` and `DialogContent`. Put the title, description, and footer in the matching parts. Bind `v-model:open`. |
 | `Drawer` | Use `Sheet` with `SheetTrigger` and `SheetContent`. Set `side` on `SheetContent`. |

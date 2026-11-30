@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
 import { ref, useAttrs, watch } from 'vue'
-import { Textarea } from '@southneuhof/loom-m3'
+import { Textarea } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
 import type { TextareaInputConstraint, TextareaInputModelValue } from './textareaInput.types'

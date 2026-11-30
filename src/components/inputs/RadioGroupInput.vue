@@ -2,7 +2,7 @@
 import { computed, watch, type PropType } from 'vue'
 import type { OptionLoad } from '../../contracts/load'
 import type { QueryNamespace } from '../../contracts/query'
-import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3'
+import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 import LoadingState from '../base/LoadingState.vue'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'

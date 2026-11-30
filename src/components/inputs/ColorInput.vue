@@ -2,8 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch, type PropType } from 'vue'
 import { twMerge } from 'tailwind-merge'
 import BaseInput from './BaseInput.vue'
-import { IconButton, Popover, PopoverContent, PopoverTrigger } from '@southneuhof/loom-m3'
-import { fieldContainer, fieldOutline } from '@southneuhof/loom-m3/lib/field-classes'
+import { IconButton, Popover, PopoverContent, PopoverTrigger } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import { commonProps } from './commonprops'
 import {
@@ -205,36 +204,43 @@ onBeforeUnmount(() => {
 <template>
   <BaseInput v-bind="props" v-slot="{ controlBindings }">
     <Popover :open="!disabled && open" @update:open="(value) => { if (!disabled) open = value }">
-      <div :class="fieldContainer">
-        <fieldset
-          aria-hidden="true"
-          :class="fieldOutline({ focused: focused || open, invalid: Boolean(error), disabled })"
-        />
-        <PopoverTrigger as-child>
-          <button
-            v-bind="{ ...controlBindings, 'data-testid': 'color-trigger' }"
-            type="button"
-            :class="twMerge('flex min-h-14 w-full min-w-0 items-center rounded-m3-xs text-start m3-body-large text-on-surface outline-none enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-on-surface/38', $attrs.class as string)"
-            @focus="focused = true"
-            @blur="focused = false"
-          >
-            <span class="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5">
-              <span
-                class="color-checkerboard flex h-7 w-7 flex-none items-center justify-center overflow-hidden rounded-md outline outline-1 outline-outline/[24%]"
-                :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }"
-              >
-                <span class="h-full w-full" :style="{ backgroundColor: currentValue || currentHexValue }" />
+      <div
+        data-slot="text-field"
+        :data-focused="focused || open || undefined"
+        :data-invalid="Boolean(error) || undefined"
+        :data-disabled="disabled || undefined"
+      >
+        <div data-slot="text-field-container" class="px-0">
+          <fieldset
+            aria-hidden="true"
+            data-slot="text-field-outline"
+          />
+          <PopoverTrigger as-child>
+            <button
+              v-bind="{ ...controlBindings, 'data-testid': 'color-trigger' }"
+              type="button"
+              :class="twMerge('flex min-h-14 w-full min-w-0 items-center rounded-m3-xs text-start m3-body-large text-on-surface outline-none enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-on-surface/38', $attrs.class as string)"
+              @focus="focused = true"
+              @blur="focused = false"
+            >
+              <span class="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5">
+                <span
+                  class="color-checkerboard flex h-7 w-7 flex-none items-center justify-center overflow-hidden rounded-md outline outline-1 outline-outline/[24%]"
+                  :style="{ backgroundSize: '12px 12px', backgroundPosition: '0 0, 6px 6px', backgroundImage: checkerboardStyle }"
+                >
+                  <span class="h-full w-full" :style="{ backgroundColor: currentValue || currentHexValue }" />
+                </span>
+                <span v-if="currentValue" class="truncate font-medium uppercase">{{ displayHex }}</span>
+                <span v-else :class="['truncate', !disabled && 'text-on-surface-variant']">{{ placeholder }}</span>
               </span>
-              <span v-if="currentValue" class="truncate font-medium uppercase">{{ displayHex }}</span>
-              <span v-else :class="['truncate', !disabled && 'text-on-surface-variant']">{{ placeholder }}</span>
-            </span>
-            <span :class="['flex flex-none items-center gap-2 self-stretch px-4 py-2.5', !disabled && 'text-on-surface-variant']">
-              <span class="w-10 text-right font-medium">{{ displayAlphaPercent }}</span>
-              <span>%</span>
-              <Icon name="arrow-down-s" size="sm" />
-            </span>
-          </button>
-        </PopoverTrigger>
+              <span :class="['flex flex-none items-center gap-2 self-stretch px-4 py-2.5', !disabled && 'text-on-surface-variant']">
+                <span class="w-10 text-right font-medium">{{ displayAlphaPercent }}</span>
+                <span>%</span>
+                <Icon name="arrow-down-s" size="sm" />
+              </span>
+            </button>
+          </PopoverTrigger>
+        </div>
       </div>
       <PopoverContent class="w-[320px] max-w-[calc(100vw-32px)]" align="start" :side-offset="4" v-if="!disabled">
         <div

@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
   IconButton,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import Loader from '@southneuhof/loom/components/base/Loader.vue'
 import BaseInput from './BaseInput.vue'

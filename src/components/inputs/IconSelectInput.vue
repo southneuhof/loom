@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
   IconButton,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import { extractRemixiconClassNamesFromStyleSheets, filterRemixiconClassNames, normalizeRemixiconClass, toIconRows } from './iconSelect.utils'
 
 const ROW_HEIGHT = 44

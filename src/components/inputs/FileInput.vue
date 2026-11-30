@@ -18,7 +18,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@southneuhof/loom-m3'
+} from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 import { useOptionalFileManager } from '../../file-manager/provider'

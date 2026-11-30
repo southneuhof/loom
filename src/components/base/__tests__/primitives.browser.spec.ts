@@ -1,3 +1,5 @@
+import "@southneuhof/loom-m3-core/styles/core.css";
+import { page } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, h, nextTick, ref } from "vue";
 import ImagePreview from "../ImagePreview.vue";
@@ -46,7 +48,7 @@ describe("shared primitive browser behavior", () => {
 
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
-    expect(dialog?.getAttribute("data-state")).toBe("closed");
+    expect(dialog?.hasAttribute("data-closed")).toBe(true);
   });
 
   it("selects a tab through its accessible state and bound model", async () => {
@@ -68,7 +70,7 @@ describe("shared primitive browser behavior", () => {
 
     const tabs = host.querySelectorAll('[role="tab"]');
     expect(tabs).toHaveLength(2);
-    tabs[1].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    await page.getByRole("tab", { name: "HSSE" }).click();
     await settle();
 
     expect(model.value).toBe("hsse");
