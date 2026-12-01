@@ -6,6 +6,7 @@ import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
 import { defineForm } from '../../../forms/defineForm'
 import DialogForm from '../DialogForm.vue'
+import '@southneuhof/loom-m3-core/styles/core.css'
 import '../../core/__tests__/browser.css'
 
 const apps: App[] = []

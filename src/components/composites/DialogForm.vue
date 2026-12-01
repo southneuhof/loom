@@ -10,6 +10,7 @@
     TFields extends object = {}
   "
 >
+import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from '../../utilities/outside-interaction'
 import { computed, getCurrentInstance, onBeforeUnmount, onBeforeUpdate, ref, useAttrs, useSlots, watch } from 'vue'
 import type { FormDraftSnapshot, FormExposed } from '../../contracts/forms'
 import type { SchemaParseResult } from '../../contracts/schema'
@@ -251,7 +252,7 @@ defineExpose({
       class="w-full min-w-0 max-w-6xl max-h-[95vh]"
       :class="props.class"
       :style="props.style"
-      :preserve-outside-interaction="true"
+      :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS"
     >
       <DialogHeader :class="{ 'sr-only': !props.title && !$slots.title && !props.description && !$slots.description }">
         <DialogTitle :class="{ 'sr-only': !props.title && !$slots.title }">

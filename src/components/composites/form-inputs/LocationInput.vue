@@ -8,7 +8,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@southneuhof/loom-m3-vue'
-import { DEFAULT_ALLOWED_OUTSIDE_SELECTORS } from '@southneuhof/loom-m3-core'
+import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from '../../../utilities/outside-interaction'
 import OpenStreetMap from '../../utils/OpenStreetMap.vue'
 import { GoogleMap, Marker } from 'vue3-google-map'
 import { computed, onBeforeUnmount, onMounted, ref, watch, useAttrs, useId, type InputHTMLAttributes, type PropType } from 'vue'
@@ -33,7 +33,7 @@ const searching = ref(false)
 const activePrediction = ref(-1)
 const searchAnchor = ref<HTMLDivElement>()
 
-const searchOutsideSelectors = ['.map-search', ...DEFAULT_ALLOWED_OUTSIDE_SELECTORS]
+const searchOutsideSelectors = ['.map-search', ...LOOM_OUTSIDE_INTERACTION_SELECTORS]
 const resultsId = useId()
 
 function searchBindings(): InputHTMLAttributes {

@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
+import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from "../../utilities/outside-interaction";
 import { callWithAsyncErrorHandling, ErrorCodes, getCurrentInstance, computed, h, nextTick, onBeforeUnmount, reactive, ref, toRaw, useSlots, watch, type FunctionalComponent } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
 import { isCancelledError } from "@tanstack/vue-query";
@@ -769,7 +770,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               <Icon name="filter" />
             </IconButton>
           </PopoverTrigger>
-          <PopoverContent align="start" :side-offset="4" :preserve-outside-interaction="true">
+          <PopoverContent align="start" :side-offset="4" :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS">
             <FormRendering
               v-if="filterSession"
               :configuration="filterConfiguration"
@@ -789,7 +790,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               <Icon name="table" />
             </IconButton>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="true">
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS">
             <DialogHeader>
               <DialogTitle>Columns</DialogTitle>
               <DialogDescription class="sr-only" />
