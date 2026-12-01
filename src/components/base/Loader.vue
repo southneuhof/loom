@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cn, type ClassValue } from '@southneuhof/loom-m3-core'
+import { cn, type ClassValue } from '@southneuhof/loom-m3-core/tailwind'
 import { CircularProgress, LoadingIndicator } from '@southneuhof/loom-m3-vue'
 
 const props = withDefaults(defineProps<{
