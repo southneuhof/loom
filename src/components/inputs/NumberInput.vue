@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { TextField } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import Icon from '../base/Icon.vue'
 
 defineOptions({ inheritAttrs: false })
 

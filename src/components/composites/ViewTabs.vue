@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { Tabs as M3Tabs, TabsContent, TabsList, TabsTrigger } from '@southneuhof/loom-m3-vue'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@southneuhof/loom-m3-vue'
 import { computed, inject } from 'vue'
 import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
 import { defaultAccessAdapter, frameworkAdaptersKey } from '../../adapters/projectAdapters'
 import Icon from '../base/Icon.vue'
-import type { TabsItem, TabsProps } from './tabs'
-export type { TabsItem, RoutedTabItem, TabsProps } from './tabs'
+import type { ViewTabsItem, ViewTabsProps } from './viewTabs'
+export type { ViewTabsItem, RoutedTabItem, ViewTabsProps } from './viewTabs'
 
-const props = defineProps<TabsProps>()
+const props = defineProps<ViewTabsProps>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const router = inject(routerKey, null)
 const route = inject(routeLocationKey, null)
 const access = inject(frameworkAdaptersKey, null)?.access ?? defaultAccessAdapter
-const localItems = computed(() => props.items.filter((item): item is TabsItem => item.to === undefined))
-defineSlots<{ panel?(props: { item: TabsItem }): unknown }>()
+const localItems = computed(() => props.items.filter((item): item is ViewTabsItem => item.to === undefined))
+defineSlots<{ panel?(props: { item: ViewTabsItem }): unknown }>()
 
 function updateModelValue(value: string | number | undefined) {
   if (typeof value === 'string') emit('update:modelValue', value)
@@ -21,7 +21,7 @@ function updateModelValue(value: string | number | undefined) {
 const routed = computed(() => props.modelValue === undefined)
 const routes = computed(() => {
   if (!routed.value) return []
-  if (!router || !route) throw new Error('[loom] Routed Tabs requires Vue Router.')
+  if (!router || !route) throw new Error('[loom] Routed ViewTabs requires Vue Router.')
   return props.items.flatMap((item) => {
     if (item.to === undefined) return []
     if (item.permission && !access.allows({ operation: 'detail', permission: item.permission, record: props.record })) return []
@@ -69,7 +69,7 @@ const itemClass = computed(() => [
       </RouterLink>
     </template>
   </nav>
-  <M3Tabs
+  <Tabs
     v-else-if="!routed"
     :model-value="props.modelValue ?? ''"
     :variant="props.variant === 'tonal' ? 'secondary' : 'primary'"
@@ -93,5 +93,5 @@ const itemClass = computed(() => [
         <slot name="panel" :item="item" />
       </TabsContent>
     </template>
-  </M3Tabs>
+  </Tabs>
 </template>

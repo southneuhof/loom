@@ -3,7 +3,7 @@ import type remixiconTags from '../base/remixicon-tags'
 
 export type TabIconName = (typeof remixiconTags)[number]
 
-export interface TabsItem {
+export interface ViewTabsItem {
   value: string
   label: string
   icon?: TabIconName
@@ -20,10 +20,10 @@ export interface RoutedTabItem {
   value?: never
 }
 
-interface TabsAppearance {
+interface ViewTabsAppearance {
   label: string
   variant?: 'filled' | 'tonal'
   orientation?: 'horizontal' | 'vertical'
 }
 
-export type TabsProps = TabsAppearance & ({ items: readonly TabsItem[]; modelValue: string; record?: never } | { items: readonly RoutedTabItem[]; modelValue?: never; record?: object })
+export type ViewTabsProps = ViewTabsAppearance & ({ items: readonly ViewTabsItem[]; modelValue: string; record?: never } | { items: readonly RoutedTabItem[]; modelValue?: never; record?: object })

@@ -86,6 +86,7 @@ defineSlots<{
   "create-action"?: (props: { can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown;
   "resource-action"?: (props: { exportControls: ExportControls }) => unknown;
   "export-action"?: (props: { exportControls: ExportControls }) => unknown;
+  "column-dialog"?: (props: { columns: typeof columnFields.value; reset: () => void }) => unknown;
   header?: (props: { exportControls: ExportControls }) => unknown;
   empty?: () => unknown;
   filters?: (props: FilterSlotProps) => unknown;

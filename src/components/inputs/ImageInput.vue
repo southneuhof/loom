@@ -5,7 +5,7 @@ import type { FileInputRow } from './useFileInputController'
 import { useFileInputController } from './useFileInputController'
 import { useFileAcquisition } from './useFileAcquisition'
 import { useFileObjectUrls } from './useFileObjectUrls'
-import ImagePreview from '@southneuhof/loom/components/base/ImagePreview.vue'
+import ImagePreview from '../base/ImagePreview.vue'
 import Draggable from 'vuedraggable'
 import BaseInput from './BaseInput.vue'
 import {
@@ -21,8 +21,8 @@ import {
   MenuTrigger,
 } from '@southneuhof/loom-m3-vue'
 import StatusChip from '../base/StatusChip.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Loader from '@southneuhof/loom/components/base/Loader.vue'
+import Icon from '../base/Icon.vue'
+import Loader from '../base/Loader.vue'
 import type { ManagedAsset } from '../../file-manager/contracts'
 import { useOptionalFileManager } from '../../file-manager/provider'
 

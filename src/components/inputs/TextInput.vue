@@ -2,7 +2,7 @@
 import { ref, useAttrs, watch } from 'vue'
 import { TextField } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import Icon from '../base/Icon.vue'
 import type { TextInputConstraint, TextInputNativeAttributes, TextInputProps } from './textInput.types'
 
 defineOptions({ inheritAttrs: false })

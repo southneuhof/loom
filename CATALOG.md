@@ -97,11 +97,11 @@ Import these controls from `@southneuhof/loom-m3-vue`. Common props such as `as`
 - `NavigationRailAlignment = "top" | "center"`
 - `LoadingIndicatorSize = "sm" | "md" | "lg"`
 
-`@southneuhof/loom` re-exports the M3 `Tabs` root as `M3Tabs`. Use Loom `Tabs` for routed navigation and `StatusChip` for semantic display statuses.
-
 ## Base and composite components
 
 Import `Icon` from `@southneuhof/loom`. Set `name` to a RemixIcon tag such as `filter`, `information`, `more-2`, `edit`, `delete-bin`, `eye`, `add`, `download`, or `arrow-right-up`. See [RemixIcon tags](src/components/base/remixicon-tags.ts).
+
+Import `ViewTabs` from `@southneuhof/loom` for local view switches or routed navigation. Use Loom `StatusChip` for semantic display statuses.
 
 | Component | Models and props | Slots | Source |
 |---|---|---|---|
@@ -110,6 +110,7 @@ Import `Icon` from `@southneuhof/loom`. Set `name` to a RemixIcon tag such as `f
 | `ImagePreview` | `imageURL`, `thumbnailURL`, `asset`, `isOpen`, `square`, `disableControls` | `actions`, `image-thumbnail`, `no-image`, `trigger`, `image-detail`, `image-description` | `packages/loom/src/components/base/ImagePreview.vue` |
 | `ImagePreviewMulti` | `images`, `assets`, `isOpen`, `disableControls` | `actions`, `no-image` | `packages/loom/src/components/base/ImagePreviewMulti.vue` |
 | `Loader` | `variant`, `size`, `contained`, `modelValue`, `max`, `label` | - | `packages/loom/src/components/base/Loader.vue` |
+| `LoadingState` | `size`, `label` | - | `packages/loom/src/components/base/LoadingState.vue` |
 | `Stars` | `value`, `outOf` | - | `packages/loom/src/components/base/Stars.vue` |
 | `StatusChip` | `color`, `variant`, `interactive` | `default` | `packages/loom/src/components/base/StatusChip.vue` |
 | `Timeline` | `data` | `node`, `header`, `content` | `packages/loom/src/components/base/Timeline.vue` |
@@ -118,7 +119,7 @@ Import `Icon` from `@southneuhof/loom`. Set `name` to a RemixIcon tag such as `f
 | `ConfirmationDialog` | `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `data`, `disabled` | `trigger`, `icon`, `title`, `description` | `packages/loom/src/components/composites/ConfirmationDialog.vue` |
 | `DialogForm` | `schema`, `fields`, `sections`, `labels`, `validators`, `modelValue`, `initialData`, `load`, `id`, `resource`, `namespace`, `searchParameters`, `context`, `normalizeError`, `completeOnSubmit`, `disabled`, `submitLabel`, `submittingLabel`, `submit`, `name`, `target`, `open`, `title`, `description`, `closeOnSubmitted`, `beforeClose`, `cancelLabel` | `trigger`, `title`, `description`, `header`, `[dynamic]`, `actions`, `footer` | `packages/loom/src/components/composites/DialogForm.vue` |
 | `IframePreviewDialog` | `url`, `title` | `trigger`, `title` | `packages/loom/src/components/composites/IframePreviewDialog.vue` |
-| `Tabs` | `label`, `variant`, `orientation`, `items`, `modelValue`, `record` | `panel` | `packages/loom/src/components/composites/Tabs.vue` |
+| `ViewTabs` | `label`, `variant`, `orientation`, `items`, `modelValue`, `record` | `panel` | `packages/loom/src/components/composites/ViewTabs.vue` |
 | `LookupInput` | `v-model`, `table`, `context`, `loadDetail`, `searchParameters`, `namespace`, `view`, `multi`, `pick`, `placeholder`, `field`, `label`, `helperMessage`, `error`, `disabled`, `required`, `data`, `load` | `trigger` | `packages/loom/src/components/composites/form-inputs/LookupInput.vue` |
 | `TableInput` | `v-model`, `mode`, `fields`, `createRow`, `addLabel`, `table`, `disabled`, `field`, `label`, `helperMessage`, `error`, `required`, `context`, `form`, `toDraft`, `reorderable`, `rowKey` | `[dynamic]`, `create-button`, `table` | `packages/loom/src/components/composites/form-inputs/TableInput.vue` |
 | `LocationInput` | `v-model`, `mapProvider`, `operations`, `...commonProps` | - | `packages/loom/src/components/composites/form-inputs/LocationInput.vue` |
@@ -131,7 +132,7 @@ See each declaration for constraints on combinations of props.
 ### [ListView](src/components/views/ListView.vue)
 
 - Props (`ListViewProps<TRecord, TQuery, TFilterInput, TContext>`) `title?: string`, `description?: string`, `actionLabels?: Partial<Record<'create' | 'view' | 'edit' | 'delete', string>>`, `filters?: ListFilters<TQuery, TFilterInput, TContext>`, `filterControls?: ListViewFilterControls`, `bodyVariant?: ListViewBodyVariant`, `exportAccess?: (record?: TRecord) => boolean`, `export?: ListExportConfiguration<TRecord, TQuery, TContext> | boolean`, `table: TableProps<TRecord, TQuery, TContext>`, `createRoute?: RouteTarget | false`, `detailRoute?: ((record: TRecord) => RouteTarget | undefined) | false`, `updateRoute?: ((record: TRecord) => RouteTarget | undefined) | false`, `can?: (operation: ResourceOperation, record?: TRecord) => boolean`, `deleteRecord?: (record: TRecord) => Promise<unknown>`, `recordIdentity?: (record: TRecord) => RecordIdentity`, `deleteRecord: (record: TRecord) => Promise<unknown>`, `recordIdentity: (record: TRecord) => RecordIdentity`, `deleteRecord?: undefined`, `recordIdentity?: never`
-- Slots `cell:${string}: { value: unknown; record: TRecord; field: unknown; index: number }`, `collection: CollectionSlotProps<TRecord, TQuery> & { actions?: ListViewSlotActions<TRecord>; rowActions: typeof RowActions; exportControls: ExportControls }`, `row-actions-view: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }`, `row-actions-edit: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }`, `row-actions-delete: { record: TRecord; can?: ListViewActions<TRecord>["can"]; deleteRecord?: ListViewSlotActions<TRecord>["deleteRecord"]; deleteState: ListViewDeleteState }`, `create-action: { can?: ListViewActions<TRecord>["can"]; target: RouteTarget }`, `resource-action: { exportControls: ExportControls }`, `export-action: { exportControls: ExportControls }`, `header: { exportControls: ExportControls }`, `empty`, `filters: FilterSlotProps { draft, issues, validating, setValue, validate, reset, setError, errorFor, touched, touch, field }`, `context: ListViewContextSlotProps { draft, issues, validating, setValue, validate, reset, setError, errorFor, touched, touch, field, context, loading, error, query }`, `toolbar: { exportControls: ExportControls } & FilterSlotProps`, `body: { table: TableProps<TRecord, TQuery, TContext>; exportControls: ExportControls }`, `footer: { exportControls: ExportControls }`, `row-actions: { record: TRecord }`, `column-dialog: { columns, reset }`
+- Slots `cell:${string}: { value: unknown; record: TRecord; field: unknown; index: number }`, `collection: CollectionSlotProps<TRecord, TQuery> & { actions?: ListViewSlotActions<TRecord>; rowActions: typeof RowActions; exportControls: ExportControls }`, `row-actions-view: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }`, `row-actions-edit: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }`, `row-actions-delete: { record: TRecord; can?: ListViewActions<TRecord>["can"]; deleteRecord?: ListViewSlotActions<TRecord>["deleteRecord"]; deleteState: ListViewDeleteState }`, `create-action: { can?: ListViewActions<TRecord>["can"]; target: RouteTarget }`, `resource-action: { exportControls: ExportControls }`, `export-action: { exportControls: ExportControls }`, `column-dialog: { columns: typeof columnFields.value; reset: () => void }`, `header: { exportControls: ExportControls }`, `empty`, `filters: FilterSlotProps { draft, issues, validating, setValue, validate, reset, setError, errorFor, touched, touch, field }`, `context: ListViewContextSlotProps { draft, issues, validating, setValue, validate, reset, setError, errorFor, touched, touch, field, context, loading, error, query }`, `toolbar: { exportControls: ExportControls } & FilterSlotProps`, `body: { table: TableProps<TRecord, TQuery, TContext>; exportControls: ExportControls }`, `footer: { exportControls: ExportControls }`, `row-actions: { record: TRecord }`
 
 ### [DetailView](src/components/views/DetailView.vue)
 
@@ -247,4 +248,5 @@ See each declaration for constraints on combinations of props.
   - `defineResource` keys: `key`, `identity`, `list`, `create`, `detail`, `update`, `delete`, `exports`, `actions`
   - `create` / `update` / `delete` write options include: `successMessage`, `backTo`, `defaultTo`, `permission`, `route`, `visible`, `invalidates`
 - `@/framework/hono`: `runHonoMutation(operation, request)`, `createHonoResourceActions(route, options?)`, `parseHonoResponse(response)`
+- `defineResource.delete.run` receives a record. `createHonoResourceActions(...).delete` takes an ID. Use `run: (record) => api.delete(record.id)`.
 - `@/framework/schema`: `checkedHonoRecordSchema(_route, schema)`, `checkedHonoResponseRecordSchema(_endpoint, schema)`, `checkedHonoCreateSchema(_route, schema)`, `checkedHonoUpdateSchema(_route, schema)`

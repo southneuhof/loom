@@ -11,7 +11,7 @@ import {
   Combobox, ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxTrigger,
   Select, SelectContent, SelectItem, SelectTrigger,
 } from '@southneuhof/loom-m3-vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import { useFrameworkUiDefaults } from '../views/uiDefaults'
 

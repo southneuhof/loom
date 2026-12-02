@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createApp, h, nextTick, ref } from "vue";
 import ImagePreview from "../ImagePreview.vue";
 import ChipFilter from "../../composites/ChipFilter.vue";
-import Tabs from "../../composites/Tabs.vue";
+import ViewTabs from "../../composites/ViewTabs.vue";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
 
@@ -57,7 +57,7 @@ describe("shared primitive browser behavior", () => {
     const model = ref("qa");
     const app = createApp({
       render: () =>
-        h(Tabs, {
+        h(ViewTabs, {
           modelValue: model.value,
           "onUpdate:modelValue": (value: string) => (model.value = value),
           items: [{ value: "qa", label: "QA" }, { value: "hsse", label: "HSSE" }],

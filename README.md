@@ -358,7 +358,6 @@ describe the current checks.
 | Import | Purpose |
 |---|---|
 | `@southneuhof/loom` | Surface constructors, resource binding, views, components, and framework setup |
-| `@southneuhof/loom/components/*` | Component subpaths |
 | `@southneuhof/loom/renderers/*` | Renderer contracts |
 | `@southneuhof/loom/adapters/*` | Application adapter contracts |
 | `@southneuhof/loom/file-manager` | Optional file-manager integration |

@@ -4,8 +4,8 @@ import type { DrawingCanvasProps, FileInputMode, FileInputModelValue } from './f
 import { useFileInputController } from './useFileInputController'
 import BaseInput from './BaseInput.vue'
 import { IconButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3-vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Loader from '@southneuhof/loom/components/base/Loader.vue'
+import Icon from '../base/Icon.vue'
+import Loader from '../base/Loader.vue'
 
 const props = defineProps<DrawingCanvasProps<TMode>>()
 const modelValue = defineModel<FileInputModelValue<TMode, false>>()

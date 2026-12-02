@@ -1,7 +1,7 @@
 # Migrate from Loom 2.x to 3.0.0
 
-Import pure UI controls from `@southneuhof/loom-m3-vue`. Loom also re-exports these
-controls. Update imports from deleted `components/base` paths.
+Import pure UI controls from `@southneuhof/loom-m3-vue`. Import Loom components
+from `@southneuhof/loom`.
 
 | Loom 2.x | Loom 3.0.0 |
 |---|---|
@@ -20,7 +20,7 @@ controls. Update imports from deleted `components/base` paths.
 | `ListItem` and `Skeleton` | Use the M3 versions. Set element semantics with `as` on `ListItem` and add layout classes as needed. |
 | `Switch` | Use M3 `Switch` for standalone controls. For form fields, use Loom `SwitchInput` or the `switch` renderer in `defineForm`. Switches use the standard M3 size. |
 | `Spinner` | Use Loom `Loader` for the M3 loading indicator. Set `variant="circular"` for circular progress. |
-| `Tabs` | Keep Loom `Tabs` for routed navigation. Use M3 `Tabs` or the Loom `M3Tabs` export for the M3 tabs API. |
+| `Tabs` | Use Loom `ViewTabs` for view switches or routed navigation. Use `Tabs` from `@southneuhof/loom-m3-vue` for compound local tabs. |
 
 Keep Loom imports for resource factories, Views, forms, and application
 components such as `DialogForm`, `ConfirmationDialog`, `ChipFilter`, and `Icon`.

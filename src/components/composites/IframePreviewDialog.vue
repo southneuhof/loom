@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import Icon from '../base/Icon.vue'
 
 const props = defineProps({
   url: {

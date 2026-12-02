@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
 import { IconButton } from '@southneuhof/loom-m3-vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import Icon from '../base/Icon.vue'
 import SelectInput from '../inputs/SelectInput.vue'
 import type { SelectModelValue } from '../inputs/selectInput.types'
 

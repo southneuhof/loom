@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="TMode extends FileInputMode = 'asset', TMulti extends boolean = false">
 import { computed, defineAsyncComponent, ref, useAttrs } from 'vue'
 import { MIME_TYPE_NAMES } from '@southneuhof/utilities/object'
-import FileComponent from '@southneuhof/loom/components/utils/FileComponent.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import FileComponent from '../utils/FileComponent.vue'
+import Icon from '../base/Icon.vue'
 import {
   Button,
   Dialog,

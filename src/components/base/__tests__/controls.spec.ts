@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import Tabs from '../../composites/Tabs.vue'
+import ViewTabs from '../../composites/ViewTabs.vue'
 import { flush, mountCore } from '../../core/__tests__/harness'
 
-describe('Tabs', () => {
+describe('ViewTabs', () => {
   it('renders optional icons inside tab triggers and updates local selection', async () => {
     const changes: string[] = []
-    const view = mountCore(Tabs, {
+    const view = mountCore(ViewTabs, {
       label: 'Presentation',
       modelValue: 'table',
       items: [

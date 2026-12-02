@@ -5,7 +5,7 @@ import { commonProps } from './commonprops'
 import type { PropType } from 'vue'
 import BaseInput from './BaseInput.vue'
 import { Chip } from '@southneuhof/loom-m3-vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import Icon from '../base/Icon.vue'
 
 const props = defineProps({
   prefix: {

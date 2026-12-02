@@ -10,9 +10,6 @@
       "@southneuhof/loom": [
         "./src/index.ts"
       ],
-      "@southneuhof/loom/*": [
-        "./src/*"
-      ],
       "@southneuhof/api": [
         "./../../apps/api/src/index.ts"
       ],
