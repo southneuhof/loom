@@ -17,11 +17,91 @@ Generated from source by `node scripts/generate-framework-catalog.mjs`. Do not e
 
 ## Material 3 UI controls
 
-Loom re-exports `Button`, `IconButton`, `ButtonGroup`, `SplitButton`, `Card`, `Chip`, `ChipGroup`, `Badge`, `Divider`, `ListItem`, `Dialog`, `Sheet`, `Menu`, `ContextMenu`, `Popover`, `Tooltip`, `M3Tabs`, `Accordion`, `Skeleton`, `TextField`, `Textarea`, `Checkbox`, `RadioGroup`, `Switch`, `Select`, and `Combobox` directly from `@southneuhof/loom-m3-vue`.
+Import these controls from `@southneuhof/loom-m3-vue`. Common props such as `as`, `asChild`, and `class` are omitted along with routine DOM attributes.
 
-Use `StatusChip` for semantic display statuses and Loom `Tabs` for routed navigation.
+| Component | Models and props | Slots | Events |
+|---|---|---|---|
+| `Button` | `v-model:selected`, `href`, `disabled`, `type`, `toggle`, `variant`, `size`, `tone`, `shape` | `default`, `leading`, `trailing` | - |
+| `IconButton` | `v-model:selected`, `href`, `disabled`, `type`, `toggle`, `variant`, `size`, `tone`, `width`, `shape`, `ariaLabel` | `selected`, `default` | - |
+| `ButtonGroup`, `ButtonGroupItem` | `ButtonGroup` (`v-model`)<br>`ButtonGroupItem` (`value`, `disabled`) | `default` | - |
+| `Fab` | `href`, `disabled`, `type`, `size`, `color`, `extended`, `lowered`, `ariaLabel` | `icon`, `default` | - |
+| `FabMenu`, `FabMenuItem` | `FabMenu` (`v-model:open`, `color`, `ariaLabel`, `closeAriaLabel`)<br>`FabMenuItem` (`disabled`) | `FabMenu` (`icon`, `close-icon`, `default`)<br>`FabMenuItem` (`icon`, `default`) | `FabMenuItem` (`@select`) |
+| `Card` | `variant`, `interactive`, `href`, `disabled` | `default`, `header`, `footer` | - |
+| `Divider` | `orientation`, `inset`, `decorative` | `default` | - |
+| `Badge` | `count`, `max`, `label`, `showZero`, `dot` | `default` | - |
+| `Skeleton` | `shape` | - | - |
+| `ListItem` | `lines`, `variant`, `interactive`, `selected`, `href`, `disabled` | `default`, `leading`, `overline`, `supporting`, `trailing` | - |
+| `TextField` | `v-model`, `variant`, `label`, `placeholder`, `supportingText`, `errorText`, `error`, `prefix`, `suffix`, `maxLength`, `showCounter`, `type`, `disabled`, `readonly`, `required`, `id`, `name`, `inputClass` | `leading`, `trailing` | - |
+| `Textarea` | `v-model`, `variant`, `label`, `placeholder`, `supportingText`, `errorText`, `error`, `maxLength`, `showCounter`, `rows`, `autoResize`, `disabled`, `readonly`, `required`, `id`, `name`, `inputClass` | `trailing` | - |
+| `SearchBar` | `v-model`, `placeholder`, `clearable`, `disabled`, `ariaLabel` | `leading`, `clear-icon`, `trailing` | `@submit`, `@clear` |
+| `Checkbox` | `v-model`, `disabled`, `error`, `required`, `name`, `value`, `id`, `label` | `default`, `indicator` | - |
+| `RadioGroup`, `RadioGroupItem` | `RadioGroup` (`v-model`, `orientation`, `disabled`, `name`, `required`, `defaultValue`)<br>`RadioGroupItem` (`value`, `disabled`, `error`, `id`, `label`) | `default` | - |
+| `Switch` | `v-model`, `disabled`, `required`, `name`, `value`, `id`, `label`, `showIcons` | `default`, `thumb-on-icon`, `thumb-off-icon` | - |
+| `Chip`, `ChipGroup` | `Chip` (`v-model:selected`, `variant`, `elevated`, `value`, `removable`, `disabled`)<br>`ChipGroup` (`v-model`, `selection`, `disabled`) | `Chip` (`selected-icon`, `leading`, `default`, `trailing`, `remove-icon`)<br>`ChipGroup` (`default`) | `Chip` (`@remove`) |
+| `Slider` | `v-model`, `min`, `max`, `step`, `disabled`, `showStops`, `showValueIndicator`, `orientation`, `size`, `centered`, `ariaLabel` | `inset-icon` | - |
+| `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | `Tabs` (`v-model`, `variant`, `defaultValue`, `orientation`, `activationMode`, `unmountOnHide`)<br>`TabsList` (`loop`, `scrollable`)<br>`TabsTrigger` (`value`, `disabled`)<br>`TabsContent` (`value`, `forceMount`) | `Tabs`, `TabsList`, `TabsContent` (`default`)<br>`TabsTrigger` (`icon`, `default`) | - |
+| `Accordion`, `AccordionItem`, `AccordionTrigger`, `AccordionContent` | `Accordion` (`v-model`, `type`, `collapsible`, `disabled`, `defaultValue`, `orientation`, `unmountOnHide`)<br>`AccordionItem` (`value`, `disabled`, `unmountOnHide`)<br>`AccordionContent` (`forceMount`) | `Accordion`, `AccordionItem`, `AccordionContent` (`default`)<br>`AccordionTrigger` (`leading`, `default`, `icon`) | `AccordionContent` (`@contentFound`) |
+| `Toolbar`, `ToolbarButton` | `Toolbar` (`variant`, `color`, `orientation`, `loop`)<br>`ToolbarButton` (`disabled`) | `Toolbar` (`default`, `action`)<br>`ToolbarButton` (`default`) | - |
+| `NavigationRail`, `NavigationRailItem` | `NavigationRail` (`v-model:expanded`, `align`, `modal`, `ariaLabel`)<br>`NavigationRailItem` (`active`, `disabled`) | `NavigationRail` (`default`, `trigger`, `header`, `footer`)<br>`NavigationRailItem` (`default`, `active-icon`, `icon`, `badge`) | - |
+| `NavigationBar`, `NavigationBarItem` | `NavigationBar` (`itemLayout`, `ariaLabel`)<br>`NavigationBarItem` (`active`, `disabled`) | `NavigationBar` (`default`)<br>`NavigationBarItem` (`default`, `active-icon`, `icon`, `badge`) | - |
+| `LoadingIndicator` | `contained`, `size`, `label` | - | - |
+| `LinearProgress`, `CircularProgress` | `LinearProgress` (`modelValue`, `max`, `wavy`, `ariaLabel`)<br>`CircularProgress` (`modelValue`, `max`, `size`, `strokeWidth`, `wavy`, `ariaLabel`) | - | - |
+| `Snackbar` | `v-model:open`, `message`, `actionLabel`, `closable`, `duration` | `default`, `action`, `close-icon` | `@action`, `@close` |
+| `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` | `Dialog` (`v-model:open`, `defaultOpen`, `modal`)<br>`DialogTrigger` (`disabled`)<br>`DialogContent` (`preserveOutsideInteraction`, `autoFocusOnOpen`, `restoreFocusOnClose`, `closeOnOutsideClick`, `closeOnEscape`, `variant`, `teleport`, `showClose`)<br>`DialogClose` (`ariaLabel`) | `Dialog`, `DialogTrigger`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` (`default`)<br>`DialogContent` (`icon`, `default`, `close-icon`) | - |
+| `Sheet`, `SheetTrigger`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetFooter`, `SheetClose` | `Sheet` (`v-model:open`, `defaultOpen`, `modal`)<br>`SheetTrigger` (`disabled`)<br>`SheetContent` (`preserveOutsideInteraction`, `autoFocusOnOpen`, `restoreFocusOnClose`, `closeOnOutsideClick`, `closeOnEscape`, `side`, `showDragHandle`, `showClose`)<br>`SheetClose` (`ariaLabel`) | `Sheet`, `SheetTrigger`, `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetFooter`, `SheetClose` (`default`)<br>`SheetContent` (`default`, `close-icon`) | - |
+| `Menu`, `MenuSub`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuCheckboxItem`, `MenuRadioGroup`, `MenuRadioItem`, `MenuLabel`, `MenuSeparator`, `MenuGroup`, `MenuSubTrigger`, `MenuSubContent` | `Menu` (`v-model:open`, `defaultOpen`, `modal`)<br>`MenuSub` (`v-model:open`, `defaultOpen`)<br>`MenuTrigger`, `MenuSubTrigger` (`disabled`)<br>`MenuContent` (`side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding`, `forceMount`, `anchor`, `preserveOutsideInteraction`, `autoFocusOnOpen`, `restoreFocusOnClose`, `layout`, `vibrant`, `loop`, `matchWidth`)<br>`MenuItem` (`disabled`, `textValue`)<br>`MenuCheckboxItem` (`v-model`, `disabled`, `textValue`)<br>`MenuRadioGroup` (`v-model`)<br>`MenuRadioItem` (`disabled`, `textValue`, `value`)<br>`MenuSubContent` (`side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding`, `forceMount`, `anchor`, `preserveOutsideInteraction`, `autoFocusOnOpen`, `restoreFocusOnClose`, `layout`, `vibrant`, `loop`) | `Menu`, `MenuSub`, `MenuTrigger`, `MenuContent`, `MenuRadioGroup`, `MenuLabel`, `MenuGroup`, `MenuSubContent` (`default`)<br>`MenuItem` (`default`, `leading`, `trailing`)<br>`MenuCheckboxItem`, `MenuRadioItem` (`default`, `leading`, `trailing`, `indicator`)<br>`MenuSubTrigger` (`default`, `leading`, `trailing`, `trailing-icon`) | `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem` (`@select`) |
+| `ContextMenu`, `ContextMenuTrigger`, `ContextMenuContent`, `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuRadioGroup`, `ContextMenuRadioItem`, `ContextMenuLabel`, `ContextMenuSeparator`, `ContextMenuGroup`, `ContextMenuSubTrigger`, `ContextMenuSubContent`, `ContextMenuSub` | `ContextMenu` (`v-model:open`, `defaultOpen`, `modal`, `pressOpenDelay`)<br>`ContextMenuTrigger`, `ContextMenuSubTrigger` (`disabled`)<br>`ContextMenuContent`, `ContextMenuSubContent` (`side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding`, `forceMount`, `anchor`, `preserveOutsideInteraction`, `autoFocusOnOpen`, `restoreFocusOnClose`, `layout`, `vibrant`, `loop`)<br>`ContextMenuItem` (`disabled`, `textValue`)<br>`ContextMenuCheckboxItem` (`v-model`, `disabled`, `textValue`)<br>`ContextMenuRadioGroup` (`v-model`)<br>`ContextMenuRadioItem` (`disabled`, `textValue`, `value`)<br>`ContextMenuSub` (`v-model:open`, `defaultOpen`) | `ContextMenu`, `ContextMenuTrigger`, `ContextMenuContent`, `ContextMenuRadioGroup`, `ContextMenuLabel`, `ContextMenuGroup`, `ContextMenuSubContent`, `ContextMenuSub` (`default`)<br>`ContextMenuItem` (`default`, `leading`, `trailing`)<br>`ContextMenuCheckboxItem`, `ContextMenuRadioItem` (`default`, `leading`, `trailing`, `indicator`)<br>`ContextMenuSubTrigger` (`default`, `leading`, `trailing`, `trailing-icon`) | `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuRadioItem` (`@select`) |
+| `SplitButton`, `SplitButtonMenuItem` | `SplitButton` (`v-model:open`, `variant`, `size`, `tone`, `disabled`, `href`, `type`, `menuAriaLabel`, `menuEnabled`, `menuLayout`, `menuVibrant`, `align`, `sideOffset`)<br>`SplitButtonMenuItem` (`disabled`, `textValue`) | `SplitButton` (`primary`, `leading`, `default`, `trailing`, `trailing-icon`, `menu`)<br>`SplitButtonMenuItem` (`leading`, `default`, `trailing`) | `SplitButtonMenuItem` (`@select`) |
+| `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent`, `PopoverClose` | `Popover` (`v-model:open`, `defaultOpen`, `modal`)<br>`PopoverTrigger` (`disabled`)<br>`PopoverAnchor` (`reference`)<br>`PopoverContent` (`side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding`, `forceMount`, `anchor`, `preserveOutsideInteraction`, `autoFocusOnOpen`, `restoreFocusOnClose`, `matchWidth`, `vibrant`, `teleport`) | `default` | - |
+| `TooltipProvider`, `Tooltip`, `TooltipTrigger`, `TooltipContent` | `TooltipProvider` (`delayDuration`, `skipDelayDuration`, `disableHoverableContent`, `disableClosingTrigger`, `disabled`, `ignoreNonKeyboardFocus`, `content`)<br>`Tooltip` (`v-model:open`, `defaultOpen`, `delayDuration`, `disableHoverableContent`, `disableClosingTrigger`, `disabled`, `ignoreNonKeyboardFocus`)<br>`TooltipTrigger` (`reference`)<br>`TooltipContent` (`variant`, `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding`, `ariaLabel`) | `TooltipProvider`, `Tooltip`, `TooltipTrigger` (`default`)<br>`TooltipContent` (`title`, `default`, `actions`) | - |
+| `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator` | `Select` (`v-model`, `v-model:open`, `defaultValue`, `multiple`, `disabled`, `name`, `required`)<br>`SelectTrigger` (`variant`, `label`, `placeholder`, `supportingText`, `errorText`, `error`, `disabled`)<br>`SelectValue` (`placeholder`)<br>`SelectContent` (`side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding`, `forceMount`, `anchor`, `layout`, `vibrant`, `matchWidth`, `position`)<br>`SelectItem` (`value`, `disabled`, `textValue`) | `Select`, `SelectValue`, `SelectContent`, `SelectGroup`, `SelectLabel`, `SelectSeparator` (`default`)<br>`SelectTrigger` (`default`, `trailing-icon`)<br>`SelectItem` (`default`, `indicator`) | `SelectItem` (`@select`) |
+| `Combobox`, `ComboboxAnchor`, `ComboboxInput`, `ComboboxTrigger`, `ComboboxCancel`, `ComboboxContent`, `ComboboxEmpty`, `ComboboxGroup`, `ComboboxItem`, `ComboboxItemIndicator`, `ComboboxLabel`, `ComboboxSeparator` | `Combobox` (`v-model`, `v-model:open`, `defaultValue`, `multiple`, `disabled`, `name`, `required`, `ignoreFilter`, `openOnFocus`, `openOnClick`, `resetSearchTermOnBlur`, `resetSearchTermOnSelect`, `resetModelValueOnClear`)<br>`ComboboxAnchor` (`variant`, `error`, `disabled`)<br>`ComboboxInput` (`v-model`, `autoFocus`, `ariaLabel`, `disabled`, `displayValue`)<br>`ComboboxTrigger`, `ComboboxCancel` (`disabled`)<br>`ComboboxContent` (`side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding`, `forceMount`, `anchor`, `layout`, `vibrant`, `matchWidth`)<br>`ComboboxItem` (`value`, `disabled`, `textValue`)<br>`ComboboxItemIndicator` (`forceMount`) | `Combobox`, `ComboboxAnchor`, `ComboboxInput`, `ComboboxContent`, `ComboboxEmpty`, `ComboboxGroup`, `ComboboxItemIndicator`, `ComboboxLabel`, `ComboboxSeparator` (`default`)<br>`ComboboxTrigger`, `ComboboxCancel` (`default`, `icon`)<br>`ComboboxItem` (`default`, `indicator`) | `ComboboxItem` (`@select`) |
+| `DatePicker`, `DateRangePicker` | `DatePicker` (`v-model`, `mode`, `label`, `placeholder`, `minValue`, `maxValue`, `locale`, `disabled`, `error`, `supportingText`, `errorText`, `id`, `name`, `required`, `teleport`, `displayValue`, `confirmDocked`)<br>`DateRangePicker` (`v-model`, `mode`, `label`, `placeholder`, `minValue`, `maxValue`, `locale`, `disabled`, `error`, `supportingText`, `errorText`, `id`, `name`, `required`, `teleport`, `displayValue`, `confirmDocked`, `unit`) | `calendar-icon`, `prev-icon`, `next-icon` | `@invalid` |
+| `TimePicker`, `TimePickerDialog` | `TimePicker` (`v-model`, `v-model:mode`, `locale`, `hourCycle`, `orientation`, `disabled`)<br>`TimePickerDialog` (`v-model`, `v-model:open`, `mode`, `label`, `hourCycle`, `locale`, `orientation`, `teleport`, `disabled`, `cancelLabel`, `confirmLabel`) | `TimePicker` (`actions`)<br>`TimePickerDialog` (`trigger`) | `TimePicker` (`@update:valid`)<br>`TimePickerDialog` (`@cancel`, `@confirm`) |
+| `AppBar` | `variant`, `title`, `subtitle` | `title`, `subtitle`, `navigation`, `actions`, `search` | - |
+| `Carousel`, `CarouselItem` | `Carousel` (`layout`, `ariaLabel`, `previousLabel`, `nextLabel`)<br>`CarouselItem` (`ariaLabel`) | `Carousel` (`default`)<br>`CarouselItem` (`default`, `label`) | - |
+| `SearchView` | `v-model`, `v-model:open`, `variant`, `defaultOpen`, `placeholder`, `ariaLabel`, `clearable`, `disabled`, `triggerLabel`, `closeLabel` | `default`, `trigger`, `trailing`, `clear-icon` | `@submit`, `@clear` |
+
+### M3 variant and enum types
+
+- `ActionSize = "xs" | "sm" | "md" | "lg" | "xl"`
+- `ActionShape = "round" | "square"`
+- `ActionTone = "default" | "error"`
+- `ButtonVariant = "elevated" | "filled" | "tonal" | "outlined" | "text"`
+- `IconButtonVariant = "filled" | "tonal" | "outlined" | "standard"`
+- `IconButtonWidth = "default" | "narrow" | "wide"`
+- `SplitButtonVariant = "elevated" | "filled" | "tonal" | "outlined"`
+- `ButtonGroupVariant = "standard" | "connected"`
+- `SelectionMode = "single" | "multiple"`
+- `ButtonGroupType = "single" | "multiple" | "none"`
+- `ChipSelection = "single" | "multiple" | "none"`
+- `FabSize = "sm" | "md" | "lg"`
+- `FabMenuColor = "primary" | "secondary" | "tertiary"`
+- `FabColor = "primary" | "secondary" | "tertiary" | "surface" | "solid-primary" | "solid-secondary" | "solid-tertiary"`
+- `CardVariant = "elevated" | "filled" | "outlined"`
+- `DividerInset = "none" | "start" | "end" | "both"`
+- `SkeletonShape = "xs" | "sm" | "md" | "lg" | "xl" | "none" | "full"`
+- `ListItemLines = 1 | 2 | 3`
+- `DialogVariant = "basic" | "fullscreen"`
+- `Side = "top" | "right" | "bottom" | "left"`
+- `SheetSide = "right" | "bottom" | "left"`
+- `Alignment = "start" | "end" | "center"`
+- `Orientation = "horizontal" | "vertical"`
+- `MenuLayout = "standard" | "grouped"`
+- `TooltipVariant = "plain" | "rich"`
+- `FieldVariant = "filled" | "outlined"`
+- `ChipVariant = "assist" | "filter" | "input" | "suggestion"`
+- `TabsVariant = "primary" | "secondary"`
+- `ToolbarVariant = "docked" | "floating"`
+- `ToolbarColor = "standard" | "vibrant"`
+- `NavigationRailAlignment = "top" | "center"`
+- `LoadingIndicatorSize = "sm" | "md" | "lg"`
+
+`@southneuhof/loom` re-exports the M3 `Tabs` root as `M3Tabs`. Use Loom `Tabs` for routed navigation and `StatusChip` for semantic display statuses.
 
 ## Base and composite components
+
+Import `Icon` from `@southneuhof/loom`. Set `name` to a RemixIcon tag such as `filter`, `information`, `more-2`, `edit`, `delete-bin`, `eye`, `add`, `download`, or `arrow-right-up`. See [RemixIcon tags](src/components/base/remixicon-tags.ts).
 
 | Component | Models and props | Slots | Source |
 |---|---|---|---|
@@ -152,7 +232,7 @@ See each declaration for constraints on combinations of props.
 | `parseFilenameFromContentDisposition` | `parseFilenameFromContentDisposition(header: string | null)` | `packages/loom/src/services/download.ts` |
 
 - In `defineTable` and `defineDetail`, put display titles in top-level `labels`. Use entry `label` for an override. Table columns accept `sortable` and `read`. When a column sets `cell`, put `read` and `format` inside `cell`.
-- Use `apps/web/src/manifest/navigation.ts` as the reference for `VisibleNavigationModule`. Use `kind`, `name`, `title`, `icon`, and `routes`. The navigation declaration also accepts `description`.
+- Each module in `apps/web/src/manifest/navigation.ts` declares `kind`, `name`, `title`, `icon`, `description`, and `routes` for `VisibleNavigationModule`. Append new modules after the existing entries.
 
 ## Resource custom commands and exports
 
