@@ -23,8 +23,8 @@
     "vue-router": "^5.1.0"
   },
   "dependencies": {
-    "@southneuhof/loom-m3-core": "workspace:*",
-    "@southneuhof/loom-m3-vue": "workspace:*",
+    "@southneuhof/loom-m3-core": "0.1.0",
+    "@southneuhof/loom-m3-vue": "0.1.0",
     "@southneuhof/utilities": "workspace:^",
     "@tanstack/vue-query": "5.101.4",
     "@tanstack/vue-table": "8.21.3",
