@@ -37,6 +37,11 @@ function uploadCards(host: HTMLElement) {
   return [...host.querySelectorAll<HTMLElement>('[data-testid="file-upload-progress"]')]
 }
 
+async function removePendingUpload(host: HTMLElement) {
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  host.querySelector<HTMLButtonElement>('[aria-label="Remove pending upload"]')!.click()
+}
+
 function adaptersForUpload(upload: AssetAdapter['upload']) {
   return { assets: { ...testAssetAdapter, upload } }
 }
@@ -166,7 +171,7 @@ describe('FileInput upload surface', () => {
     selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [new File(['receipt'], 'receipt.pdf', { type: 'application/pdf' })])
     await view.flush()
     expect(signal?.aborted).toBe(false)
-    view.host.querySelector<HTMLButtonElement>('[aria-label="Remove pending upload"]')!.click()
+    await removePendingUpload(view.host)
     await view.flush()
     expect(signal?.aborted).toBe(true)
 
@@ -265,7 +270,7 @@ describe('FileInput upload surface', () => {
     expect(view.host.querySelector('[role="status"]')?.textContent).toContain('Processing')
     expect(signal?.aborted).toBe(false)
 
-    view.host.querySelector<HTMLButtonElement>('[aria-label="Remove pending upload"]')!.click()
+    await removePendingUpload(view.host)
     await view.flush()
     expect(signal?.aborted).toBe(true)
     output.resolve(new File(['late'], 'late.txt', { type: 'text/plain' }))
@@ -737,7 +742,7 @@ describe('FileInput upload surface', () => {
     await view.flush()
     selectFiles(input, [new File(['second'], 'second.pdf', { type: 'application/pdf' })])
     await view.flush()
-    view.host.querySelector<HTMLButtonElement>('[aria-label="Remove pending upload"]')!.click()
+    await removePendingUpload(view.host)
     await view.flush()
     second.resolve(asset('second.pdf'))
     await view.flush()
