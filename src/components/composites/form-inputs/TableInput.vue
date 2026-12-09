@@ -70,6 +70,7 @@ const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 
 const baseInputProps = computed(() => ({
   field: props.field,
+  label: props.label,
   helperMessage: props.helperMessage,
   disabled: props.disabled,
   error: props.mode === 'inline' && arrayForm && props.field ? arrayForm.issue([props.field]) : props.error,
@@ -206,8 +207,8 @@ function createButtonBindings<T extends { id?: string }>(bindings: T): T {
 </script>
 
 <template>
-  <BaseInput v-if="mode === 'inline'" :id="inlineRootId" v-bind="baseInputProps" :label="''" :disabled="locked" v-slot="{ controlBindings }">
-    <div v-bind="controlBindings" role="group" :aria-label="label ?? field" :aria-disabled="locked ? 'true' : undefined" tabindex="-1" class="flex flex-col gap-3" @focus.self="focusRow(0)">
+  <BaseInput v-if="mode === 'inline'" :id="inlineRootId" v-bind="baseInputProps" group-label :disabled="locked" v-slot="{ controlBindings }">
+    <div v-bind="controlBindings" role="group" :aria-labelledby="label ? `${controlBindings.id}-label` : undefined" :aria-label="label ? undefined : field" :aria-disabled="locked ? 'true' : undefined" tabindex="-1" class="flex flex-col gap-3" @focus.self="focusRow(0)">
       <article
         v-for="(row, index) in rows"
         :key="rowKey ? (typeof rowKey === 'function' ? rowKey(row) : String(read(row, rowKey))) : rowKeys[index]"
@@ -281,8 +282,8 @@ function createButtonBindings<T extends { id?: string }>(bindings: T): T {
       </Button>
     </div>
   </BaseInput>
-  <BaseInput v-else-if="props.mode !== 'inline'" v-bind="baseInputProps" :label="''" v-slot="{ controlBindings }">
-    <div v-bind="controlBindings" role="group" :aria-label="label ?? field" class="flex flex-col gap-4">
+  <BaseInput v-else-if="props.mode !== 'inline'" v-bind="baseInputProps" group-label v-slot="{ controlBindings }">
+    <div v-bind="controlBindings" role="group" :aria-labelledby="label ? `${controlBindings.id}-label` : undefined" :aria-label="label ? undefined : field" class="flex flex-col gap-4">
       <div class="flex flex-row justify-end">
         <DialogForm v-if="!disabled && props.form" v-bind="props.form" :context="formContext" :disabled="disabled" :title="addLabel ?? uiDefaults.addRowLabel" :cancel-label="uiDefaults.cancelLabel" :submit="createRow">
           <template #trigger>

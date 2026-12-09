@@ -355,7 +355,6 @@ onMounted(() => {
   <BaseInput
     v-bind="{ ...props, ...wrapperAttributes() }"
     :class="['w-full min-w-0 max-w-full', $attrs.class]"
-    single-message
     v-slot="{ controlBindings }"
   >
     <div v-if="!props.searchable" class="relative min-w-0">

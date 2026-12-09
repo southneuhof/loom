@@ -43,7 +43,7 @@ const props = new Proxy(rendering.configuration, {
   get: (_target, key) => Reflect.get(rendering.configuration, key),
 })
 const session = rendering.session
-const slots = defineSlots<FormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
+defineSlots<FormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
 const attrs = useAttrs()
 const attrsRevision = ref(0)
 const fieldModels = new Map<string, WritableComputedRef<unknown>>()
@@ -119,28 +119,12 @@ function fieldDisabled(field: RuntimeFormField<TInput, TKeys>): boolean {
   return props.disabled === true || submitting.value || submitPending.value || typeof field.behavior?.derived === 'function' || field.props.disabled === true
 }
 
-function isChoiceGroup(field: RuntimeFormField<TInput, TKeys>): boolean {
-  return !slots[`input:${field.key}`] && (field.renderer === 'radio' || field.renderer === 'checkbox-group')
-}
-
-function fieldLabelId(field: RuntimeFormField<TInput, TKeys>): string {
-  return `${fieldId(field)}-label`
-}
-
 function rendererProps(field: RuntimeFormField<TInput, TKeys>): Readonly<Record<string, unknown>> {
-  if (field.renderer === 'table') return { ...field.props, field: field.key, label: field.label, context: field.props.context ?? props.context }
-  if (isChoiceGroup(field)) {
-    return { ...field.props, label: undefined, 'aria-labelledby': field.props['aria-labelledby'] ?? fieldLabelId(field) }
-  }
-  if (field.renderer === 'switch' || field.renderer === 'checkbox') {
-    return { ...field.props, 'aria-labelledby': field.props['aria-labelledby'] ?? fieldLabelId(field) }
-  }
-  if (field.renderer === 'text' || field.renderer === 'textarea' || field.renderer === 'password' || field.renderer === 'select') {
-    return { ...field.props, label: undefined }
-  }
-  if (field.renderer !== 'lookup') return field.props
-  if (Object.hasOwn(field.props, 'context') || props.context === undefined) return field.props
-  return { ...field.props, context: props.context }
+  const base = { ...field.props, label: field.label }
+  if (field.renderer === 'table') return { ...base, field: field.key, context: field.props.context ?? props.context }
+  if (field.renderer !== 'lookup') return base
+  if (Object.hasOwn(field.props, 'context') || props.context === undefined) return base
+  return { ...base, context: props.context }
 }
 
 function helperMessageFor(field: RuntimeFormField<TInput, TKeys>): string | undefined {
@@ -263,21 +247,12 @@ function reset(): void {
         <p v-if="group.title && group.description" class="-mt-2 text-sm leading-5 text-on-surface-variant">{{ group.description }}</p>
 
         <div class="grid grid-cols-12 gap-x-4 gap-y-5">
-          <div v-for="field in group.fields" :key="field.key" class="is-form-field flex min-w-0 flex-col gap-2" :style="{ gridColumn: `span ${fieldSpan(field)} / span ${fieldSpan(field)}` }">
-            <component
-              :is="isChoiceGroup(field) ? 'span' : 'label'"
-              :id="fieldLabelId(field)"
-              :for="isChoiceGroup(field) ? undefined : fieldId(field)"
-              class="text-sm font-medium leading-5 text-on-surface"
-            >
-              {{ field.label }}
-              <span v-if="field.required" class="text-error" aria-hidden="true">*</span>
-            </component>
-
+          <div v-for="field in group.fields" :key="field.key" class="is-form-field min-w-0" :style="{ gridColumn: `span ${fieldSpan(field)} / span ${fieldSpan(field)}` }">
             <BaseInput
               v-if="$slots[`input:${field.key}`]"
               :key="fieldComponentKey(field)"
               :id="fieldId(field)"
+              :label="field.label"
               :helper-message="helperMessageFor(field)"
               :error="issueFor(field.key)"
               :required="field.required"

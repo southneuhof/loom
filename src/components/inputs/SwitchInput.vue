@@ -70,7 +70,7 @@ function nativeAttributes(): Record<string, unknown> {
     :class="attrs.class as string"
     :style="attrs.style as string"
     :field="props.field"
-    single-message
+    :label="props.label"
     :id="attrs.id as string | undefined"
     :ariaDescribedby="attrs['aria-describedby'] as string | undefined"
     :ariaInvalid="attrs['aria-invalid'] as string | boolean | undefined"
@@ -86,10 +86,10 @@ function nativeAttributes(): Record<string, unknown> {
       <M3Switch
         v-bind="{ ...nativeAttributes(), ...controlBindings }"
         :model-value="modelValue"
-        :label="attrs['aria-labelledby'] ? undefined : label || description"
+        :label="props.label ? undefined : props.description"
         @update:model-value="setChecked"
       />
-      <span v-if="attrs['aria-labelledby'] && (label || description)">{{ label || description }}</span>
+      <span v-if="props.label && props.description" class="text-sm text-on-surface-variant">{{ props.description }}</span>
     </div>
   </BaseInput>
 </template>

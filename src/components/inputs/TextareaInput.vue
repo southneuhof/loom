@@ -91,7 +91,6 @@ function nativeAttributes(): Record<string, unknown> {
 
 <template>
   <BaseInput
-    single-message
     :class="attrs.class as string"
     :style="attrs.style as string"
     :field="props.field"

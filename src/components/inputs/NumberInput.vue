@@ -136,7 +136,6 @@ const localizedPrefix = computed(() => {
 <template>
   <BaseInput
     v-bind="$attrs"
-    single-message
     :field="props.field"
     :label="props.label"
     :helper-message="props.helperMessage"

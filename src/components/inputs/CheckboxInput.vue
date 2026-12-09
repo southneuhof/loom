@@ -77,14 +77,12 @@ function nativeAttributes() {
 <template>
   <BaseInput
     v-bind="props"
-    :label="''"
     :class="attrs.class"
     :style="attrs.style"
     :id="attrs.id as string | undefined"
     :ariaDescribedby="attrs['aria-describedby'] as string | undefined"
     :ariaInvalid="attrs['aria-invalid'] as string | boolean | undefined"
     :ariaRequired="attrs['aria-required'] as string | boolean | undefined"
-    single-message
     v-slot="{ controlBindings }"
     @validation:touch="emit('validation:touch')"
   >
@@ -92,11 +90,11 @@ function nativeAttributes() {
       <M3Checkbox
         v-bind="{ ...nativeAttributes(), ...controlBindings }"
         :model-value="inputValue || checked"
-        :label="attrs['aria-labelledby'] ? undefined : label || description"
+        :label="props.label ? undefined : props.description"
         :error="Boolean(error)"
         @update:model-value="setChecked"
       />
-      <span v-if="attrs['aria-labelledby'] && (label || description)">{{ label || description }}</span>
+      <span v-if="props.label && props.description" class="text-sm text-on-surface-variant">{{ props.description }}</span>
     </div>
   </BaseInput>
 </template>

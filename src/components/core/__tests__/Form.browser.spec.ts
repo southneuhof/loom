@@ -4,7 +4,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App, type VNodeChild
 import { z } from 'zod/v4'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
-import type { FormFieldContext } from '../../../contracts/forms'
+import type { FormFieldContext, FormInputSlotProps } from '../../../contracts/forms'
 import type { RecordLoadContext } from '../../../contracts/load'
 import type { TableColumnContext } from '../../../contracts/tables'
 import { defineForm } from '../../../forms/defineForm'
@@ -198,6 +198,34 @@ describe('Form control contracts in the browser', () => {
     })
 
     expect.soft(modelValue.value).toMatchObject({ note: 'Changed', selectId: 'one', radioId: 'one', checked: [option], lookupId: 'one' })
+  })
+
+  it('shows one field label for built-in controls and a custom input slot', async () => {
+    const host = mountFormBrowser(() => h(Form, {
+      schema: z.object({ quantity: z.number(), confirmed: z.boolean(), active: z.boolean(), note: z.string() }),
+      modelValue: { quantity: 2, confirmed: false, active: false, note: '' },
+      fields: {
+        quantity: { renderer: 'number', label: 'Order quantity', props: { label: 'Renderer quantity' } },
+        confirmed: { renderer: 'checkbox', label: 'Confirm order' },
+        active: { renderer: 'switch', label: 'Enable alerts' },
+        note: { renderer: 'text', label: 'Delivery note' },
+      },
+    }, {
+      'input:note': ({ controlBindings }: FormInputSlotProps<{ note: string }, 'note'>) => h('input', controlBindings),
+    }))
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('input[id$="-field-quantity"]')).not.toBeNull()
+      expect(host.querySelector('[role="checkbox"]')).not.toBeNull()
+      expect(host.querySelector('[role="switch"]')).not.toBeNull()
+    })
+
+    expect(host.innerText).not.toContain('Renderer quantity')
+    for (const label of ['Order quantity', 'Confirm order', 'Enable alerts', 'Delivery note']) {
+      expect(host.innerText.split(label).length - 1, label).toBe(1)
+    }
+    expect(host.querySelector<HTMLLabelElement>('label[for$="-field-note"]')?.control)
+      .toBe(host.querySelector('input[id$="-field-note"]'))
   })
 
   it('labels an M3 switch once and links its supporting message through defineForm', async () => {

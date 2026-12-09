@@ -99,7 +99,7 @@ watch(loading, applyDefault, { immediate: true })
 </script>
 
 <template>
-  <BaseInput v-bind="props" group-label single-message v-slot="{ controlBindings }">
+  <BaseInput v-bind="props" group-label v-slot="{ controlBindings }">
     <LoadingState v-if="loading" size="sm" label="Loading options…" />
     <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
     <RadioGroup

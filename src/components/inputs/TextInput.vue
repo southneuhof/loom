@@ -114,7 +114,6 @@ function requiredAttribute(): TextInputNativeAttributes['aria-required'] {
 
 <template>
   <BaseInput
-    single-message
     :class="$attrs.class"
     :style="$attrs.style"
     :field="props.field"
