@@ -297,6 +297,24 @@ describe('DialogForm', () => {
     expect(contexts).toEqual([{ reason: 'dismiss', dirty: false, submitting: false, validating: false }])
     expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull()
     expect(view.events.openUpdates).toEqual([])
+    expect(view.events.errors).toEqual([])
+  })
+
+  it('reports a rejected close guard and accepts a later close request', async () => {
+    const beforeClose = vi.fn<() => Promise<boolean>>()
+      .mockRejectedValueOnce(new Error('Close check failed.'))
+      .mockResolvedValueOnce(true)
+    const view = mount({ initialOpen: true, props: { beforeClose } })
+    await flush()
+
+    button('Close')?.click()
+    await flush()
+    expect(view.events.errors).toEqual([expect.objectContaining({ message: 'Close check failed.' })])
+    expect(view.events.openUpdates).toEqual([])
+
+    button('Close')?.click()
+    await flush()
+    expect(view.events.openUpdates).toEqual([false])
   })
 
   it('keeps the post-write warning and disables only the default save action', async () => {

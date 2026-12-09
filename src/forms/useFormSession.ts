@@ -75,7 +75,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
     submitPending.value = false
   }
 
-  const draft = useFormDraft({
+  const draft = useFormDraft<TInput, TOutput, TResult, TKeys, TContext, TFields>({
     definition: (): FormDefinition<TInput, TOutput, TResult, TKeys, TContext, TFields> => ({
       schema: props.schema,
       fields: props.fields,

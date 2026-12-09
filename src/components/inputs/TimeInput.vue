@@ -4,7 +4,7 @@ import { computed, nextTick, ref } from 'vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
 import { datepickerTeleportProp } from './datepickerPopup'
-import { formatTimeValue, parseTimeValue } from './timeInput.utils'
+import { formatTimeValue, parseTimeValue, serializeLocalDate } from './dateInput.utils'
 
 const props = defineProps({
   placeholder: String,
@@ -19,10 +19,7 @@ const modelValue = defineModel<string>()
 const open = ref(false)
 const time = computed(() => modelValue.value ? formatTimeValue(parseTimeValue(modelValue.value)) : undefined)
 
-if (props.defaultToCurrent) {
-  const now = new Date()
-  modelValue.value = formatTimeValue({ hours: now.getHours(), minutes: now.getMinutes(), seconds: now.getSeconds() })
-}
+if (props.defaultToCurrent) modelValue.value = serializeLocalDate(new Date(), 'HH:mm:ss')
 
 function updateTime(value: string | undefined) {
   modelValue.value = value ?? ''

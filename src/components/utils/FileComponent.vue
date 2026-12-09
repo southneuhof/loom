@@ -4,6 +4,7 @@ import type { PropType } from 'vue'
 import IframePreviewDialog from '../composites/IframePreviewDialog.vue'
 import { getFileExtension, isPreviewableExtension } from '@southneuhof/utilities/object'
 import type { AssetValue } from '../../assets/contracts'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { useAssetAdapter } from '../../assets/provider'
 import Icon, { type RemixIconName } from '../base/Icon.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3-vue'
@@ -42,6 +43,7 @@ const props = defineProps({
   },
 })
 
+const uiDefaults = useFrameworkUiDefaults()
 const assets = useAssetAdapter({ optional: true })
 const file = computed(() => {
   if (props.asset === undefined) {
@@ -104,7 +106,7 @@ const isPreviewable = computed(() => {
                   <p class="text-sm text-muted">Preview <Icon name="eye" size="sm"></Icon></p>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>File {{ extension }} tidak didukung untuk preview</p>
+                  <p>{{ uiDefaults.previewUnavailableLabel }}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

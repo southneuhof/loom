@@ -1,14 +1,10 @@
 <script setup lang="ts" generic="TMode extends FileInputMode = 'asset', TMulti extends boolean = false">
-import { computed, defineAsyncComponent, ref, useAttrs } from 'vue'
+import { computed } from 'vue'
 import { MIME_TYPE_NAMES } from '@southneuhof/utilities/object'
 import FileComponent from '../utils/FileComponent.vue'
 import Icon from '../base/Icon.vue'
 import {
   Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
   IconButton,
   Menu,
   MenuContent,
@@ -21,12 +17,11 @@ import {
 } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
-import { useOptionalFileManager } from '../../file-manager/provider'
-import type { ManagedAsset } from '../../file-manager/contracts'
 import type { FileInputMode, FileInputModelValue, FileInputProps } from './fileInput.types'
 import type { FileInputRow } from './useFileInputController'
-import { useFileAcquisition } from './useFileAcquisition'
-import { useFileInputController } from './useFileInputController'
+import { progressPercentage, useUploadInput } from './useFileAcquisition'
+import { useFieldAttrs } from './useFieldAttrs'
+import FileManagerPickerDialog from '../../file-manager/FileManagerPickerDialog.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -36,59 +31,20 @@ const emit = defineEmits<{
   (event: 'validation:touch'): void
   (event: 'validation:error', message: string | undefined): void
 }>()
-const attrs = useAttrs()
-const uiDefaults = useFrameworkUiDefaults()
-const fileManager = useOptionalFileManager()
-const AssetPicker = defineAsyncComponent(() => import('../../file-manager/AssetPicker.vue'))
-const fileManagerOpen = ref(false)
-const fileInputMode = computed<FileInputMode>(() => props.mode ?? 'asset')
-const multi = computed(() => props.multi ?? false)
-const acceptTypes = computed(() => props.accept ?? [])
-const maxFileSize = computed(() => props.maxSize ?? 10)
-const acceptTypesPretty = computed(() => acceptTypes.value.map((type) => MIME_TYPE_NAMES[type] ?? type))
-const wrapperAttrs = computed(() => Object.fromEntries(Object.entries(attrs).filter(([key]) => key === 'class' || key === 'style')))
-const controlAttrs = computed(() => Object.fromEntries(Object.entries(attrs).filter(([key]) => key === 'id' || key.startsWith('aria-'))))
-
-const controller = useFileInputController({
-  mode: () => fileInputMode.value,
-  multi: () => multi.value,
-  accept: () => acceptTypes.value,
-  maxSize: () => maxFileSize.value,
-  limit: () => props.limit,
-  disabled: () => props.disabled ?? false,
-  destination: () => props.destination,
-  transform: () => props.transform,
-  upload: () => props.upload,
-  modelValue: () => modelValue.value,
-  setModelValue: (value) => { modelValue.value = value as FileInputModelValue<TMode, TMulti> },
-  error: () => props.error,
+const { fieldProps, nativeAttrs } = useFieldAttrs(props)
+const {
+  controller, acquisition, multi, acceptTypes, maxFileSize, canAdd, canBrowse, pickerOpen,
+  openDevicePicker, openFileManager,
+} = useUploadInput({
+  props,
+  model: modelValue,
   validationError: (message) => emit('validation:error', message),
   validationTouch: () => emit('validation:touch'),
 })
-
-const acquisition = useFileAcquisition({
-  disabled: () => props.disabled || controller.invalidModel.value,
-  acceptFiles: controller.acceptFiles,
-})
-const fileInput = acquisition.input
-const dropZone = acquisition.dropZone
-const isOverDropZone = acquisition.isOverDropZone
-const handleInputChange = acquisition.handleInputChange
-const rows = controller.rows
-const inputError = controller.inputError
-const invalidModel = controller.invalidModel
-
-const isAssetMode = computed(() => fileInputMode.value === 'asset')
-const canAddFile = computed(() => {
-  if (controller.invalidModel.value) return false
-  if (!multi.value) return !controller.pending.value && (props.limit === undefined || props.limit > 0)
-  return props.limit === undefined || controller.values.value.length + controller.pendingCount.value < props.limit
-})
-
-function progressPercentage(progress?: { loaded: number; total?: number }): number | undefined {
-  if (!progress?.total || progress.total <= 0) return undefined
-  return Math.min(100, Math.max(0, Math.round((progress.loaded / progress.total) * 100)))
-}
+const { input: fileInput, dropZone, isOverDropZone, handleInputChange } = acquisition
+const { rows, inputError, invalidModel } = controller
+const uiDefaults = useFrameworkUiDefaults()
+const acceptTypesPretty = computed(() => acceptTypes.value.map((type) => MIME_TYPE_NAMES[type] ?? type))
 
 function rowName(row: Extract<FileInputRow, { kind: 'pending' }>): string {
   return row.file?.name ?? (row.stage === 'reading' ? 'Preparing file' : 'Selected file')
@@ -101,35 +57,20 @@ function stageLabel(stage: 'reading' | 'preparing' | 'transforming' | 'uploading
   return 'Processing'
 }
 
-function openDevicePicker(): void {
-  if (props.disabled || controller.invalidModel.value || !canAddFile.value) return
-  acquisition.openPicker()
-}
-
-function openFileManager(): void {
-  if (props.disabled || controller.invalidModel.value || !fileManager || !isAssetMode.value || !canAddFile.value) return
-  fileManagerOpen.value = true
-}
-
-async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
-  if (props.disabled || controller.invalidModel.value || payload.kind === 'folder' || !fileManager || !isAssetMode.value) return
-  const accepted = await controller.acquireStoredAsset(() => fileManager.values.toModel(payload))
-  if (accepted) fileManagerOpen.value = false
-}
 </script>
 
 <template>
   <BaseInput
-    v-bind="{ ...props, ...wrapperAttrs, ...controlAttrs }"
+    v-bind="fieldProps()"
     :error="props.error || inputError || ''"
     v-slot="{ controlBindings }"
   >
     <input
-      v-bind="{ ...controlAttrs, ...controlBindings, required: false }"
+      v-bind="{ ...nativeAttrs(), ...controlBindings, required: false }"
       ref="fileInput"
       type="file"
       hidden
-      :disabled="props.disabled || invalidModel || !canAddFile"
+      :disabled="props.disabled || invalidModel || !canAdd"
       :multiple="multi"
       :accept="acceptTypes.join(',') || undefined"
       class="rounded-md p-2"
@@ -179,7 +120,7 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
       <Button v-if="inputError || invalidModel" type="button" variant="text" :disabled="props.disabled" @click="controller.clear">
         Clear file selection
       </Button>
-      <div v-if="canAddFile && (multi || rows.length === 0)" class="flex flex-col gap-2">
+      <div v-if="canAdd && (multi || rows.length === 0)" class="flex flex-col gap-2">
         <div
           ref="dropZone"
           class="m3-state-layer flex w-full flex-col items-center justify-center gap-4 rounded-md py-8 outline-dashed outline-2 outline-outline-variant"
@@ -190,18 +131,18 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
             <div class="text-black-light font-bold">Drop files here</div>
             <div class="text-black-light">/</div>
             <Menu>
-              <MenuTrigger as-child :disabled="props.disabled || !canAddFile">
-                <Button type="button" :disabled="props.disabled || !canAddFile">
+              <MenuTrigger as-child :disabled="props.disabled || !canAdd">
+                <Button type="button" :disabled="props.disabled || !canAdd">
                   <template #leading><Icon name="add-circle" /></template>
                   <div>Choose file source</div>
                 </Button>
               </MenuTrigger>
               <MenuContent align="start" :side-offset="4">
-                <MenuItem :disabled="props.disabled || !canAddFile" @select="openDevicePicker">
+                <MenuItem :disabled="props.disabled || !canAdd" @select="openDevicePicker">
                   <template #leading><Icon name="upload-cloud" size="sm" /></template>
                   Upload from device
                 </MenuItem>
-                <MenuItem v-if="fileManager && isAssetMode" :disabled="props.disabled || !canAddFile" @select="openFileManager">
+                <MenuItem v-if="canBrowse" :disabled="props.disabled || !canAdd" @select="openFileManager">
                   <template #leading><Icon name="folder-2" size="sm" /></template>
                   Choose from file manager
                 </MenuItem>
@@ -240,11 +181,10 @@ async function selectFileManagerAsset(payload: ManagedAsset): Promise<void> {
       </div>
     </div>
   </BaseInput>
-  <Dialog v-if="fileManager && isAssetMode" v-model:open="fileManagerOpen">
-    <DialogContent class="flex h-[60vh] w-full min-w-0 max-w-[60vw] flex-col">
-      <DialogTitle class="sr-only">Choose file</DialogTitle>
-      <DialogDescription class="sr-only">Choose an asset from the file manager.</DialogDescription>
-      <AssetPicker @select="selectFileManagerAsset" @cancel="fileManagerOpen = false" />
-    </DialogContent>
-  </Dialog>
+  <FileManagerPickerDialog
+    v-if="canBrowse"
+    v-model:open="pickerOpen"
+    title="Choose file"
+    :acquire="controller.acquireStoredAsset"
+  />
 </template>

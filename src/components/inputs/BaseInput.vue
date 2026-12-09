@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { ref, useId, useAttrs } from 'vue'
+import { normalizeClass, ref } from 'vue'
 import { twMerge } from 'tailwind-merge'
+import { useFieldAttrs } from './useFieldAttrs'
 import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
 
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
-  field: {
-    type: String,
-    default: '',
-  },
   error: {
     type: String,
     required: false,
@@ -56,43 +53,7 @@ defineSlots<{
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
-const attrs = useAttrs()
-const inputId = useId()
-const helperId = `${inputId}-helper`
-const errorId = `${inputId}-error`
-
-function wrapperAttributes(): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(attrs).filter(([key]) =>
-      key === 'style'
-      || key === 'role'
-      || key === 'tabindex'
-      || key.startsWith('data-')
-      || (key.startsWith('aria-') && key !== 'aria-describedby' && key !== 'aria-invalid' && key !== 'aria-required'),
-    ),
-  )
-}
-
-function controlBindings(): BaseInputControlBindings {
-  const describedBy = typeof props.ariaDescribedby === 'string'
-    ? props.ariaDescribedby.trim().split(/\s+/).filter(Boolean)
-    : []
-  const ids = [
-    ...describedBy,
-    props.helperMessage ? helperId : undefined,
-    props.error ? errorId : undefined,
-  ].filter((id): id is string => id !== undefined)
-  const uniqueIds = [...new Set(ids)]
-
-  return {
-    id: props.id || `${inputId}-control`,
-    disabled: props.disabled,
-    required: props.required,
-    'aria-describedby': uniqueIds.length > 0 ? uniqueIds.join(' ') : undefined,
-    'aria-invalid': props.error ? 'true' : props.ariaInvalid as BaseInputControlBindings['aria-invalid'],
-    'aria-required': props.required ? 'true' : props.ariaRequired as BaseInputControlBindings['aria-required'],
-  }
-}
+const { wrapperAttrs, controlBindings, helperId, errorId } = useFieldAttrs(props)
 
 function onFocusOut(event: FocusEvent) {
   const relatedTarget = event.relatedTarget as Node | null
@@ -103,10 +64,9 @@ function onFocusOut(event: FocusEvent) {
 </script>
 
 <template>
-  <div v-bind="wrapperAttributes()" ref="containerRef" @focusout="onFocusOut" :class="`${twMerge(`flex flex-col gap-2`, $attrs.class as string)}`">
+  <div v-bind="wrapperAttrs()" ref="containerRef" @focusout="onFocusOut" :class="twMerge('flex flex-col gap-2', normalizeClass($attrs.class))">
     <div v-if="props.label || $slots.label">
       <component
-        v-if="props.label"
         :is="groupLabel ? 'span' : 'label'"
         :id="groupLabel ? `${controlBindings().id}-label` : undefined"
         :for="groupLabel ? undefined : controlBindings().id"

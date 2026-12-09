@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import Datepicker from '@vuepic/vue-datepicker'
 import BaseInput from './BaseInput.vue'
+import { parseLocalDate, serializeLocalDate } from './dateInput.utils'
 import DatepickerControlInput from './DatepickerControlInput.vue'
 import DatepickerInputIcon from './DatepickerInputIcon.vue'
 import { useFrameworkUi } from '../../adapters/projectAdapters'
 import { commonProps } from './commonprops'
 import { ref, watch } from 'vue'
-import { lightFormat } from 'date-fns'
 import { datepickerInputBindings, datepickerPopupClass, datepickerPopupConfig, datepickerTeleportProp, useDatepickerBlur } from './datepickerPopup'
 
 const props = defineProps({
@@ -37,41 +37,27 @@ const props = defineProps({
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 const modelValue = defineModel<string | null>()
 
-const internalValue = ref()
+type Month = { month: number | string; year: number | string }
+
+function monthOf(date: Date | undefined): Month | null {
+  return date ? { month: date.getMonth(), year: date.getFullYear() } : null
+}
+
+const internalValue = ref<Month | null>(monthOf(props.defaultToCurrent ? new Date() : parseLocalDate(modelValue.value)))
 const { markModelUpdated, handleBlur } = useDatepickerBlur(() => emit('validation:touch'))
 
-if (props.defaultToCurrent) internalValue.value = { month: String(new Date().getMonth()), year: String(new Date().getFullYear()) }
-else if (modelValue.value) internalValue.value = { month: Number(modelValue.value.split('-')[1]) - 1, year: modelValue.value.split('-')[0] }
+watch(internalValue, (month) => {
+  const date = month ? new Date(2000, 0, 1) : undefined
+  if (date && month) date.setFullYear(Number(month.year), Number(month.month), 1)
+  const value = serializeLocalDate(date) ?? null
+  if (modelValue.value !== value) modelValue.value = value
+}, { immediate: props.defaultToCurrent })
 
-watch(
-  internalValue,
-  () => {
-    if (!internalValue.value) {
-      if (modelValue.value != null) modelValue.value = null
-      return
-    }
-    const formattedValue = lightFormat(new Date(internalValue.value.year, internalValue.value.month, 1), 'yyyy-MM-dd')
-    if (modelValue.value !== formattedValue) modelValue.value = formattedValue
-  },
-  { immediate: props.defaultToCurrent }
-)
-
-watch(
-  () => modelValue.value,
-  (newValue) => {
-    if (!newValue) {
-      if (internalValue.value != null) internalValue.value = null
-      return
-    }
-    const month = Number(newValue.split('-')[1]) - 1
-    const year = newValue.split('-')[0]
-    const currentMonth = internalValue.value?.month
-    const currentYear = internalValue.value?.year
-    if (Number(currentMonth) === month && String(currentYear) === String(year)) return
-    internalValue.value = { month, year }
-  },
-  { immediate: true }
-)
+watch(modelValue, (value) => {
+  const month = monthOf(parseLocalDate(value))
+  if (month && Number(internalValue.value?.month) === month.month && Number(internalValue.value?.year) === month.year) return
+  internalValue.value = month
+})
 
 function displayFormatter(date: Date) {
   return date.toLocaleDateString(props.locale, { year: 'numeric', month: 'long' })

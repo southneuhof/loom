@@ -3,6 +3,8 @@ import { inject, type InjectionKey } from 'vue'
 export interface FrameworkUiDefaultsInput {
   locale?: string
   backLabel?: string
+  saveLabel?: string
+  previewUnavailableLabel?: string
   submitLabel?: string
   loadingLabel?: string
   notFoundLabel?: string
@@ -32,6 +34,8 @@ export interface FrameworkUiDefaultsInput {
 export interface ResolvedFrameworkUiDefaults {
   locale: string
   backLabel?: string
+  saveLabel: string
+  previewUnavailableLabel: string
   submitLabel: string
   loadingLabel: string
   notFoundLabel: string
@@ -68,6 +72,8 @@ export function resolveFrameworkUiDefaults(
     locale: input.locale ?? 'en-US',
     ...(input.backLabel === undefined ? {} : { backLabel: input.backLabel }),
     submitLabel: input.submitLabel ?? 'Submit',
+    saveLabel: input.saveLabel ?? 'Save',
+    previewUnavailableLabel: input.previewUnavailableLabel ?? 'Preview is unavailable for this file type.',
     loadingLabel: input.loadingLabel ?? 'Loading…',
     notFoundLabel: input.notFoundLabel ?? 'Record not found.',
     retryLabel: input.retryLabel ?? 'Retry',

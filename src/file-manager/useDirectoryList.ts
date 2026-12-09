@@ -7,7 +7,7 @@ export function useDirectoryList(operations: FileManagerOperations) {
   const error = ref<string>()
   let active: AbortController | undefined
 
-  async function load(parentId: string | null): Promise<boolean> {
+  async function load(parentId: string | null): Promise<void> {
     active?.abort()
     const controller = new AbortController()
     active = controller
@@ -16,12 +16,9 @@ export function useDirectoryList(operations: FileManagerOperations) {
     error.value = undefined
     try {
       const result = await operations.list({ parentId, signal })
-      if (signal.aborted) return false
-      assets.value = result.data
-      return true
+      if (!signal.aborted) assets.value = result.data
     } catch (cause) {
       if (!signal.aborted) error.value = cause instanceof Error ? cause.message : String(cause)
-      return false
     } finally {
       if (!signal.aborted) loading.value = false
     }

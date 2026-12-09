@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { DatePicker } from '@southneuhof/loom-m3-vue'
-import { isValid, lightFormat, parseISO } from 'date-fns'
 import { computed, type PropType } from 'vue'
 import BaseInput from './BaseInput.vue'
+import { parseLocalDate, serializeLocalDate } from './dateInput.utils'
 import TimeInput from './TimeInput.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { commonProps } from './commonprops'
@@ -28,19 +28,12 @@ const uiDefaults = useFrameworkUiDefaults()
 const locale = computed(() => props.locale ?? uiDefaults.locale)
 const format = props.withTimePicker ? 'yyyy-MM-dd HH:mm:ss' : 'yyyy-MM-dd'
 
-if (props.defaultToCurrent && !modelValue.value) modelValue.value = lightFormat(new Date(), format)
+if (props.defaultToCurrent && !modelValue.value) modelValue.value = serializeLocalDate(new Date(), format)
 
-const modelDate = computed(() => {
-  if (!modelValue.value) return undefined
-  const parsed = parseISO(modelValue.value)
-  const date = isValid(parsed) ? parsed : new Date(modelValue.value)
-  return isValid(date) ? date : undefined
-})
-const dateValue = computed(() => modelDate.value && lightFormat(modelDate.value, 'yyyy-MM-dd'))
-const timeValue = computed(() => modelDate.value && lightFormat(modelDate.value, 'HH:mm:ss'))
-const minimumDate = computed(() => props.minDate && isValid(props.minDate)
-  ? lightFormat(props.minDate, 'yyyy-MM-dd')
-  : undefined)
+const modelDate = computed(() => parseLocalDate(modelValue.value))
+const dateValue = computed(() => serializeLocalDate(modelDate.value))
+const timeValue = computed(() => serializeLocalDate(modelDate.value, 'HH:mm:ss'))
+const minimumDate = computed(() => serializeLocalDate(props.minDate))
 const displayValue = computed(() => modelDate.value?.toLocaleDateString(locale.value, {
   weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
 }))

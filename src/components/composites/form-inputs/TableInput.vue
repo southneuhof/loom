@@ -69,7 +69,6 @@ watch(
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 
 const baseInputProps = computed(() => ({
-  field: props.field,
   label: props.label,
   helperMessage: props.helperMessage,
   disabled: props.disabled,

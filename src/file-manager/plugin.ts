@@ -1,8 +1,7 @@
 import { defineAsyncComponent, inject, type Plugin } from 'vue'
-import { frameworkQueryClientKey } from '../query/client'
 import { rendererRegistriesKey } from '../renderers/registry'
 import type { FileManagerPluginOptions } from './contracts'
-import { fileManagerKey, type FileManagerProvider } from './provider'
+import { fileManagerKey } from './provider'
 
 const fileManagerInput = defineAsyncComponent(() => import('../components/composites/form-inputs/FileManager/FileManagerInput.vue'))
 
@@ -22,35 +21,19 @@ function validate(options: FileManagerPluginOptions | undefined): asserts option
   }
 }
 
-const folderKey = (parentId: string | null) => ['file-manager', 'list', parentId] as const
-
 export const FileManagerPlugin: Plugin<[options: FileManagerPluginOptions]> = {
   install(app, options) {
     validate(options)
-    const { queryClient, registries, existing } = app.runWithContext(() => ({
-      queryClient: inject(frameworkQueryClientKey, null),
+    const { registries, existing } = app.runWithContext(() => ({
       registries: inject(rendererRegistriesKey, null),
       existing: inject(fileManagerKey, null),
     }))
-    if (!queryClient || !registries) {
+    if (!registries) {
       throw new Error('[loom/file-manager] Install FrameworkPlugin before FileManagerPlugin.')
     }
     if (existing) throw new Error('[loom/file-manager] Only one provider may be installed per app.')
 
-    const invalidateParent = (parentId: string | null) => queryClient.invalidateQueries({ queryKey: folderKey(parentId) })
-    const provider: FileManagerProvider = {
-      ...options,
-      queryClient,
-      listKey: (parentId, sort) => [...folderKey(parentId), sort ?? null],
-      invalidateParent,
-      invalidateRemovedSubtree: async (id, parentId) => {
-        await Promise.all([
-          invalidateParent(parentId),
-          queryClient.removeQueries({ queryKey: folderKey(id) }),
-        ])
-      },
-    }
-    app.provide(fileManagerKey, provider)
+    app.provide(fileManagerKey, options)
     registries.form.register('file-manager', fileManagerInput)
   },
 }

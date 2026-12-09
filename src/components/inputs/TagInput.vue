@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import TextInput from './TextInput.vue'
 import { commonProps } from './commonprops'
 import type { PropType } from 'vue'
@@ -41,32 +41,21 @@ const props = defineProps({
 
 const modelValue = defineModel<string[]>()
 
-const tags = ref<string[]>([...(modelValue.value ?? [])])
-const inputValue = ref<string>('')
+const tags = computed(() => modelValue.value ?? [])
+const inputValue = ref('')
 
 function removeTag(index: number) {
-  tags.value.splice(index, 1)
-  modelValue.value = tags.value
+  modelValue.value = tags.value.filter((_, itemIndex) => itemIndex !== index)
 }
 
-watch(inputValue, () => {
-  if (inputValue.value.slice(-1) === props.separator) {
-    if (!props.validator(inputValue.value.slice(0, -1))) return
-    const value = inputValue.value.slice(0, -1)
-    if (inputValue.value !== '' && !tags.value.includes(value)) tags.value.push(value)
-    inputValue.value = ''
-    modelValue.value = tags.value
-  }
+watch(inputValue, (input) => {
+  const separator = props.separator
+  if (!separator || !input.endsWith(separator)) return
+  const value = input.slice(0, -separator.length)
+  if (!props.validator(value)) return
+  if (!tags.value.includes(value)) modelValue.value = [...tags.value, value]
+  inputValue.value = ''
 })
-
-watch(
-  () => modelValue.value,
-  (newValue) => {
-    const nextTags = newValue || []
-    if (JSON.stringify(tags.value) !== JSON.stringify(nextTags)) tags.value = [...nextTags]
-  },
-  { immediate: true, deep: true }
-)
 </script>
 
 <template>
@@ -83,7 +72,7 @@ watch(
       </div>
       <TextInput
         v-bind="{ prefix, suffix, icon, constraint, ...controlBindings }"
-        placeholder="Press comma (,) to separate items"
+        :placeholder="placeholder || `Use ${separator} to separate items`"
         :model-value="inputValue"
         @update:model-value="(value) => (inputValue = String(value))"
       />

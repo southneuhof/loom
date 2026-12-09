@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { watch, type PropType } from 'vue'
+import type { PropType } from 'vue'
 import type { OptionLoad } from '../../contracts/load'
 import type { QueryNamespace } from '../../contracts/query'
 import LoadingState from '../base/LoadingState.vue'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
 import Checkbox from './CheckboxInput.vue'
-import { sameOptionSourceContext, useOptionSource } from './useOptionSource'
+import { sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
 
 type Option = Record<string, unknown>
 type ModelValue = Array<string | number | Record<string, unknown>>
@@ -55,15 +55,15 @@ function sameModel(left: readonly SelectedIdentity[], right: readonly SelectedId
   ))
 }
 
-let previousContext = readContext()
-let previousModel = modelIdentities(modelValue.value, previousContext)
-let initialState = true
-
-function setModelValue(value: ModelValue): void {
-  if (sameModel(modelIdentities(modelValue.value, readContext()), modelIdentities(value, readContext()))) return
-  modelValue.value = value
-  previousModel = modelIdentities(value, readContext())
-}
+const { setModelValue, watchSelection } = useOptionSelection({
+  model: modelValue,
+  readContext,
+  sameContext: (left, right) => left.pick === right.pick && left.uniqueIDAs === right.uniqueIDAs
+    && sameOptionSourceContext(left.source, right.source),
+  isStatic: (context) => context.source.mode === 'data',
+  identify: (value, context) => modelIdentities(value ?? [], context),
+  sameIdentity: sameModel,
+})
 
 function reconcileStaticValues(): void {
   const current = modelValue.value ?? []
@@ -73,27 +73,10 @@ function reconcileStaticValues(): void {
   if (surviving.length !== current.length) setModelValue(surviving)
 }
 
-watch(() => ({ context: readContext(), model: modelValue.value }), ({ context, model }) => {
-  const currentModel = modelIdentities(model ?? [], previousContext)
-  const modelChanged = !sameModel(previousModel, currentModel)
-  const contextChanged = previousContext.pick !== context.pick
-    || previousContext.uniqueIDAs !== context.uniqueIDAs
-    || !sameOptionSourceContext(previousContext.source, context.source)
-  const isInitialState = initialState
-  initialState = false
-  previousContext = context
-  previousModel = modelIdentities(model ?? [], context)
-  if (isInitialState) {
-    if (context.source.mode === 'data') reconcileStaticValues()
-    return
-  }
-  if (!contextChanged) return
-  if (context.source.mode === 'data') {
-    reconcileStaticValues()
-  } else if (!modelChanged && previousModel.length > 0) {
-    setModelValue([])
-  }
-}, { immediate: true, deep: true, flush: 'pre' })
+watchSelection(({ change }) => {
+  if (change === 'static') reconcileStaticValues()
+  else if (change === 'stale') setModelValue([])
+})
 
 function handleItemClick(item: Option): void {
   if (props.disabled) return

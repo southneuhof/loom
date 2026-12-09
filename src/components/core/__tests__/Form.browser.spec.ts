@@ -333,7 +333,7 @@ describe('Form control contracts in the browser', () => {
       'onUpdate:modelValue': (value) => { modelValue.value = value },
       submit: submitResult,
     }))
-    const field = '[data-slot="date-picker"] [data-slot="text-field-input"]'
+    const field = 'input[id$="-field-date"]'
     await vi.waitFor(() => expect(host.querySelector(field)).not.toBeNull())
 
     const input = host.querySelector<HTMLInputElement>(field)

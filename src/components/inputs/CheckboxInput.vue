@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, useAttrs, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { Checkbox as M3Checkbox } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
+import { useFieldAttrs } from './useFieldAttrs'
 import { commonProps } from './commonprops'
 
 defineOptions({ inheritAttrs: false })
@@ -66,29 +67,19 @@ watch(
   () => modelValue.value,
   (value) => (inputValue.value = value === true || value === 'Y')
 )
-const attrs = useAttrs()
+const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 
-function nativeAttributes() {
-  const { class: _class, style: _style, id: _id, 'aria-describedby': _description, 'aria-invalid': _invalid, 'aria-required': _required, ...rest } = attrs
-  return rest
-}
 </script>
 
 <template>
   <BaseInput
-    v-bind="props"
-    :class="attrs.class"
-    :style="attrs.style"
-    :id="attrs.id as string | undefined"
-    :ariaDescribedby="attrs['aria-describedby'] as string | undefined"
-    :ariaInvalid="attrs['aria-invalid'] as string | boolean | undefined"
-    :ariaRequired="attrs['aria-required'] as string | boolean | undefined"
+    v-bind="fieldProps()"
     v-slot="{ controlBindings }"
     @validation:touch="emit('validation:touch')"
   >
     <div class="flex w-fit items-center gap-2" @click.stop>
       <M3Checkbox
-        v-bind="{ ...nativeAttributes(), ...controlBindings }"
+        v-bind="{ ...nativeAttrs(), ...controlBindings }"
         :model-value="inputValue || checked"
         :label="props.label ? undefined : props.description"
         :error="Boolean(error)"

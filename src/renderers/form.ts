@@ -19,6 +19,6 @@ export const builtInFormRenderers = {
   image: defineAsyncComponent(() => import('../components/inputs/ImageInput.vue')),
   tag: defineAsyncComponent(() => import('../components/inputs/TagInput.vue')),
   lookup: defineAsyncComponent(() => import('../components/composites/form-inputs/LookupInput.vue')),
-  table: defineAsyncComponent(() => import('../components/composites/form-inputs/TableInput.vue')) as Component,
+  table: defineAsyncComponent<Component>(() => import('../components/composites/form-inputs/TableInput.vue')),
   separator: defineAsyncComponent(() => import('../components/composites/form-inputs/FormSeparator.vue')),
 } satisfies Record<string, Component>

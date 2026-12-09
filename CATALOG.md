@@ -33,13 +33,13 @@ Import `ViewTabs` from `@southneuhof/loom` for local view switches or routed nav
 | Component | Models and props | Slots | Source |
 |---|---|---|---|
 | `Icon` | `fill`, `size`, `name` | - | `packages/loom/src/components/base/Icon.vue` |
-| `ImagePreview` | `imageURL`, `thumbnailURL`, `asset`, `isOpen`, `square`, `disableControls` | `actions`, `image-thumbnail`, `no-image`, `trigger`, `image-detail`, `image-description` | `packages/loom/src/components/base/ImagePreview.vue` |
-| `ImagePreviewMulti` | `images`, `assets`, `isOpen`, `disableControls` | `actions`, `no-image` | `packages/loom/src/components/base/ImagePreviewMulti.vue` |
+| `ImagePreview` | `imageURL`, `thumbnailURL`, `asset`, `isOpen`, `square`, `disableControls` | `trigger`, `actions`, `image-thumbnail`, `image-detail`, `image-description`, `no-image` | `packages/loom/src/components/base/ImagePreview.vue` |
+| `ImagePreviewMulti` | `images`, `assets`, `isOpen`, `disableControls` | `trigger`, `actions`, `no-image` | `packages/loom/src/components/base/ImagePreviewMulti.vue` |
 | `Loader` | `variant`, `size`, `contained`, `modelValue`, `max`, `label` | - | `packages/loom/src/components/base/Loader.vue` |
 | `LoadingState` | `size`, `label` | - | `packages/loom/src/components/base/LoadingState.vue` |
 | `StatusChip` | `color`, `variant`, `interactive` | `default` | `packages/loom/src/components/base/StatusChip.vue` |
-| `Toast` | `type`, `defaultIcon` | `default` | `packages/loom/src/components/base/Toast.vue` |
-| `ConfirmationDialog` | `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `data`, `disabled` | `trigger`, `icon`, `title`, `description` | `packages/loom/src/components/composites/ConfirmationDialog.vue` |
+| `Toast` | `type` | `default` | `packages/loom/src/components/base/Toast.vue` |
+| `ConfirmationDialog` | `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `disabled` | `trigger`, `icon`, `title`, `description` | `packages/loom/src/components/composites/ConfirmationDialog.vue` |
 | `DialogForm` | `schema`, `fields`, `sections`, `labels`, `validators`, `modelValue`, `initialData`, `load`, `id`, `resource`, `namespace`, `searchParameters`, `context`, `normalizeError`, `disabled`, `submitLabel`, `submittingLabel`, `submit`, `name`, `target`, `open`, `title`, `description`, `closeOnSubmitted`, `beforeClose`, `cancelLabel` | `trigger`, `title`, `description`, `header`, `[dynamic]`, `actions`, `footer` | `packages/loom/src/components/composites/DialogForm.vue` |
 | `IframePreviewDialog` | `url`, `title` | `trigger`, `title` | `packages/loom/src/components/composites/IframePreviewDialog.vue` |
 | `ViewTabs` | `label`, `variant`, `orientation`, `items`, `modelValue`, `record` | `panel` | `packages/loom/src/components/composites/ViewTabs.vue` |
@@ -140,7 +140,7 @@ Register `richTextRenderer` for `rich-text`.
 
 | Component | Models and props | Slots | Source |
 |---|---|---|---|
-| `RichTextInput` | `v-model`, `contentType`, `height`, `...commonProps` | - | `packages/loom/src/components/inputs/RichTextInput.vue` |
+| `RichTextInput` | `v-model`, `height`, `...commonProps` | - | `packages/loom/src/components/inputs/RichTextInput.vue` |
 
 ### `@southneuhof/loom/inputs/location`
 
@@ -170,6 +170,14 @@ Register `mediaRenderers` for `color`, `canvas`, `icon-select`.
 | `DrawingCanvas` | `v-model`, `mode`, `maxSize`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required`, `width`, `height` | - | `packages/loom/src/components/inputs/DrawingCanvas.vue` |
 | `IconSelectInput` | `v-model`, `...commonProps` | - | `packages/loom/src/components/inputs/IconSelectInput.vue` |
 | `CameraInput` | `v-model`, `mode`, `maxSize`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required` | - | `packages/loom/src/components/inputs/CameraInput.vue` |
+
+## File manager (`@southneuhof/loom/file-manager`)
+
+Install `FileManagerPlugin` after `FrameworkPlugin` with `root`, `operations`, `values`. The picker lists folders through `operations.list` and converts a file to its canonical asset value through `values.toModel` when an input selects it.
+
+| Component | Models and props | Slots | Source |
+|---|---|---|---|
+| `AssetPicker` | `accept` | - | `packages/loom/src/file-manager/AssetPicker.vue` |
 
 ## App display renderers and formatters
 

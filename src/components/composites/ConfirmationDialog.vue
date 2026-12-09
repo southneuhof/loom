@@ -53,9 +53,6 @@ const props = defineProps({
     type: Function as PropType<(error: unknown) => void>,
     default: null,
   },
-  data: {
-    type: Object,
-  },
   disabled: {
     type: Boolean,
     default: false,
@@ -100,7 +97,7 @@ const resolvedActions = computed<ConfirmationDialogActions[]>(() => {
       onError: props.onError ?? undefined,
     },
     {
-      label: 'Cancel',
+      label: uiDefaults.cancelLabel,
       appearance: {
         color: 'error',
         variant: 'filled',
@@ -113,33 +110,18 @@ const resolvedActions = computed<ConfirmationDialogActions[]>(() => {
   ]
 })
 
-function isPromiseLike(value: unknown): value is Promise<unknown> {
-  return !!value && typeof (value as Promise<unknown>).then === 'function'
-}
-
-async function handleAction(action: ConfirmationDialogActions, setOpen: (open: boolean) => void) {
+async function handleAction(action: ConfirmationDialogActions) {
   if (isPending.value) return
-
+  isPending.value = true
   try {
-    const result = action.onClick(setOpen)
-
-    if (isPromiseLike(result)) {
-      isPending.value = true
-      try {
-        await result
-        action.onSuccess?.()
-        setOpen(false)
-      } catch (error) {
-        action.onError?.(error)
-      } finally {
-        isPending.value = false
-      }
-      return
-    }
-
+    await action.onClick(setOpen)
+    action.onSuccess?.()
     setOpen(false)
   } catch (error) {
-    console.error(error)
+    const reportError = action.onError ?? props.onError ?? console.error
+    reportError(error)
+  } finally {
+    isPending.value = false
   }
 }
 </script>
@@ -166,7 +148,7 @@ async function handleAction(action: ConfirmationDialogActions, setOpen: (open: b
             :disabled="isPending || action.appearance.disabled"
             :class="!isPending && !action.appearance.disabled && actionClasses(action.appearance)"
             :ariaLabel="action.label"
-            @click="handleAction(action, setOpen)"
+            @click="handleAction(action)"
           >{{ action.label }}</IconButton>
           <SplitButton
             v-else-if="action.appearance?.kind === 'split'"
@@ -180,7 +162,7 @@ async function handleAction(action: ConfirmationDialogActions, setOpen: (open: b
                 :type="action.appearance.type"
                 :class="[segmentClass, !isPending && !action.appearance.disabled && actionClasses(action.appearance)]"
                 :disabled="isPending || action.appearance.disabled"
-                @click="handleAction(action, setOpen)"
+                @click="handleAction(action)"
               >{{ action.label }}</Button>
             </template>
           </SplitButton>
@@ -191,7 +173,7 @@ async function handleAction(action: ConfirmationDialogActions, setOpen: (open: b
             :type="action.appearance?.type"
             :disabled="isPending || action.appearance?.disabled"
             :class="!isPending && !action.appearance?.disabled && actionClasses(action.appearance)"
-            @click="handleAction(action, setOpen)"
+            @click="handleAction(action)"
           >{{ action.label }}</Button>
         </template>
       </DialogFooter>

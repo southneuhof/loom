@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { DateRangePicker } from '@southneuhof/loom-m3-vue'
-import { isValid, lightFormat, parseISO } from 'date-fns'
 import { computed, type PropType } from 'vue'
 import BaseInput from './BaseInput.vue'
+import { parseLocalDate, serializeLocalDate } from './dateInput.utils'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { commonProps } from './commonprops'
 import { datepickerTeleportProp } from './datepickerPopup'
@@ -24,22 +24,16 @@ const modelValue = defineModel<string[]>()
 const uiDefaults = useFrameworkUiDefaults()
 const locale = computed(() => props.locale ?? uiDefaults.locale)
 
-function localDate(value: string | undefined): Date | undefined {
-  if (!value) return undefined
-  const parsed = parseISO(value)
-  const date = isValid(parsed) ? parsed : new Date(value)
-  return isValid(date) ? date : undefined
-}
-
 const dates = computed(() => {
-  const start = localDate(modelValue.value?.at(0))
-  const end = localDate(modelValue.value?.at(1))
+  const start = parseLocalDate(modelValue.value?.at(0))
+  const end = parseLocalDate(modelValue.value?.at(1))
   return start && end ? { start, end } : undefined
 })
-const range = computed<[string, string] | undefined>(() => dates.value && [
-  lightFormat(dates.value.start, 'yyyy-MM-dd'),
-  lightFormat(dates.value.end, 'yyyy-MM-dd'),
-])
+const range = computed<[string, string] | undefined>(() => {
+  const start = serializeLocalDate(dates.value?.start)
+  const end = serializeLocalDate(dates.value?.end)
+  return start && end ? [start, end] : undefined
+})
 const displayValue = computed(() => {
   if (!dates.value) return undefined
   const formatter = new Intl.DateTimeFormat(locale.value, {

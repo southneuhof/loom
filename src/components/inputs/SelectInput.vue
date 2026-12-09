@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useAttrs, watch, type PropType } from 'vue'
+import { computed, ref, watch, type PropType } from 'vue'
+import { createReusableTemplate } from '@vueuse/core'
 import type { OptionLoad } from '../../contracts/load'
 import type { QueryNamespace } from '../../contracts/query'
-import { sameOptionSourceContext, useOptionSource } from './useOptionSource'
+import { hasOptionSelection, sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
 import { commonProps } from './commonprops'
 import type { SelectModelValue } from './selectInput.types'
 import BaseInput from './BaseInput.vue'
+import { useFieldAttrs } from './useFieldAttrs'
 import {
   Button, IconButton,
   Combobox, ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxTrigger,
@@ -47,14 +49,13 @@ const props = defineProps({
 })
 const modelValue = defineModel<SelectModelValue>()
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
-const attrs = useAttrs()
+const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 const uiDefaults = useFrameworkUiDefaults()
 const resolvedPlaceholder = computed(() => props.placeholder ?? uiDefaults.selectPlaceholder)
 const source = useOptionSource(props, (options) => transformedOptions(options).map((item) => (
   normalizedIdentity(item[props.pick]) ?? 'null'
 )))
-const loading = source.loading
-const sourceError = source.error
+const { loading, error: sourceError } = source
 const query = ref<string | null>(null)
 const comboboxOpen = ref(false)
 const selected = ref<Option | Option[] | null>(null)
@@ -81,10 +82,13 @@ const keyedOptions = computed(() => data.value.flatMap((item) => {
   const key = normalizedIdentity(item[props.pick])
   return key === null ? [] : [{ key, item }]
 }))
+const [DefineOptions, RenderOptions] = createReusableTemplate<{ searchable: boolean }>()
+const [DefineClear, RenderClear] = createReusableTemplate<{ overlay?: boolean }>()
+const itemLabel = (item: Option) => String(item[props.view] ?? '')
 const filteredData = computed(() => {
   const search = query.value?.toLowerCase()
   if (!search) return keyedOptions.value
-  return keyedOptions.value.filter(({ item }) => String(item[props.view] ?? '').toLowerCase().includes(search))
+  return keyedOptions.value.filter(({ item }) => itemLabel(item).toLowerCase().includes(search))
 })
 
 function identity(value: unknown, pick = props.pick): unknown {
@@ -188,20 +192,14 @@ const controlValue = computed(() => {
 })
 const displayValue = computed(() => {
   if (Array.isArray(selected.value)) {
-    const labels = selected.value.slice(0, 2).map((item) => String(item[props.view] ?? ''))
+    const labels = selected.value.slice(0, 2).map(itemLabel)
     return labels.join(', ') + (selected.value.length > 2 ? `, +${selected.value.length - 2} more` : '')
   }
-  return selected.value ? String(selected.value[props.view] ?? '') : ''
+  return selected.value ? itemLabel(selected.value) : ''
 })
 
 const inputValue = computed(() => query.value ?? (props.multi ? '' : displayValue.value))
-const showClear = computed(() => !props.disabled && props.clearable && hasSelection(modelValue.value))
-
-function wrapperAttributes() {
-  return Object.fromEntries(Object.entries(attrs).filter(([key]) => (
-    key !== 'class' && key !== 'aria-label' && key !== 'aria-labelledby'
-  )))
-}
+const showClear = computed(() => !props.disabled && props.clearable && hasOptionSelection(modelValue.value))
 
 function updateComboboxQuery(value: string): void {
   if (query.value !== null || value !== displayValue.value) query.value = value
@@ -216,74 +214,29 @@ function preventSearchSubmit(event: KeyboardEvent): void {
   if (comboboxOpen.value) event.preventDefault()
 }
 
-function readModelIdentity(context = readContext()): ModelIdentity {
-  return modelIdentity(modelValue.value, context)
-}
+const { setModelValue, watchSelection } = useOptionSelection({
+  model: modelValue,
+  readContext,
+  sameContext,
+  isStatic: (context) => context.source.mode === 'data',
+  identify: modelIdentity,
+  sameIdentity: sameModelIdentity,
+})
 
-let previousContext = readContext()
-let previousModelIdentity = readModelIdentity(previousContext)
-let initialState = true
-
-function setModelValue(value: SelectModelValue): void {
-  const context = readContext()
-  const nextIdentity = modelIdentity(value, context)
-  if (sameModelIdentity(readModelIdentity(context), nextIdentity)) return
-  modelValue.value = value
-  previousModelIdentity = nextIdentity
+function clearStaleSelection(value: SelectModelValue) {
+  suppressDefault = true
+  setModelValue(value)
 }
 
 function reconcileStaticSelection(value: SelectModelValue | undefined): void {
-  const staticOptions = transformedOptions(props.data ?? [])
-  if (props.multi) {
-    if (!Array.isArray(value)) {
-      if (value != null && value !== '') {
-        suppressDefault = true
-        setModelValue([])
-      }
-      selected.value = []
-      return
-    }
-    const surviving = value.filter((item) => staticOptions.some((option) => (
-      normalizedIdentity(option[props.pick]) === normalizedIdentity(identity(item))
-    )))
-    selected.value = staticOptions.filter((option) => surviving.some((item) => (
-      normalizedIdentity(option[props.pick]) === normalizedIdentity(identity(item))
-    )))
-    if (surviving.length !== value.length) {
-      suppressDefault = true
-      setModelValue(surviving)
-    }
-    return
+  if (!hasOptionSelection(value)) return
+  const options = transformedOptions(props.data ?? [])
+  if (props.multi && Array.isArray(value)) {
+    const surviving = value.filter((item) => modelOption(item, options))
+    if (surviving.length !== value.length) clearStaleSelection(surviving)
+  } else if (props.multi || Array.isArray(value) || !modelOption(value, options)) {
+    clearStaleSelection(props.multi ? [] : null)
   }
-  if (Array.isArray(value)) {
-    if (value.length > 0) {
-      suppressDefault = true
-      setModelValue(null)
-    }
-    selected.value = null
-    return
-  }
-  if (value == null || value === '') return
-  if (!staticOptions.some((option) => normalizedIdentity(option[props.pick]) === normalizedIdentity(identity(value)))) {
-    suppressDefault = true
-    selected.value = null
-    setModelValue(null)
-  }
-}
-
-function hasSelection(value: SelectModelValue | undefined): boolean {
-  return Array.isArray(value) ? value.length > 0 : value != null && value !== ''
-}
-
-function handleContextChange(nextContext: SelectionContext, modelChanged: boolean): void {
-  if (nextContext.source.mode === 'data') {
-    reconcileStaticSelection(modelValue.value)
-    return
-  }
-  if (modelChanged || !hasSelection(modelValue.value)) return
-  suppressDefault = true
-  selected.value = props.multi ? [] : null
-  setModelValue(props.multi ? [] : null)
 }
 
 function selectionModelValue(): SelectModelValue {
@@ -300,7 +253,7 @@ function commitSelection(selection: Option | Option[] | null): void {
   if (props.disabled) return
   selected.value = selection
   query.value = null
-  suppressDefault = !hasSelection(selection)
+  suppressDefault = !hasOptionSelection(selection)
   updateModelValue()
   props.onSelect(selected.value)
   emit('validation:touch')
@@ -319,48 +272,68 @@ function handleItemSelect(key: string, item: Option): void {
   if (controlValue.value === key) commitSelection(item)
 }
 
-watch(() => ({ context: readContext(), model: modelValue.value }), ({ context, model }) => {
-  const modelChanged = !sameModelIdentity(previousModelIdentity, modelIdentity(model, previousContext))
-  const contextChanged = !sameContext(previousContext, context)
-  const isInitialState = initialState
-  initialState = false
-  previousContext = context
-  previousModelIdentity = modelIdentity(model, context)
-  if (isInitialState && context.source.mode === 'data') reconcileStaticSelection(model)
-  else if (contextChanged) handleContextChange(context, modelChanged)
-  else if (modelChanged) suppressDefault = false
+watchSelection(({ change, model }) => {
+  if (change === 'static') reconcileStaticSelection(model)
+  else if (change === 'stale') clearStaleSelection(props.multi ? [] : null)
+  else if (change === 'model') suppressDefault = false
   pickSelected()
-}, { immediate: true, deep: true, flush: 'pre' })
+})
 
 watch([data, loading], () => {
   pickSelected()
-  if (loading.value || suppressDefault || hasSelection(modelValue.value)) return
+  if (suppressDefault || hasOptionSelection(modelValue.value)) return
   if (props.multi) {
     if (!Array.isArray(modelValue.value)) setModelValue([])
-  } else if (props.defaultToFirst && data.value[0]) {
+  } else if (!loading.value && props.defaultToFirst && data.value[0]) {
     selected.value = data.value[0]
     updateModelValue()
   }
 }, { immediate: true })
-
-onMounted(() => {
-  if (props.multi && modelValue.value == null) {
-    selected.value = []
-    setModelValue([])
-  }
-})
 </script>
 
 <template>
+  <DefineOptions v-slot="{ searchable }">
+    <LoadingState v-if="loading" size="sm" />
+    <div v-else-if="sourceError" role="alert" class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-error">
+      <span>{{ sourceError.message }}</span>
+      <Button type="button" variant="text" @click="source.refresh">{{ uiDefaults.retryLabel }}</Button>
+    </div>
+    <template v-else-if="(searchable ? filteredData : keyedOptions).length">
+      <component
+        :is="searchable ? ComboboxItem : SelectItem"
+        v-for="{ key, item } in searchable ? filteredData : keyedOptions"
+        :key="key"
+        :value="key"
+        @select="handleItemSelect(key, item)"
+      >{{ itemLabel(item) }}</component>
+    </template>
+    <component :is="searchable ? ComboboxEmpty : 'p'" v-else class="px-4 py-3 text-xs text-muted">
+      {{ uiDefaults.emptyOptionsLabel }}
+    </component>
+  </DefineOptions>
+
+  <DefineClear v-slot="{ overlay }">
+    <IconButton
+      v-if="showClear"
+      variant="standard"
+      type="button"
+      :ariaLabel="uiDefaults.clearSelectionLabel"
+      :class="overlay ? 'absolute end-1 top-1/2 -translate-y-1/2' : undefined"
+      @click="commitSelection(props.multi ? [] : null)"
+    >
+      <Icon name="close" />
+    </IconButton>
+  </DefineClear>
+
   <BaseInput
-    v-bind="{ ...props, ...wrapperAttributes() }"
-    :class="['w-full min-w-0 max-w-full', $attrs.class]"
+    v-bind="fieldProps()"
+    class="w-full min-w-0 max-w-full"
     v-slot="{ controlBindings }"
   >
     <div v-if="!props.searchable" class="relative min-w-0">
       <Select :model-value="controlValue ?? ''" :multiple="props.multi" :disabled="props.disabled" @update:model-value="handleControlValueChange">
         <SelectTrigger
-          v-bind="{ ...controlBindings, 'aria-label': $attrs['aria-label'], 'aria-labelledby': $attrs['aria-labelledby'] }"
+          v-bind="{ ...nativeAttrs(), ...controlBindings }"
           :error="Boolean(error)"
           :disabled="props.disabled"
           :placeholder="resolvedPlaceholder"
@@ -370,29 +343,10 @@ onMounted(() => {
           <template v-if="showClear" #trailing-icon><span /></template>
         </SelectTrigger>
         <SelectContent align="start" :side-offset="4" class="max-h-80 min-w-[var(--m3-trigger-width)]">
-          <LoadingState v-if="loading" size="sm" />
-          <div v-else-if="sourceError" role="alert" class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-error">
-            <span>{{ sourceError.message }}</span>
-            <Button type="button" variant="text" @click="source.refresh">{{ uiDefaults.retryLabel }}</Button>
-          </div>
-          <template v-else-if="keyedOptions.length">
-            <SelectItem v-for="{ key, item } in keyedOptions" :key="key" :value="key" @select="handleItemSelect(key, item)">
-              {{ item[view] }}
-            </SelectItem>
-          </template>
-          <p v-else class="px-4 py-3 text-xs text-muted">{{ uiDefaults.emptyOptionsLabel }}</p>
+          <RenderOptions :searchable="false" />
         </SelectContent>
       </Select>
-      <IconButton
-        v-if="showClear"
-        variant="standard"
-        type="button"
-        :ariaLabel="uiDefaults.clearSelectionLabel"
-        class="absolute end-1 top-1/2 -translate-y-1/2"
-        @click="commitSelection(props.multi ? [] : null)"
-      >
-        <Icon name="close" />
-      </IconButton>
+      <RenderClear :overlay="true" />
     </div>
     <SearchCombobox
       v-else
@@ -410,41 +364,22 @@ onMounted(() => {
       <ComboboxAnchor :error="Boolean(error)" :disabled="props.disabled" class="pe-2">
         <ComboboxInput
           v-bind="{
+            ...nativeAttrs(),
             ...controlBindings,
             required: undefined,
-            'aria-labelledby': $attrs['aria-labelledby'],
             placeholder: (props.multi && displayValue) || resolvedPlaceholder,
           }"
-          :ariaLabel="typeof $attrs['aria-label'] === 'string' ? $attrs['aria-label'] : undefined"
           :model-value="inputValue"
           :display-value="() => displayValue"
           :class="['truncate', props.multi && displayValue && 'placeholder:text-on-surface']"
           @update:model-value="updateComboboxQuery"
           @keydown.enter="preventSearchSubmit"
         />
-        <IconButton
-          v-if="showClear"
-          variant="standard"
-          type="button"
-          :ariaLabel="uiDefaults.clearSelectionLabel"
-          @click="commitSelection(props.multi ? [] : null)"
-        >
-          <Icon name="close" />
-        </IconButton>
+        <RenderClear />
         <ComboboxTrigger v-bind="{ type: 'button' }" />
       </ComboboxAnchor>
       <ComboboxContent align="start" :side-offset="4" class="max-h-80">
-        <LoadingState v-if="loading" size="sm" />
-        <div v-else-if="sourceError" role="alert" class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-error">
-          <span>{{ sourceError.message }}</span>
-          <Button type="button" variant="text" @click="source.refresh">{{ uiDefaults.retryLabel }}</Button>
-        </div>
-        <template v-else-if="filteredData.length">
-          <ComboboxItem v-for="{ key, item } in filteredData" :key="key" :value="key" @select="handleItemSelect(key, item)">
-            {{ item[view] }}
-          </ComboboxItem>
-        </template>
-        <ComboboxEmpty v-else class="text-xs text-muted">{{ uiDefaults.emptyOptionsLabel }}</ComboboxEmpty>
+        <RenderOptions :searchable="true" />
       </ComboboxContent>
     </SearchCombobox>
   </BaseInput>

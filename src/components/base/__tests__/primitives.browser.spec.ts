@@ -1,8 +1,9 @@
 import "@southneuhof/loom-m3-core/styles/core.css";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, h, nextTick, ref } from "vue";
 import ImagePreview from "../ImagePreview.vue";
+import ImagePreviewMulti from "../ImagePreviewMulti.vue";
 import ViewTabs from "../../composites/ViewTabs.vue";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
@@ -48,6 +49,28 @@ describe("shared primitive browser behavior", () => {
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     expect(dialog?.hasAttribute("data-closed")).toBe(true);
+  });
+
+  it("opens a multi-image preview from the keyboard and follows open prop changes", async () => {
+    const open = ref(false);
+    mount({
+      render: () => h(ImagePreviewMulti, {
+        images: [{ url: "/one.png", alt: "First image" }],
+        isOpen: open.value,
+        disableControls: true,
+      }),
+    });
+
+    const trigger = page.getByRole("button", { name: "Preview image" });
+    await userEvent.tab();
+    await expect.element(trigger).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Close image preview" }).click();
+    open.value = true;
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    open.value = false;
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("selects a tab through its accessible state and bound model", async () => {

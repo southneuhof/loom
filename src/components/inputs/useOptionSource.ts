@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, toRef, watch } from 'vue'
+import { computed, getCurrentInstance, toRef, watch, type Ref } from 'vue'
 import type { OptionLoad, OptionLoadContext } from '../../contracts/load'
 import type { QueryNamespace } from '../../contracts/query'
 import type { CollectionResult } from '../../contracts/results'
@@ -96,4 +96,57 @@ export function useOptionSource<TOption extends object>(
     loading: source.loading,
     refresh: source.refresh,
   }
+}
+
+export function hasOptionSelection(value: unknown): boolean {
+  return Array.isArray(value) ? value.length > 0 : value != null && value !== ''
+}
+
+type SelectionChange = 'static' | 'stale' | 'model' | 'same'
+
+export function useOptionSelection<TModel, TContext, TIdentity>(options: {
+  model: Ref<TModel>
+  readContext: () => TContext
+  sameContext: (left: TContext, right: TContext) => boolean
+  isStatic: (context: TContext) => boolean
+  identify: (model: TModel, context: TContext) => TIdentity
+  sameIdentity: (left: TIdentity, right: TIdentity) => boolean
+}) {
+  const { model, readContext, sameContext, isStatic, identify, sameIdentity } = options
+  let previousContext = readContext()
+  let previousIdentity = identify(model.value, previousContext)
+
+  function setModelValue(value: TModel) {
+    const context = readContext()
+    const identity = identify(value, context)
+    if (sameIdentity(identify(model.value, context), identity)) return
+    model.value = value
+    previousIdentity = identity
+  }
+
+  function watchSelection(onChange: (event: {
+    change: SelectionChange
+    initial: boolean
+    contextChanged: boolean
+    context: TContext
+    model: TModel
+  }) => void) {
+    let initial = true
+    watch(() => ({ context: readContext(), value: model.value }), ({ context, value }) => {
+      const modelChanged = !sameIdentity(previousIdentity, identify(value, previousContext))
+      const contextChanged = !sameContext(previousContext, context)
+      previousContext = context
+      previousIdentity = identify(value, context)
+
+      let change: SelectionChange = 'same'
+      if ((initial || contextChanged) && isStatic(context)) change = 'static'
+      else if (modelChanged) change = 'model'
+      else if (contextChanged && hasOptionSelection(value)) change = 'stale'
+      const event = { change, initial, contextChanged, context, model: value }
+      initial = false
+      onChange(event)
+    }, { immediate: true, deep: true, flush: 'pre' })
+  }
+
+  return { setModelValue, watchSelection }
 }

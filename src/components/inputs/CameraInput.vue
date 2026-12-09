@@ -171,7 +171,6 @@ onBeforeUnmount(() => {
 
 <template>
   <BaseInput
-    :field="props.field"
     :label="props.label"
     :helper-message="props.helperMessage"
     :error="props.error || inputError || ''"

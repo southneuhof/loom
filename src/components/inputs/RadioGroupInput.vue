@@ -6,7 +6,7 @@ import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 import LoadingState from '../base/LoadingState.vue'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
-import { sameOptionSourceContext, useOptionSource } from './useOptionSource'
+import { sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
 
 type Option = Record<string, unknown>
 
@@ -41,15 +41,14 @@ function readContext() {
   return { source: source.externalContext.value, pick: props.pick }
 }
 
-let previousContext = readContext()
-let previousModel = modelValue.value
-let initialState = true
-
-function setModelValue(value: string | number | boolean | undefined): void {
-  if (Object.is(modelValue.value, value)) return
-  modelValue.value = value
-  previousModel = value
-}
+const { setModelValue, watchSelection } = useOptionSelection({
+  model: modelValue,
+  readContext,
+  sameContext: (left, right) => left.pick === right.pick && sameOptionSourceContext(left.source, right.source),
+  isStatic: (context) => context.source.mode === 'data',
+  identify: (value) => value,
+  sameIdentity: Object.is,
+})
 
 function reconcileStaticValue(): void {
   const value = modelValue.value
@@ -78,22 +77,15 @@ function applyDefault(): void {
   }
 }
 
-watch(() => ({ context: readContext(), model: modelValue.value }), ({ context, model }) => {
-  const modelChanged = !Object.is(previousModel, model)
-  const contextChanged = previousContext.pick !== context.pick
-    || !sameOptionSourceContext(previousContext.source, context.source)
-  const isInitialState = initialState
-  initialState = false
-  previousContext = context
-  previousModel = model
-  if ((isInitialState || contextChanged) && context.source.mode === 'data') reconcileStaticValue()
-  else if (contextChanged && !modelChanged && modelValue.value != null) {
+watchSelection(({ change }) => {
+  if (change === 'static') reconcileStaticValue()
+  else if (change === 'stale') {
     suppressDefault = true
     setModelValue(undefined)
-  } else if (modelChanged) {
+  } else if (change === 'model') {
     suppressDefault = false
   }
-}, { immediate: true, deep: true, flush: 'pre' })
+})
 
 watch(loading, applyDefault, { immediate: true })
 </script>

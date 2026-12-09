@@ -3,12 +3,15 @@ import { getOutsideInteractionSelectors } from '../../../utilities/outside-inter
 import { computed, getCurrentInstance, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { CollectionLoadContext } from '../../../contracts/load'
 import type { QueryValues } from '../../../contracts/query'
+import type { BaseInputControlBindings } from '../../../contracts/formControlBindings'
 import type { CollectionResult } from '../../../contracts/results'
 import { normalizeQueryFilters, resourceOptionsKey, stableValue } from '../../../query/keys'
 import { useLoader } from '../../../query/loader'
 import { resourceLoaderIdentity, resourceLoaderParameters } from '../../../resources/sourceMetadata'
 import type { LookupInputProps, LookupModelValue } from './lookupInput.types'
 import BaseInput from '../../inputs/BaseInput.vue'
+import { hasOptionSelection, useOptionSelection } from '../../inputs/useOptionSource'
+import { useFrameworkUiDefaults } from '../../../defaults/uiDefaults'
 import {
   Button,
   Chip,
@@ -23,8 +26,6 @@ import {
 import ConfirmationDialog from '../ConfirmationDialog.vue'
 import Icon from '../../base/Icon.vue'
 import LoadingState from '../../base/LoadingState.vue'
-import Radio from '../../inputs/Radio.vue'
-import Checkbox from '../../inputs/CheckboxInput.vue'
 import SearchBox from '../../inputs/SearchBox.vue'
 import Table from '../../core/Table.vue'
 
@@ -41,19 +42,15 @@ const props = withDefaults(defineProps<LookupInputProps<TRecord, TContext>>(), {
   placeholder: 'Select',
 })
 
-const attrs = getCurrentInstance()?.attrs ?? {}
-for (const member of ['fields', 'transform', 'formDataSetter', 'formData', 'onSelectData', 'static']) {
-  if (Object.hasOwn(attrs, member)) {
-    throw new Error(`[loom][COMPOSITE_BINDING_CONFLICT] LookupInput member "${member}" is no longer supported.`)
-  }
-}
-
 for (const member of ['data', 'load']) {
   if (Object.hasOwn(props.table, member)) {
     throw new Error(`[loom][COMPOSITE_BINDING_CONFLICT] LookupInput table.${member} is owned by LookupInput.`)
   }
 }
 
+defineSlots<{ trigger?(props: { controlBindings: BaseInputControlBindings }): unknown }>()
+
+const uiDefaults = useFrameworkUiDefaults()
 const modelValue = defineModel<LookupModelValue<TRecord>>()
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 type ScalarIdentity = string | number
@@ -133,9 +130,6 @@ function sameModelIdentities(left: readonly unknown[], right: readonly unknown[]
   return left.length === right.length && left.every((identity, index) => Object.is(identity, right[index]))
 }
 
-let previousContext = readContext()
-let initialSelectionState = true
-
 watch([() => props.data, () => props.load], sourceMode)
 
 function copyRecord(record: TRecord): TRecord {
@@ -201,7 +195,6 @@ const loadPending = computed(() => sourceMode() === 'load' && source.loading.val
 const loadError = computed(() => (sourceMode() === 'load' ? source.error.value?.message : undefined))
 const rows = computed<TRecord[]>(() => (sourceMode() === 'data' ? [...(props.data ?? [])] : (source.data.value?.data ?? [])))
 const baseInputProps = computed(() => ({
-  field: props.field,
   label: props.label,
   helperMessage: props.helperMessage,
   disabled: props.disabled,
@@ -268,13 +261,14 @@ function sameModel(left: ModelSnapshot, right: ModelSnapshot): boolean {
   return left.shape === right.shape && sameModelIdentities(left.identities, right.identities)
 }
 
-let previousModel = snapshotModel(modelValue.value, previousContext)
-
-function setModelValue(value: LookupModelValue<TRecord>, context = readContext()): void {
-  if (sameModel(snapshotModel(modelValue.value, context), snapshotModel(value, context))) return
-  modelValue.value = value
-  previousModel = snapshotModel(value, context)
-}
+const { setModelValue, watchSelection } = useOptionSelection<LookupModelValue<TRecord> | undefined, SelectionContext, ModelSnapshot>({
+  model: modelValue,
+  readContext,
+  sameContext,
+  isStatic: (context) => context.mode === 'data',
+  identify: snapshotModel,
+  sameIdentity: sameModel,
+})
 
 function invalidateDetailLoad(): void {
   const controller = detailController
@@ -305,15 +299,10 @@ function staticRecord(identity: unknown): TRecord | undefined {
   return (props.data ?? []).find((record) => Object.is(pickValue(record), identity))
 }
 
-function hasSelection(value: unknown): boolean {
-  if (value == null || value === '') return false
-  return !Array.isArray(value) || value.length > 0
-}
-
 function reconcileStaticSelection(value: unknown): void {
   if (props.multi) {
     if (!Array.isArray(value)) {
-      if (hasSelection(value)) clearSelection()
+      if (hasOptionSelection(value)) clearSelection()
       return
     }
     const surviving = value.filter((item): item is TRecord => isSelectionRecord(item)
@@ -328,7 +317,7 @@ function reconcileStaticSelection(value: unknown): void {
     }
     return
   }
-  if (!hasSelection(value)) return
+  if (!hasOptionSelection(value)) return
   const identity = scalarIdentity(value)
   if (identity === undefined || !staticRecord(identity)) clearSelection()
 }
@@ -408,7 +397,7 @@ async function loadSelectionDetail(
     if (!sameModel(model, snapshotModel(modelValue.value, context))) return
     if (!detail || !Object.is(read(detail, context.pick), identity)) {
       replaceDetail(undefined)
-      setModelValue(props.multi ? [] : null, context)
+      setModelValue(props.multi ? [] : null)
     } else {
       replaceDetail(copyRecord(detail))
     }
@@ -417,25 +406,9 @@ async function loadSelectionDetail(
   }
 }
 
-function applyContextChange(context: SelectionContext, modelChanged: boolean): void {
-  invalidateDetailLoad()
-  hydrationError.value = undefined
-  if (context.mode === 'data') {
-    reconcileStaticSelection(modelValue.value)
-    void hydrate(modelValue.value)
-    return
-  }
-  if (modelChanged) {
-    void hydrate(modelValue.value)
-    return
-  }
-  if (!hasSelection(modelValue.value)) return
-  if (props.multi) {
-    clearSelection()
-    return
-  }
+function revalidateSelection(context: SelectionContext) {
   const identity = scalarIdentity(modelValue.value) ?? committedIdentity.value
-  if (identity !== undefined && props.loadDetail) {
+  if (!props.multi && identity !== undefined && props.loadDetail) {
     const model = snapshotModel(modelValue.value, context)
     void loadSelectionDetail({ kind: 'validate', identity, context, model }, props.loadDetail)
   } else {
@@ -443,22 +416,15 @@ function applyContextChange(context: SelectionContext, modelChanged: boolean): v
   }
 }
 
-watch(() => ({ context: readContext(), model: modelValue.value }), ({ context, model }) => {
-  const modelChanged = !sameModel(previousModel, snapshotModel(model, previousContext))
-  const contextChanged = !sameContext(previousContext, context)
-  const isInitial = initialSelectionState
-  initialSelectionState = false
-  previousContext = context
-  previousModel = snapshotModel(model, context)
-  if (isInitial) {
-    if (context.mode === 'data') reconcileStaticSelection(model)
-    void hydrate(modelValue.value)
-  } else if (contextChanged) {
-    applyContextChange(context, modelChanged)
-  } else if (modelChanged) {
-    void hydrate(model)
+watchSelection(({ change, initial, contextChanged, context }) => {
+  if (contextChanged) {
+    invalidateDetailLoad()
+    hydrationError.value = undefined
   }
-}, { immediate: true, deep: true, flush: 'pre' })
+  if (change === 'static') reconcileStaticSelection(modelValue.value)
+  if (initial || change === 'static' || change === 'model') void hydrate(modelValue.value)
+  else if (change === 'stale') revalidateSelection(context)
+})
 
 let closedDuringHydration = false
 watch(dialogOpen, (open) => {
@@ -551,20 +517,13 @@ const displayValue = computed(() => {
   >
     <div class="flex flex-row items-center gap-2">
       <Dialog v-model:open="dialogOpen" v-slot="{ close }">
-        <DialogTrigger as-child v-if="!disabled">
+        <DialogTrigger v-bind="controlBindings" data-slot="lookup-trigger" as-child>
           <slot v-if="$slots.trigger" name="trigger" :control-bindings="controlBindings" />
           <button v-else v-bind="controlBindings" type="button" data-slot="lookup-trigger" class="m3-state-layer flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
             <span class="min-w-max">{{ displayValue }}</span>
             <Icon name="arrow-right-up" />
           </button>
         </DialogTrigger>
-        <template v-else>
-          <slot v-if="$slots.trigger" name="trigger" :control-bindings="controlBindings" />
-          <button v-else v-bind="controlBindings" type="button" data-slot="lookup-trigger" class="m3-state-layer flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
-            <span class="min-w-max">{{ displayValue }}</span>
-            <Icon name="arrow-right-up" />
-          </button>
-        </template>
         <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
           <DialogHeader>
             <DialogTitle>Select record</DialogTitle>
@@ -576,7 +535,7 @@ const displayValue = computed(() => {
             <LoadingState v-if="loadPending" label="Loading records…" />
             <div v-else-if="loadError" class="flex items-center gap-2 text-sm text-error">
               <p role="alert">{{ loadError }}</p>
-              <Button type="button" variant="text" @click="loadOptions">Try again</Button>
+              <Button type="button" variant="text" @click="loadOptions">{{ uiDefaults.retryLabel }}</Button>
             </div>
             <div v-if="multi" class="flex flex-row flex-wrap items-center gap-2">
               <Chip v-for="(item, index) in staged" :key="String(pickValue(item))" variant="input" removable @remove="removeStaged(index)">
@@ -600,14 +559,28 @@ const displayValue = computed(() => {
               @row-click="toggle"
             >
               <template #row-prefix="{ record }">
-                <Checkbox v-if="multi" :on-toggle="() => toggle(record)" static :checked="selectedIds.includes(pickValue(record))" />
-                <Radio v-else :checked="selectedIds[0] === pickValue(record)" @click="toggle(record)" />
+                <button
+                  type="button"
+                  class="flex size-8 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-primary"
+                  :aria-label="String(viewValue(record) ?? pickValue(record))"
+                  :aria-pressed="selectedIds.includes(pickValue(record))"
+                  @click.stop="toggle(record)"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="flex size-4 items-center justify-center border"
+                    :class="[multi ? 'rounded-sm' : 'rounded-full', selectedIds.includes(pickValue(record)) ? 'border-primary text-primary' : 'border-outline']"
+                  >
+                    <Icon v-if="multi && selectedIds.includes(pickValue(record))" name="check" size="xs" />
+                    <span v-else-if="selectedIds.includes(pickValue(record))" class="size-2 rounded-full bg-primary" />
+                  </span>
+                </button>
               </template>
             </Table>
             <div class="flex flex-row items-center justify-end gap-2">
               <Button type="button" :disabled="loadPending" @click="() => { commit(); close() }">
                 <template #leading><Icon name="save" /></template>
-                Save
+                {{ uiDefaults.saveLabel }}
               </Button>
             </div>
           </div>

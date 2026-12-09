@@ -391,6 +391,9 @@ export function useFileInputController(options: FileInputControllerOptions) {
     return values.value.length + pendingCount.value + candidateCount <= limit
   }
 
+  const canAdd = computed(() => !invalidModel.value && (options.multi() || !pending.value)
+    && countCanAccept(1, options.multi()))
+
   function acceptFiles(files: readonly File[]): void {
     if (disposed || options.disabled() || invalidModel.value || files.length === 0) return
     if (!options.multi() && pending.value) return
@@ -548,7 +551,7 @@ export function useFileInputController(options: FileInputControllerOptions) {
     rows,
     values,
     pending,
-    pendingCount,
+    canAdd,
     inputError,
     invalidModel,
     acceptFiles,

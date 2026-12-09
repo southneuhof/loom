@@ -19,7 +19,7 @@ function processEditorQueue() {
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
 import LoadingState from '../base/LoadingState.vue'
-import { onBeforeUnmount, ref, type PropType } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import 'tinymce/tinymce'
 import 'tinymce/skins/ui/oxide/skin.css'
 import 'tinymce/skins/ui/oxide/content.css'
@@ -41,16 +41,9 @@ import 'tinymce/plugins/fullscreen/plugin.js'
 import 'tinymce/plugins/insertdatetime/plugin.js'
 import 'tinymce/plugins/media/plugin.js'
 import 'tinymce/plugins/table/plugin.js'
-import 'tinymce/plugins/help/plugin.js'
-import 'tinymce/plugins/wordcount/plugin.js'
-import 'tinymce/plugins/help/js/i18n/keynav/en.js'
 import RichTextEditorControl from './RichTextEditorControl.vue'
 
 const props = defineProps({
-  contentType: {
-    type: String as PropType<'html' | 'delta' | 'text'>,
-    default: 'html',
-  },
   height: {
     type: Number,
     default: 400,

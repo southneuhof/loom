@@ -38,7 +38,7 @@ export function resolveForm<TInput extends object, TOutput extends object, TResu
     return createSchemaRuntime(schema.value)
   })
   const configuration = computed(() => {
-    assertFormDefinition(definition.value, runtime.value)
+    assertFormDefinition<TInput, TOutput, TResult, TKeys, TContext, TFields>(definition.value, runtime.value)
     const entries = Object.entries(definition.value.fields)
     const dynamicKeys = new Set(entries.filter(([, entry]) => typeof entry === 'function').map(([key]) => key))
     return { definition: definition.value, entries, dynamicKeys }

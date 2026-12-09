@@ -11,13 +11,14 @@
   "
 >
 import { getOutsideInteractionSelectors } from '../../utilities/outside-interaction'
-import { computed, getCurrentInstance, onBeforeUnmount, onBeforeUpdate, ref, useAttrs, useSlots, watch } from 'vue'
+import { computed, getCurrentInstance, inject, onBeforeUnmount, onBeforeUpdate, ref, useAttrs, watch } from 'vue'
 import type { FormDraftSnapshot, FormExposed, FormSubmission } from '../../contracts/forms'
 import type { SchemaParseResult } from '../../contracts/schema'
 import type { SubmitError } from '../../contracts/results'
 import type { DialogFormCloseContext, DialogFormCloseReason, DialogFormProps, DialogFormSlots, FormProps } from '../../forms/props'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'
 import Form from '../core/Form.vue'
+import { defaultDataAdapter, frameworkAdaptersKey, normalizeWriteError } from '../../adapters/projectAdapters'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 defineOptions({ inheritAttrs: false })
@@ -25,7 +26,7 @@ defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<DialogFormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>(), {
   closeOnSubmitted: true,
 })
-defineSlots<DialogFormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
+const slots = defineSlots<DialogFormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
 const emit = defineEmits<{
   (event: 'update:modelValue', value: FormDraftSnapshot<TInput>): void
   (event: 'submitted', submission: FormSubmission<TOutput, TResult>): void
@@ -38,48 +39,23 @@ const emit = defineEmits<{
 
 const instance = getCurrentInstance()
 const attrs = useAttrs()
-const slots = useSlots()
 const form = ref<FormExposed<TInput, TOutput, TResult, TContext> | null>(null)
 const localOpen = ref(false)
 const checkingClose = ref(false)
-const propRevision = ref(0)
 const formMountGeneration = ref(0)
 const dialogGeneration = ref(0)
 const hasOpenModel = ref(hasCurrentProp('open'))
 const hasDraftModel = ref(hasCurrentProp('modelValue'))
 let closeOwnership = 0
 let submitGeneration = 0
-const { submitLabel: defaultSubmitLabel } = useFrameworkUiDefaults()
-
-const componentPropOptions = (Form as unknown as { props?: readonly string[] | Readonly<Record<string, unknown>> }).props
-const formPropNames = Array.isArray(componentPropOptions) ? componentPropOptions : Object.keys(componentPropOptions ?? {})
-const forwardedPropNames = formPropNames
+const uiDefaults = useFrameworkUiDefaults()
+const dataAdapter = inject(frameworkAdaptersKey, null)?.data ?? defaultDataAdapter
 
 function hasCurrentProp(name: string): boolean {
   const vnodeProps = instance?.vnode.props ?? {}
   const kebab = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
   return Object.hasOwn(vnodeProps, name) || Object.hasOwn(vnodeProps, kebab)
 }
-
-function hasProp(name: string): boolean {
-  propRevision.value
-  return hasCurrentProp(name)
-}
-
-function propValue(name: string): unknown {
-  const key = name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase())
-  return Reflect.get(props, key)
-}
-
-function rejectRemovedProps(): void {
-  for (const name of ['run', 'form']) {
-    if (hasProp(name)) {
-      throw new Error(`[loom][SURFACE_OPTION_INVALID] DialogForm member "${name}" was removed; expected a flat Form prop bag.`)
-    }
-  }
-}
-
-rejectRemovedProps()
 
 const open = computed({
   get: () => (hasOpenModel.value ? props.open === true : localOpen.value),
@@ -89,24 +65,21 @@ const open = computed({
   },
 })
 
-const formBindings = computed<FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>(() => {
-  propRevision.value
-  const bindings = Object.fromEntries(forwardedPropNames.filter((name) => name !== 'class' && name !== 'style' && hasCurrentProp(name)).map((name) => [name, propValue(name)]))
-  if (typeof props.submit === 'function' || hasDraftModel.value) return bindings as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>
-  throw new Error('[loom][FORM_BINDING_REQUIRED] DialogForm requires a function-valued submit prop or a present modelValue prop.')
-})
+function forwardedFormProps(): FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> {
+  const {
+    open, title, description, closeOnSubmitted, beforeClose, cancelLabel,
+    class: dialogClass, style, modelValue, ...formProps
+  } = props
+  if (typeof props.submit !== 'function' && !hasDraftModel.value) {
+    throw new Error('[loom][FORM_BINDING_REQUIRED] DialogForm requires a function-valued submit prop or a present modelValue prop.')
+  }
+  return {
+    ...Object.fromEntries(Object.entries(attrs).filter(([name]) => name.startsWith('data-'))),
+    ...formProps,
+    ...(hasDraftModel.value ? { modelValue } : {}),
+  } as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>
+}
 
-const nativeFormAttrs = computed<Record<string, unknown>>(() => {
-  propRevision.value
-  return Object.fromEntries(Object.entries(attrs).filter(([name]) => name.startsWith('data-')))
-})
-const forwardedFormProps = computed<FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>(
-  () =>
-    ({
-      ...formBindings.value,
-      ...nativeFormAttrs.value,
-    }) as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>
-)
 const formSlotNames = () => Object.keys(slots).filter((name) => name === 'loading' || name === 'load-error' || name.startsWith('input:'))
 const dirty = computed(() => form.value?.dirty === true)
 const submitting = computed(() => form.value?.submitting === true)
@@ -115,7 +88,7 @@ const postWriteError = computed(() => form.value?.postWriteError)
 const validating = computed(() => form.value?.validating === true)
 const inputPending = computed(() => form.value?.inputPending === true)
 const draft = computed(() => form.value?.draft)
-const submitLabel = computed(() => props.submitLabel ?? defaultSubmitLabel)
+const submitLabel = computed(() => props.submitLabel ?? uiDefaults.submitLabel)
 const submittingLabel = computed(() => props.submittingLabel ?? submitLabel.value)
 const hasSubmit = computed(() => typeof props.submit === 'function')
 const cancelDisabled = computed(() => props.disabled === true || submitting.value || submitPending.value || validating.value || checkingClose.value)
@@ -134,8 +107,6 @@ watch(open, (value, previous) => {
 })
 
 onBeforeUpdate(() => {
-  propRevision.value += 1
-
   const nextOpenPresence = hasCurrentProp('open')
   if (nextOpenPresence !== hasOpenModel.value) hasOpenModel.value = nextOpenPresence
 
@@ -181,7 +152,8 @@ async function requestClose(reason: DialogFormCloseReason): Promise<boolean> {
       return false
     open.value = false
     return true
-  } catch {
+  } catch (error) {
+    if (ownership === closeOwnership) emit('error', normalizeWriteError(error, props.normalizeError ?? dataAdapter.normalizeError))
     return false
   } finally {
     if (ownership === closeOwnership) checkingClose.value = false
@@ -267,7 +239,7 @@ defineExpose({
         <Form
           :key="formMountGeneration"
           ref="form"
-          v-bind="forwardedFormProps"
+          v-bind="forwardedFormProps()"
           @submit.capture="noteSubmit"
           @update:model-value="emit('update:modelValue', $event)"
           @submitted="(submission) => handleSubmitted(submission, dialogGeneration)"
@@ -282,7 +254,7 @@ defineExpose({
             <slot name="actions" v-bind="{ ...slotProps, submit, requestClose }">
               <div class="flex flex-col gap-2 border-t border-outline-variant pt-5 sm:flex-row sm:justify-end">
                 <Button type="button" variant="text" class="w-full sm:w-auto" :disabled="cancelDisabled" @click="requestClose('cancel')">
-                  {{ props.cancelLabel ?? 'Cancel' }}
+                  {{ props.cancelLabel ?? uiDefaults.cancelLabel }}
                 </Button>
                 <Button v-if="hasSubmit" type="submit" class="w-full sm:w-auto" :disabled="submitDisabled || slotProps.submitPending || slotProps.inputPending">
                   {{ submitting ? submittingLabel : submitLabel }}

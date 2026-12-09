@@ -48,6 +48,35 @@ describe('FileManagerPlugin', () => {
     app.unmount()
   })
 
+  it('retries the failed folder with the configured retry label', async () => {
+    let attempts = 0
+    const app = createApp(AssetPicker)
+      .use(FrameworkPlugin, { uiDefaults: { retryLabel: 'Reload folder' } })
+      .use(FileManagerPlugin, {
+        ...options,
+        operations: {
+          list({ parentId }) {
+            if (parentId === options.root) return { data: [{ id: 'reports', kind: 'folder', name: 'Reports' }] }
+            if (parentId !== 'reports') throw new Error('Unexpected folder')
+            if (++attempts === 1) throw new Error('Folder unavailable')
+            return { data: [{ id: 'report', kind: 'file', name: 'Report.pdf' }] }
+          },
+        },
+      })
+    const host = document.createElement('div')
+    app.mount(host)
+    try {
+      const button = (name: string) => [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === name)
+      await vi.waitFor(() => expect(button('Reports')).toBeDefined())
+      button('Reports')?.click()
+      await vi.waitFor(() => expect(host.querySelector('[role="alert"]')?.textContent).toContain('Folder unavailable'))
+      button('Reload folder')?.click()
+      await vi.waitFor(() => expect(button('Report.pdf')).toBeDefined())
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('keeps the selected folder visible when a previous request finishes late', async () => {
     const folders: ManagedAsset[] = [
       { id: 'first', kind: 'folder', name: 'First folder' },

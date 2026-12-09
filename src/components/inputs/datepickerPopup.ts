@@ -6,7 +6,9 @@ export type DatepickerTeleportTarget = boolean | string | HTMLElement
 type DatepickerInputSlot = Parameters<InstanceType<typeof Datepicker>['$slots']['dp-input']>[0]
 
 export const datepickerTeleportProp = {
-  type: [Boolean, String, HTMLElement] as PropType<DatepickerTeleportTarget>,
+  type: [Boolean, String, Object] as PropType<DatepickerTeleportTarget>,
+  validator: (value: DatepickerTeleportTarget) => typeof value === 'boolean' || typeof value === 'string'
+    || (typeof HTMLElement !== 'undefined' && value instanceof HTMLElement),
   default: true,
 }
 
