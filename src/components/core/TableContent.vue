@@ -1,9 +1,9 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRef, useSlots, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch, type FunctionalComponent, type PropType } from 'vue'
 import { getCoreRowModel, getExpandedRowModel, useVueTable, type ColumnDef, type ColumnSizingState, type ExpandedState, type Row } from '@tanstack/vue-table'
-import type { QueryValues, RowReorderPayload, TableContentProps, TreeRowContext } from '../../contracts'
+import type { QueryValues, RowReorderPayload, SubtreeFooterRows, TableContentProps, TableFooterRow, TreeRowScope } from '../../contracts'
 import { createSchemaRuntime, schemaOutputKeys, schemaSortByValues } from '../../schemas/schemaRuntime'
-import { displayFieldForRecord, readDisplayValue, resolveDisplayFields, resolveDisplayValue, type ResolvedDisplayField } from '../../display/resolveDisplay'
+import { displayFieldForRecord, formatDisplayValue, readDisplayValue, resolveDisplayFields, type ResolvedDisplayField } from '../../display/resolveDisplay'
 import DisplayValue from '../../display/DisplayValue.vue'
 
 import { useRendererRegistry } from '../../renderers/registry'
@@ -12,8 +12,8 @@ import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import { useTablePreferences } from './useTablePreferences'
 import Draggable from 'vuedraggable'
-import TreeSubtreeFooter from './TreeSubtreeFooter.vue'
-import { tableCompositionKey, tableFooterOwnerKey } from './tableComposition'
+import TableFooterRows from './TableFooterRows.vue'
+import { createReusableTemplate } from '@vueuse/core'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 interface TableTreeHierarchy<TRecord extends object> {
@@ -27,10 +27,10 @@ interface TableTreeHierarchy<TRecord extends object> {
 
 type TableContentRendererProps<TRecord extends object, TQuery extends object, TContext extends object> = TableContentProps<TRecord, TQuery, TContext> & {
   hierarchy?: TableTreeHierarchy<TRecord>
+  subtreeFooterRows?: SubtreeFooterRows<TRecord>
 }
 
 const props = withDefaults(defineProps<TableContentRendererProps<TRecord, TQuery, TContext>>(), {
-  searchParameters: () => ({}),
   pagination: 'always',
   pageSizeOptions: () => [10, 25, 50, 100],
   defaultPageSize: 10,
@@ -47,13 +47,24 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  footer?: () => unknown
   [name: string]: unknown
 }>()
 
 const renderers = useRendererRegistry('display')
 const uiDefaults = useFrameworkUiDefaults()
 const slots = useSlots()
+type RowBindings = { record: TRecord; index: number; tree?: TreeRowScope<TRecord>['tree'] }
+const [DefineRow, ReuseRow] = createReusableTemplate<RowBindings>({
+  props: {
+    record: Object as PropType<TRecord>,
+    index: Number,
+    tree: Object as PropType<RowBindings['tree']>,
+  },
+})
+const RenderRow: FunctionalComponent<RowBindings> = (props, { attrs }) => h(ReuseRow, { ...attrs, ...props })
+RenderRow.props = ['record', 'index', 'tree']
+RenderRow.inheritAttrs = false
+const tableContext = computed(() => (props.context ?? {}) as TContext)
 const activeQuery = computed(() => props.query as unknown as QueryValues)
 
 const recordKeys = computed(() => schemaOutputKeys(props.schema))
@@ -65,7 +76,7 @@ const fields = computed(() => {
     surface: 'table',
     entries: props.columns,
     labels: props.labels,
-    context: (props.context ?? {}) as TContext,
+    context: tableContext.value,
     recordKeys: recordKeys.value,
     queryKeys: queryKeys.value,
     querySortKeys: querySortKeys.value,
@@ -78,49 +89,22 @@ const fields = computed(() => {
 const fieldKeys = computed(() => fields.value.map((field) => field.key))
 const minimumColumnWidth = computed(() => (Number.isFinite(props.minColumnWidth) && props.minColumnWidth! > 0 ? props.minColumnWidth! : 96))
 const maximumColumnWidth = computed(() => (Number.isFinite(props.maxColumnWidth) && props.maxColumnWidth! > 0 ? props.maxColumnWidth! : 360))
-const preferences = useTablePreferences(
-  toRef(() => props.namespace),
-  fieldKeys,
-  minimumColumnWidth
-)
-const hasVisibleColumns = props.visibleColumns !== undefined
-const hasColumnSizing = props.columnSizing !== undefined
+const preferences = useTablePreferences(() => props.namespace, fieldKeys, minimumColumnWidth, {
+  visibility: () => props.visibleColumns === undefined,
+  sizing: () => props.columnSizing === undefined,
+})
 const visibleFields = computed(() => {
-  const requested = hasVisibleColumns ? (props.visibleColumns ?? fieldKeys.value) : preferences.visibleKeys.value
-  const visible = new Set(requested)
+  const visible = new Set(props.visibleColumns ?? preferences.visibleKeys.value)
   if (props.hierarchy) visible.add(props.hierarchy.treeColumn)
   return fields.value.filter((field) => visible.has(field.key))
 })
-provide(tableFooterOwnerKey, undefined)
-provide(
-  tableCompositionKey,
-  computed(() => ({
-    columns: fields.value,
-    visibleColumns: visibleFields.value,
-    get prefix() {
-      return Boolean(slots['row-prefix'])
-    },
-    get actions() {
-      return Boolean(slots['row-actions'])
-    },
-  }))
-)
 
-const columnSizing = ref<ColumnSizingState>({ ...(props.columnSizing ?? preferences.sizes.value) })
+const resizeDraft = ref<ColumnSizingState>()
+const columnSizing = computed(() => resizeDraft.value ?? props.columnSizing ?? preferences.sizes.value)
 const headerElements = new Map<string, HTMLElement>()
 const resizingColumn = ref<string>()
 const resizeStartX = ref(0)
 const resizeStartWidth = ref(0)
-watch(
-  () => props.columnSizing,
-  (sizes) => {
-    if (hasColumnSizing && !resizingColumn.value) columnSizing.value = { ...(sizes ?? {}) }
-  }
-)
-watch(preferences.sizes, (sizes) => {
-  if (!hasColumnSizing && !resizingColumn.value) columnSizing.value = { ...sizes }
-})
-
 const effectiveQuery = computed<QueryValues>(() => {
   if (!props.reorderable) return activeQuery.value
   const { page: _page, limit: _limit, sort_by: _sortBy, sort: _sort, ...filters } = activeQuery.value
@@ -169,7 +153,6 @@ const pagination = computed(() => ({
 const columns = computed<ColumnDef<TRecord>[]>(() =>
   fields.value.map((field) => ({
     id: field.key,
-    accessorFn: (record) => readDisplayValue(record, field, (props.context ?? {}) as TContext),
     header: field.label,
     enableSorting: field.sortable === true && !props.reorderable,
     sortDescFirst: false,
@@ -200,8 +183,7 @@ function normalizeColumnSizing(next: ColumnSizingState) {
 
 function commitColumnSizing(next: ColumnSizingState) {
   const normalized = normalizeColumnSizing(next)
-  columnSizing.value = normalized
-  if (!hasColumnSizing) preferences.setSizes(normalized)
+  if (props.columnSizing === undefined) preferences.setSizes(normalized)
   emit('update:columnSizing', { ...normalized })
 }
 
@@ -229,7 +211,9 @@ function reorder(event: { oldIndex?: number; newIndex?: number }) {
 }
 
 const table = useVueTable<TRecord>({
-  data: tableData,
+  get data() {
+    return tableData.value
+  },
   get columns() {
     return columns.value
   },
@@ -271,32 +255,34 @@ const table = useVueTable<TRecord>({
   },
 })
 
-type VisibleTreeEntry =
-  | { kind: 'record'; row: Row<TRecord>; index: number }
-  | { kind: 'footer'; row: Row<TRecord>; index: number }
+type BodyEntry =
+  | { kind: 'record'; key: string; record: TRecord; index: number; tree?: TreeRowScope<TRecord>['tree'] }
+  | { kind: 'footer'; key: string; owner: string; rows: readonly TableFooterRow[] }
 
-function visibleTreeEntries(): VisibleTreeEntry[] {
+const bodyEntries = computed<BodyEntry[]>(() => {
+  if (props.reorderable) return []
   const rows = table.getRowModel().rows
-  if (!props.hierarchy || !slots['subtree-footer']) {
-    return rows.map((row, index) => ({ kind: 'record', row, index }))
-  }
-
-  const entries: VisibleTreeEntry[] = []
-  const owners: { row: Row<TRecord>; index: number }[] = []
+  const entries: BodyEntry[] = []
+  const footers: { depth: number; entry: Extract<BodyEntry, { kind: 'footer' }> }[] = []
   for (const [index, row] of rows.entries()) {
-    let owner = owners.at(-1)
-    while (owner && owner.row.depth >= row.depth) {
-      entries.push({ kind: 'footer', ...owner })
-      owners.pop()
-      owner = owners.at(-1)
+    let footer = footers.at(-1)
+    while (footer && footer.depth >= row.depth) {
+      entries.push(footer.entry)
+      footers.pop()
+      footer = footers.at(-1)
     }
-    entries.push({ kind: 'record', row, index })
-    owners.push({ row, index })
+    const tree = props.hierarchy ? treeContext(row) : undefined
+    entries.push({ kind: 'record', key: `record:${row.id}`, record: row.original, index, tree })
+    const subtree = tree && props.subtreeFooterRows?.({ record: row.original, index, tree })
+    if (subtree?.length) footers.push({ depth: row.depth, entry: { kind: 'footer', key: `footer:${row.id}`, owner: row.id, rows: subtree } })
   }
-  for (const owner of owners.reverse()) {
-    entries.push({ kind: 'footer', ...owner })
-  }
+  for (const footer of footers.reverse()) entries.push(footer.entry)
   return entries
+})
+
+const treeRows = new WeakMap<HTMLTableRowElement, { key: string; footer: boolean }>()
+function registerTreeRow(element: unknown, key: string, footer: boolean) {
+  if (element instanceof HTMLTableRowElement) treeRows.set(element, { key, footer })
 }
 
 const disclosureElements = new Map<string, HTMLButtonElement>()
@@ -340,37 +326,21 @@ watch([visibleFields, tableData, columnSizing], () => {
   void nextTick(updateScrollOverflow)
 })
 
-function treeContext(row: Row<TRecord>): TreeRowContext | undefined {
-  const hierarchy = props.hierarchy
-  if (!hierarchy) return undefined
+function treeContext(row: Row<TRecord>): TreeRowScope<TRecord>['tree'] {
   return {
     key: row.id,
     depth: row.depth,
     parentKey: row.parentId ?? null,
-    hasChildren: row.subRows.length > 0,
+    hasChildren: row.getCanExpand(),
     expanded: row.getIsExpanded(),
     toggleExpanded: () => row.toggleExpanded(),
   }
-}
-
-function rowScope(row: Row<TRecord>, index: number) {
-  const tree = treeContext(row)
-  return { record: row.original, index, ...(tree ? { tree } : {}) }
-}
-
-function cellScope(row: Row<TRecord>, field: ResolvedDisplayField<TRecord, TContext>, index: number) {
-  return { value: valueFor(row.original, field), ...rowScope(row, index), field: displayFieldFor(row.original, field) }
 }
 
 function setDisclosureElement(key: string, element: unknown) {
   const root = element && typeof element === 'object' && '$el' in element ? Reflect.get(element, '$el') : element
   if (root instanceof HTMLButtonElement) disclosureElements.set(key, root)
   else disclosureElements.delete(key)
-}
-
-function treeLabel(record: TRecord, field: ResolvedDisplayField<TRecord, TContext>) {
-  const value = valueFor(record, field)
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
 }
 
 watch(
@@ -380,15 +350,13 @@ watch(
     if (!hierarchy || !nextKeys || !previousKeys || typeof document === 'undefined') return
     const active = document.activeElement
     if (!(active instanceof HTMLElement)) return
-    const focusedRow = active.closest<HTMLTableRowElement>('tr[data-tree-key], tr[data-tree-footer-key]')
-    if (!focusedRow || focusedRow.closest('table') !== tableElement.value) return
-    const footerOwner = focusedRow.dataset.treeFooterKey
-    const focusedKey = footerOwner ?? focusedRow.dataset.treeKey
-    if (!focusedKey) return
+    const row = active.closest('tr')
+    const focusedRow = row && treeRows.get(row)
+    if (!focusedRow) return
 
     const next = new Set(nextKeys)
     const previous = new Set(previousKeys)
-    let candidate = footerOwner ?? hierarchy.parentKeys.get(focusedKey) ?? null
+    let candidate = focusedRow.footer ? focusedRow.key : hierarchy.parentKeys.get(focusedRow.key) ?? null
     let target: string | undefined
     while (candidate !== null) {
       if (previous.has(candidate) && !next.has(candidate)) {
@@ -411,7 +379,7 @@ watch(
     if (target) {
       const targetKey = target
       void nextTick(() => {
-        if (footerOwner === undefined || !active.isConnected) disclosureElements.get(targetKey)?.focus()
+        if (!active.isConnected) disclosureElements.get(targetKey)?.focus()
       })
     }
   },
@@ -429,6 +397,7 @@ function startResize(event: MouseEvent, columnKey: string) {
   if (event.button !== 0 || resizingColumn.value) return
   const header = headerElements.get(columnKey)
   resizeStartWidth.value = header?.getBoundingClientRect().width ?? columnSizing.value[columnKey] ?? table.getColumn(columnKey)?.getSize() ?? minimumColumnWidth.value
+  resizeDraft.value = { ...columnSizing.value }
   resizeStartX.value = event.clientX
   resizingColumn.value = columnKey
   document.addEventListener('mousemove', resizeColumn)
@@ -437,19 +406,20 @@ function startResize(event: MouseEvent, columnKey: string) {
 
 function resizeColumn(event: MouseEvent) {
   const columnKey = resizingColumn.value
-  if (!columnKey) return
-  columnSizing.value[columnKey] = Math.max(minimumColumnWidth.value, resizeStartWidth.value + event.clientX - resizeStartX.value)
+  if (!columnKey || !resizeDraft.value) return
+  resizeDraft.value[columnKey] = Math.max(minimumColumnWidth.value, resizeStartWidth.value + event.clientX - resizeStartX.value)
 }
 
 function stopResize() {
-  if (!resizingColumn.value) return
+  const draft = resizeDraft.value
+  if (!draft) return
   cancelResize()
-  commitColumnSizing(columnSizing.value)
+  commitColumnSizing(draft)
 }
 
 function cancelResize() {
+  resizeDraft.value = undefined
   resizingColumn.value = undefined
-  resizeStartX.value = 0
   document.removeEventListener('mousemove', resizeColumn)
   document.removeEventListener('mouseup', stopResize)
 }
@@ -459,14 +429,6 @@ onBeforeUnmount(() => {
   scrollResizeObserver?.disconnect()
   scrollResizeObserver = undefined
 })
-
-function valueFor(record: TRecord, field: ResolvedDisplayField<TRecord, TContext>) {
-  return resolveDisplayValue(record, field, (props.context ?? {}) as TContext)
-}
-
-function displayFieldFor(record: TRecord, field: ResolvedDisplayField<TRecord, TContext>) {
-  return displayFieldForRecord(record, field, (props.context ?? {}) as TContext)
-}
 
 function sizeFor(key: string) {
   return columnSizing.value[key] ?? table.getColumn(key)?.getSize() ?? minimumColumnWidth.value
@@ -485,23 +447,81 @@ const cellStyles = computed(() => {
   return styles
 })
 
-function cellContentStyle(field: ResolvedDisplayField<TRecord, TContext>): Record<string, string> | undefined {
-  return cellStyles.value.get(field.key)
-}
-
-function cellTitle(record: TRecord, field: ResolvedDisplayField<TRecord, TContext>): string | undefined {
-  if (displayFieldFor(record, field).renderer || hasCellSlot(field.key)) return undefined
-  const value = valueFor(record, field)
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
-}
-
-function hasCellSlot(key: string): boolean {
-  return Boolean(slots[`cell:${key}`])
+function resolvedCells(record: TRecord) {
+  return visibleFields.value.map((column) => {
+    const field = displayFieldForRecord(record, column, tableContext.value)
+    const rawValue = readDisplayValue(record, field)
+    const value = formatDisplayValue(rawValue, field)
+    const label = typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
+    const slot = `cell:${field.key}`
+    const hasSlot = Boolean(slots[slot])
+    return {
+      field, rawValue, value, label, slot, hasSlot,
+      style: cellStyles.value.get(field.key),
+      title: field.renderer || hasSlot ? undefined : label,
+    }
+  })
 }
 </script>
 
 <template>
   <div class="is-table flex flex-col gap-3 text-sm text-on-surface" :class="{ 'is-tree-table': Boolean(props.hierarchy) }">
+    <DefineRow v-slot="{ record, index, tree }">
+      <tr
+        :ref="tree ? (element) => registerTreeRow(element, tree.key, false) : undefined"
+        :data-tree-key="tree?.key"
+        class="group transition-none hover:bg-primary/8 focus-within:bg-primary/10 active:bg-primary/10"
+        @click="emit('row-click', record, index)"
+      >
+        <td v-if="$slots['row-prefix']" class="w-px whitespace-nowrap pl-3 py-2" :class="props.reorderable ? 'pr-3' : 'pr-0'" style="width: 1%" @click.stop>
+          <slot name="row-prefix" v-bind="{ record, index, tree }" />
+        </td>
+        <td
+          v-for="cell in resolvedCells(record)"
+          :key="cell.field.key"
+          :style="{ textAlign: cell.field.align }"
+          :class="[cell.field.class, tree && cell.field.key === props.hierarchy?.treeColumn ? 'whitespace-normal' : 'whitespace-nowrap']"
+          class="px-4 py-3.5 text-on-surface"
+        >
+          <div
+            :class="tree && cell.field.key === props.hierarchy?.treeColumn ? 'is-tree-table-cell flex min-w-0 gap-2' : undefined"
+            :style="tree && cell.field.key === props.hierarchy?.treeColumn ? { '--loom-tree-depth': tree.depth } : undefined"
+          >
+            <template v-if="tree && cell.field.key === props.hierarchy?.treeColumn">
+              <IconButton
+                v-if="tree.hasChildren"
+                :ref="(element) => setDisclosureElement(tree.key, element)"
+                variant="standard"
+                type="button"
+                class="is-tree-table-disclosure h-8 w-8 min-w-8 shrink-0 aspect-square p-1"
+                :ariaLabel="`${tree.expanded ? uiDefaults.collapseLabel : uiDefaults.expandLabel} ${cell.label ?? 'row'}`"
+                v-bind="{ 'aria-expanded': String(tree.expanded) }"
+                @click.stop="tree.toggleExpanded()"
+              >
+                <Icon :name="tree.expanded ? 'arrow-down-s' : 'arrow-right-s'" size="base" />
+              </IconButton>
+              <span v-else aria-hidden="true" class="is-tree-table-disclosure-spacer inline-block h-8 w-8 shrink-0" />
+            </template>
+            <div
+              class="is-table-cell-value"
+              :class="{ 'is-table-cell-value--rich': cell.field.renderer, 'is-tree-table-label min-w-0 flex-1': tree && cell.field.key === props.hierarchy?.treeColumn }"
+              :style="cell.style"
+              :title="cell.title"
+            >
+              <slot v-if="cell.hasSlot" :name="cell.slot" :value="cell.value" :field="cell.field" v-bind="{ record, index, tree }" />
+              <DisplayValue v-else :value="cell.value" :record="record" :field="cell.field" :index="index" />
+            </div>
+          </div>
+        </td>
+        <td
+          v-if="$slots['row-actions']"
+          class="is-table-row-action sticky right-0 z-10 w-px whitespace-nowrap px-3 py-2 text-right transition-none before:pointer-events-none before:absolute before:inset-y-0 before:content-['']"
+          @click.stop
+        >
+          <slot name="row-actions" v-bind="{ record, index, tree }" />
+        </td>
+      </tr>
+    </DefineRow>
     <div v-if="props.loading" class="flex min-h-40 items-center justify-center rounded-xl bg-surface-container px-6 py-10 text-on-surface-variant">
       <slot name="loading">
         <LoadingState class="min-h-0" />
@@ -601,99 +621,24 @@ function hasCellSlot(key: string): boolean {
           </thead>
           <Draggable v-if="props.reorderable" v-model="orderedRows" tag="tbody" :item-key="rowIdentity" class="divide-y divide-outline/[12%]" @end="reorder">
             <template #item="{ element: record, index }">
-              <tr class="group transition-none hover:bg-primary/8 focus-within:bg-primary/10 active:bg-primary/10" @click="emit('row-click', record, index)">
-                <td v-if="$slots['row-prefix']" class="w-px whitespace-nowrap px-3 py-2" style="width: 1%" @click.stop>
-                  <slot name="row-prefix" :record="record" :index="index" />
-                </td>
-                <td v-for="field in visibleFields" :key="field.key" :style="{ textAlign: field.align }" :class="field.class" class="whitespace-nowrap px-4 py-3.5 text-on-surface">
-                  <div class="is-table-cell-value" :class="{ 'is-table-cell-value--rich': displayFieldFor(record, field).renderer }" :style="cellContentStyle(field)" :title="cellTitle(record, field)">
-                    <slot v-if="hasCellSlot(field.key)" :name="`cell:${field.key}`" :value="valueFor(record, field)" :record="record" :field="displayFieldFor(record, field)" :index="index" />
-                    <DisplayValue v-else :value="valueFor(record, field)" :record="record" :field="displayFieldFor(record, field)" :index="index" />
-                  </div>
-                </td>
-                <td
-                  v-if="$slots['row-actions']"
-                  class="is-table-row-action sticky right-0 z-10 w-px whitespace-nowrap px-3 py-2 text-right transition-none before:pointer-events-none before:absolute before:inset-y-0 before:content-['']"
-                  @click.stop
-                >
-                  <slot name="row-actions" :record="record" :index="index" />
-                </td>
-              </tr>
+              <RenderRow :record="record" :index="index" />
             </template>
           </Draggable>
           <tbody v-else class="divide-y divide-outline/[12%]">
-            <template v-for="{ kind, row, index } in visibleTreeEntries()" :key="`${kind}:${row.id}`">
-              <tr
-                v-if="kind === 'record'"
-                v-bind="props.hierarchy ? { 'data-tree-key': row.id } : {}"
-                class="group transition-none hover:bg-primary/8 focus-within:bg-primary/10 active:bg-primary/10"
-                @click="emit('row-click', row.original, index)"
-              >
-                <td v-if="$slots['row-prefix']" class="w-px whitespace-nowrap pr-0 pl-3 py-2" style="width: 1%" @click.stop>
-                  <slot name="row-prefix" v-bind="rowScope(row, index)" />
-                </td>
-                <td
-                  v-for="field in visibleFields"
-                  :key="field.key"
-                  :style="{ textAlign: field.align }"
-                  class="px-4 py-3.5 text-on-surface"
-                  :class="[props.hierarchy && field.key === props.hierarchy.treeColumn ? 'whitespace-normal' : 'whitespace-nowrap', field.class]"
-                >
-                  <template v-if="props.hierarchy && field.key === props.hierarchy.treeColumn">
-                    <div class="is-tree-table-cell flex min-w-0 gap-2" :style="{ '--loom-tree-depth': row.depth }">
-                      <IconButton
-                        v-if="row.getCanExpand()"
-                        :ref="(element) => setDisclosureElement(row.id, element)"
-                        variant="standard"
-                        type="button"
-                        class="is-tree-table-disclosure h-8 w-8 min-w-8 shrink-0 aspect-square p-1"
-                        :ariaLabel="`${row.getIsExpanded() ? uiDefaults.collapseLabel : uiDefaults.expandLabel} ${treeLabel(row.original, field) ?? 'row'}`"
-                        v-bind="{ 'aria-expanded': String(row.getIsExpanded()) }"
-                        @click.stop="row.toggleExpanded()"
-                      >
-                        <Icon :name="row.getIsExpanded() ? 'arrow-down-s' : 'arrow-right-s'" size="base" />
-                      </IconButton>
-                      <span v-else aria-hidden="true" class="is-tree-table-disclosure-spacer inline-block h-8 w-8 shrink-0" />
-                      <span class="is-tree-table-label min-w-0 flex-1 whitespace-normal">
-                        <div
-                          class="is-table-cell-value"
-                          :class="{ 'is-table-cell-value--rich': displayFieldFor(row.original, field).renderer }"
-                          :style="cellContentStyle(field)"
-                          :title="cellTitle(row.original, field)"
-                        >
-                          <slot v-if="hasCellSlot(field.key)" :name="`cell:${field.key}`" v-bind="cellScope(row, field, index)" />
-                          <DisplayValue v-else :value="valueFor(row.original, field)" :record="row.original" :field="displayFieldFor(row.original, field)" :index="index" />
-                        </div>
-                      </span>
-                    </div>
-                  </template>
-                  <template v-else>
-                    <div
-                      class="is-table-cell-value"
-                      :class="{ 'is-table-cell-value--rich': displayFieldFor(row.original, field).renderer }"
-                      :style="cellContentStyle(field)"
-                      :title="cellTitle(row.original, field)"
-                    >
-                      <slot v-if="hasCellSlot(field.key)" :name="`cell:${field.key}`" v-bind="cellScope(row, field, index)" />
-                      <DisplayValue v-else :value="valueFor(row.original, field)" :record="row.original" :field="displayFieldFor(row.original, field)" :index="index" />
-                    </div>
-                  </template>
-                </td>
-                <td
-                  v-if="$slots['row-actions']"
-                  class="is-table-row-action sticky right-0 z-10 w-px whitespace-nowrap px-3 py-2 text-right transition-none before:pointer-events-none before:absolute before:inset-y-0 before:content-['']"
-                  @click.stop
-                >
-                  <slot name="row-actions" v-bind="rowScope(row, index)" />
-                </td>
-              </tr>
-              <TreeSubtreeFooter v-else :owner-key="row.id">
-                <slot name="subtree-footer" v-bind="rowScope(row, index)" />
-              </TreeSubtreeFooter>
+            <template v-for="entry in bodyEntries" :key="entry.key">
+              <RenderRow v-if="entry.kind === 'record'" :record="entry.record" :index="entry.index" :tree="entry.tree" />
+              <TableFooterRows
+                v-else
+                :rows="entry.rows"
+                :columns="visibleFields"
+                :prefix="Boolean($slots['row-prefix'])"
+                :actions="Boolean($slots['row-actions'])"
+                :row-mounted="(element) => registerTreeRow(element, entry.owner, true)"
+              />
             </template>
           </tbody>
-          <tfoot v-if="$slots.footer">
-            <slot name="footer" />
+          <tfoot v-if="props.footerRows?.length">
+            <TableFooterRows :rows="props.footerRows" :columns="visibleFields" :prefix="Boolean($slots['row-prefix'])" :actions="Boolean($slots['row-actions'])" />
           </tfoot>
         </table>
       </div>

@@ -146,8 +146,11 @@ describe('export collection paging', () => {
     expect(calls).toBe(3)
   })
 
-  it('throws when every page repeats the same signature', async () => {
-    const load = async (): Promise<CollectionResult<{ id: number }>> => ({ data: [{ id: 1 }], meta: { totalPage: 99 } })
+  it('rejects a reordered page of the same bigint record identities', async () => {
+    const load = async ({ query }: { query: Record<string, unknown> }) => ({
+      data: query.page === 1 ? [{ id: 1n }, { id: 2n }] : [{ id: 2n }, { id: 1n }],
+      meta: { totalPage: 3 },
+    })
     await expect(
       collectExportRows({
         query: {},

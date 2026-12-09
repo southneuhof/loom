@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, ref, type Component } from 'vue'
 import { z } from 'zod'
-import Collection from '../Collection.vue'
 import Detail from '../Detail.vue'
 import Table from '../Table.vue'
 import TreeTable from '../TreeTable.vue'
@@ -10,7 +9,6 @@ import { flush, mountCore } from './harness'
 const loader = () => ({ data: [] })
 
 const cases: { component: Component; name: string; props: Record<string, unknown> }[] = [
-  { component: Collection, name: 'Collection', props: { data: [] } },
   {
     component: Table,
     name: 'Table',

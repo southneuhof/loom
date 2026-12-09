@@ -41,7 +41,6 @@ type DetailArgument<TSchema extends RawSchema<object, object>, TFields extends o
 
 type CompactDetailField<TRecord extends object, TKey extends string, TField> = CompactDisplayField<TRecord, DisplayFieldValue<TRecord, TKey, TField>, TField> & {
   readonly emphasis?: 'strong' | 'muted'
-  readonly span?: number
 }
 
 type CompactDetailEntry<TRecord extends object, TKey extends string, TField> = TField extends (...args: never[]) => unknown

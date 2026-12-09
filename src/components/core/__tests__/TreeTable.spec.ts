@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { z } from 'zod'
 import TreeTable from '../TreeTable.vue'
+import type { TreeRowScope } from '../../../contracts'
 import { flush, mountCore } from './harness'
 
 type TreeRecord = {
@@ -49,6 +50,22 @@ function visibleNames(view: ReturnType<typeof mountCore>) {
 }
 
 describe('TreeTable ownership and presentation', () => {
+  it('places nested keyed footers after each visible subtree', async () => {
+    const view = mountCore(TreeTable, treeProps({
+      data: makeTree().roots,
+      defaultExpandedKeys: ['root-a', 'child-a'],
+      subtreeFooterRows: ({ record, tree }: TreeRowScope<TreeRecord>) => tree.expanded
+        ? [{ key: 'total', cells: { status: { text: `Total ${record.name}` } } }]
+        : [],
+    }))
+    await flush()
+
+    expect(view.all('tbody tr').map((row) => row.getAttribute('data-tree-key') ?? row.textContent)).toEqual([
+      'root-a', 'child-a', 'grandchild', 'Total Child A', 'child-b', 'Total Root A', 'root-b',
+    ])
+    view.unmount()
+  })
+
   it('starts collapsed, traverses arbitrary depth in sibling order, and supplies original records in all row slots', async () => {
     const tree = makeTree()
     const cellScopes: Record<string, unknown>[] = []

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, shallowRef, type ComponentPropsOptions, type VNodeChild } from 'vue'
 import { z } from 'zod/v4'
-import type { CollectionProps, CollectionResult, DetailProps } from '../../../contracts'
+import type { CollectionSourceOptions, CollectionResult, DetailProps } from '../../../contracts'
 import { createResourceRuntime } from '../../../adapters/resourceRuntime'
 import { defineResource } from '../../../resources/defineResource'
 import { mountCore, flush, deferred } from './harness'
@@ -173,7 +173,7 @@ describe('shared resource readers', () => {
     const calls: Query[] = []
     const updates: Array<Record<string, unknown>> = []
     const controlledQuery = shallowRef<Query>({ status: 'active' })
-    const source = computed<CollectionProps<RecordRow, Query>>(() => ({
+    const source = computed<CollectionSourceOptions<RecordRow, Query>>(() => ({
       query: controlledQuery.value,
       querySchema,
       load: async ({ query }): Promise<CollectionResult<RecordRow>> => {

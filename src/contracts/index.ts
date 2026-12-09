@@ -54,7 +54,7 @@ export type { ResourceOperation, StandardRowOperation, AccessRequest, AccessAdap
 
 export type { QueryNamespace, QueryValues, QueryLocationAdapter, QueryKey } from './query'
 
-export type { CollectionProps, CollectionSlotProps, TableProps, TreeTableProps, TableContentProps, TreeRowContext, TreePresentationOptions, TreeTableContentProps, DetailProps, RowReorderPayload } from './components'
+export type { CollectionSourceOptions, CollectionSlotProps, TableProps, TreeTableProps, TableContentProps, TableFooterCell, TableFooterRow, TreeRowScope, SubtreeFooterRows, TreeRowContext, TreePresentationOptions, TreeTableContentProps, DetailProps, RowReorderPayload } from './components'
 export type {
   AfterSubmitContext,
   DetailViewActions,

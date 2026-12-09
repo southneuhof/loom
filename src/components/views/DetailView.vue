@@ -1,12 +1,10 @@
 <script setup lang="ts" generic="TSchema extends RawSchema<object, object>, TContext extends object = Readonly<Record<string, unknown>>">
-import { computed, onBeforeUnmount, shallowRef, useSlots, watch } from 'vue'
+import { computed, useSlots } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
-import { isCancelledError } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
-import type { DetailViewControls, ListViewDeleteState, DetailViewProps, DetailViewReadyProps, RouteTarget, RawSchema, RawSchemaOutput, SubmitError } from '../../contracts'
-import { normalizeWriteError, useFrameworkAdapters } from '../../adapters/projectAdapters'
+import type { DetailViewControls, DetailViewProps, DetailViewReadyProps, RouteTarget, RawSchema, RawSchemaOutput } from '../../contracts'
 import { useRecord } from '../core/useRecord'
-import Detail from '../core/Detail.vue'
+import DetailFields from '../core/DetailFields.vue'
 import {
   Button,
   Card,
@@ -24,45 +22,41 @@ import LoadingState from '../base/LoadingState.vue'
 import ExportPreview from '../../exports/ExportPreview.vue'
 import { defaultExportStyles } from '../../exports/defaultStyles'
 import { useExport } from '../../exports/useExport'
-import { resolveExportFields } from '../../exports/resolveExportFields'
-import { inheritExportConfiguration } from '../../exports/inheritConfiguration'
-import { createExportSnapshot } from '../../exports/document'
+import { createExportSnapshot, mergeReportConfiguration, resolveExportFields } from '../../exports/document'
 import { composeSourceGuards } from '../../resources/sourceGuard'
 import { WriteRefreshError } from '../../contracts/results'
 import { stableValue } from '../../query/keys'
 import PageHeader from './PageHeader.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { withCurrentQuery } from './routeQuery'
+import { useDeleteAction } from './useDeleteAction'
 
 type TRecord = RawSchemaOutput<TSchema>
-type DeleteOutcome = { pending: boolean; refreshing?: boolean; error?: Readonly<SubmitError> }
 
 const props = withDefaults(
   defineProps<DetailViewProps<TRecord, TContext> & { detail: { schema: TSchema } }>(),
   { backTo: undefined, afterDeleteTo: undefined, updateRoute: undefined },
 )
 const router = useRouter()
-const adapters = useFrameworkAdapters()
 const uiDefaults = useFrameworkUiDefaults()
 const detail = computed(() => props.detail)
 const reader = useRecord<TRecord, TContext>(() => detail.value)
 const backTo = computed(() => (props.backTo === false ? undefined : props.backTo))
 
-let mounted = true
-let deleteRun = 0
-const deleteOutcome = shallowRef<DeleteOutcome>()
-
-watch(
-  () => [JSON.stringify(stableValue(detail.value.id)), detail.value.resource],
-  () => {
-    deleteRun += 1
-    deleteOutcome.value = undefined
-  },
-)
-
-onBeforeUnmount(() => {
-  mounted = false
-  deleteRun += 1
+const deleteIdentity = computed(() => {
+  const record = reader.record.value
+  const identify = props.recordIdentity ?? detail.value.recordIdentity
+  return JSON.stringify(stableValue(detail.value.id ?? (record && identify?.(record))))
+})
+const deleteAction = useDeleteAction<TRecord>({
+  view: 'detail',
+  scope: [
+    () => detail.value.resource,
+    () => deleteIdentity.value,
+    () => deleteIdentity.value === 'null' ? detail.value.data ?? detail.value.load : undefined,
+  ],
+  key: () => deleteIdentity.value,
+  action: () => props.deleteRecord,
 })
 
 const updateTarget = computed<RouteTarget | undefined>(() => {
@@ -79,78 +73,16 @@ const canDelete = computed(() => {
   return props.can?.('delete', record) ?? true
 })
 
-async function refreshAfterDelete(error: Readonly<SubmitError>, run: number): Promise<void> {
-  if (!(error instanceof WriteRefreshError)) return
-  const current = deleteOutcome.value
-  if (!mounted || run !== deleteRun || current?.error !== error || current.refreshing || current.pending) return
-  deleteOutcome.value = { pending: false, refreshing: true, error }
-  try {
-    await error.refresh()
-    if (mounted && run === deleteRun && deleteOutcome.value?.error === error) deleteOutcome.value = undefined
-  } catch (recoveryError) {
-    if (!mounted || run !== deleteRun || deleteOutcome.value?.error !== error) return
-    deleteOutcome.value = { pending: false, refreshing: false, error }
-    if (!isCancelledError(recoveryError)) toast.warning('Changes saved. Could not refresh the data.')
-  }
-}
+const deleteState = computed(() => deleteAction.state(deleteIdentity.value))
 
-const deleteState = computed<ListViewDeleteState>(() => {
-  const outcome = deleteOutcome.value
-  const error = outcome?.error
-  const run = deleteRun
-  return {
-    disabled: Boolean(outcome?.pending || outcome?.error),
-    pending: Boolean(outcome?.pending),
-    ...(error ? { error } : {}),
-    ...(outcome?.refreshing ? { refreshing: true } : {}),
-    ...(error && error instanceof WriteRefreshError ? { refresh: () => refreshAfterDelete(error, run) } : {}),
-  }
-})
-
-async function guardedDelete(record: TRecord): Promise<unknown> {
-  if (typeof props.deleteRecord !== 'function') throw new Error('DetailView has no delete action.')
-  const existing = deleteOutcome.value
-  if (existing?.error) throw existing.error
-  if (existing?.pending) throw new Error('A delete request is already in progress.')
-  const run = ++deleteRun
-  deleteOutcome.value = { pending: true }
+async function removeRecord(record: TRecord) {
+  if (!await deleteAction.confirm(record, deleteIdentity.value)) return
+  const destination = props.afterDeleteTo === false ? undefined : (props.afterDeleteTo ?? backTo.value)
   try {
-    const result = await props.deleteRecord(record)
-    if (!mounted || run !== deleteRun) return result
-    deleteOutcome.value = undefined
-    return result
+    if (destination === 'history') router.back()
+    else if (destination) await router.replace(withCurrentQuery(destination, router.currentRoute.value.query, router) as RouteLocationRaw)
   } catch (error) {
-    const normalized = normalizeWriteError(error, adapters.data.normalizeError)
-    if (mounted && run === deleteRun) {
-      deleteOutcome.value = normalized.postWrite ? { pending: false, error: Object.freeze(normalized) } : undefined
-    }
-    throw normalized
-  }
-}
-
-async function removeRecord(record: TRecord, close: () => void): Promise<void> {
-  if (deleteState.value.disabled) return
-  const run = deleteRun + 1
-  try {
-    await guardedDelete(record)
-    if (!mounted || run !== deleteRun) return
-    close()
-    toast.success('Record deleted.')
-    const destination = props.afterDeleteTo === false ? undefined : (props.afterDeleteTo ?? backTo.value)
-    if (destination === 'history') {
-      router.back()
-    } else if (destination) {
-      await router.replace(withCurrentQuery(destination, router.currentRoute.value.query, router) as RouteLocationRaw)
-    }
-  } catch (error) {
-    if (!mounted || run !== deleteRun) return
-    const normalized = normalizeWriteError(error, adapters.data.normalizeError)
-    if (normalized instanceof WriteRefreshError) {
-      close()
-      toast.warning('Changes saved. Could not refresh the data.')
-    } else if (!normalized.postWrite) {
-      toast.error(normalized.message)
-    }
+    toast.error(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -166,7 +98,7 @@ const exportState = useExport({
     signal.throwIfAborted()
     let record = reader.record.value
     if (!record) throw new Error('[loom] Export record is not ready.')
-    const configuration = inheritExportConfiguration(detail.value, exportConfiguration.value.detail)
+    const configuration = mergeReportConfiguration(detail.value, exportConfiguration.value.detail)
     const sourceGuard = detail.value.sourceGuard
     const overrideGuard = exportConfiguration.value.detail?.sourceGuard
     const guard = sourceGuard && overrideGuard ? composeSourceGuards(sourceGuard, overrideGuard) : sourceGuard ?? overrideGuard
@@ -200,7 +132,7 @@ const controls = computed<DetailViewControls<TRecord>>(() => ({
   exportControls: exportControls.value,
   updateTarget: updateTarget.value,
   can: props.can,
-  deleteRecord: typeof props.deleteRecord === 'function' ? guardedDelete : undefined,
+  deleteRecord: typeof props.deleteRecord === 'function' ? deleteAction.run : undefined,
   deleteState: deleteState.value,
 }))
 const readyProps = computed<DetailViewReadyProps<TRecord, TContext> | undefined>(() => {
@@ -243,8 +175,8 @@ const hasHeaderControls = computed(() =>
             </slot>
           </template>
           <template v-if="reader.record.value && canDelete">
-            <slot name="delete-action" :record="reader.record.value" :can="props.can" :delete-record="guardedDelete" :delete-state="deleteState">
-              <Dialog v-slot="{ close }">
+            <slot name="delete-action" :record="reader.record.value" :can="props.can" :delete-record="deleteAction.run" :delete-state="deleteState">
+              <Dialog :open="deleteAction.openKey.value === deleteIdentity" @update:open="deleteAction.setOpen(deleteIdentity, $event)">
                 <DialogTrigger as-child>
                   <Button type="button" variant="outlined" tone="error" :disabled="deleteState.disabled">
                     <template #leading><Icon name="delete-bin" size="base" /></template>
@@ -258,8 +190,8 @@ const hasHeaderControls = computed(() =>
                   </DialogHeader>
                   <DialogFooter>
                     <div class="flex w-full justify-end gap-2">
-                      <Button type="button" variant="text" :disabled="deleteState.pending" @click="close()">Cancel</Button>
-                      <Button type="button" tone="error" :disabled="deleteState.disabled" @click="removeRecord(reader.record.value!, close)">Delete</Button>
+                      <Button type="button" variant="text" :disabled="deleteState.pending" @click="deleteAction.setOpen(deleteIdentity, false)">Cancel</Button>
+                      <Button type="button" tone="error" :disabled="deleteState.disabled" @click="removeRecord(reader.record.value!)">Delete</Button>
                     </div>
                   </DialogFooter>
                 </DialogContent>
@@ -296,15 +228,15 @@ const hasHeaderControls = computed(() =>
       </slot>
       <slot v-if="$slots.body" name="body" v-bind="readyProps" />
       <Card v-else variant="outlined" class="bg-surface-container gap-4 p-0">
-        <div class="p-3 sm:p-4">
-          <Detail v-bind="readyProps.detail">
+        <div class="overflow-x-auto p-3 sm:p-4">
+          <DetailFields :record="readyProps.record" :schema="detail.schema" :fields="detail.fields" :labels="detail.labels" :sections="detail.sections" :context="detail.context">
             <template v-for="name in detailSlotNames()" #[name]="slotProps" :key="name">
               <slot :name="name" v-bind="slotProps ?? {}" />
             </template>
-          </Detail>
+          </DetailFields>
         </div>
       </Card>
     </template>
   </section>
-  <ExportPreview v-model="exportState.open.value" v-model:target="exportState.target.value" :snapshot="exportState.snapshot.value" :document-target="exportState.documentTarget.value" :configuration="exportState.configuration.value" :controls="exportControls" @error="exportState.reportError" />
+  <ExportPreview v-model="exportState.open.value" v-model:target="exportState.target.value" :snapshot="exportState.snapshot.value" :configuration="exportState.configuration.value" :controls="exportControls" @error="exportState.reportError" />
 </template>

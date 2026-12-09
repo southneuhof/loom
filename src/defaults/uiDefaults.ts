@@ -10,6 +10,10 @@ export interface FrameworkUiDefaultsInput {
   exportLabel?: string
   exportPdfLabel?: string
   exportXlsxLabel?: string
+  exportWorksheetLabel?: string
+  exportWorksheetsLabel?: string
+  exportDocumentLabel?: string
+  exportPreviewLabel?: string
   addLabel?: string
   addRowLabel?: string
   editRowLabel?: string
@@ -35,6 +39,10 @@ export interface ResolvedFrameworkUiDefaults {
   exportLabel: string
   exportPdfLabel: string
   exportXlsxLabel: string
+  exportWorksheetLabel: string
+  exportWorksheetsLabel: string
+  exportDocumentLabel: string
+  exportPreviewLabel: string
   addLabel: string
   addRowLabel: string
   editRowLabel: string
@@ -66,6 +74,10 @@ export function resolveFrameworkUiDefaults(
     exportLabel: input.exportLabel ?? 'Export',
     exportPdfLabel: input.exportPdfLabel ?? 'Export as PDF',
     exportXlsxLabel: input.exportXlsxLabel ?? 'Export as XLSX',
+    exportWorksheetLabel: input.exportWorksheetLabel ?? 'Data',
+    exportWorksheetsLabel: input.exportWorksheetsLabel ?? 'Worksheets',
+    exportDocumentLabel: input.exportDocumentLabel ?? 'Export document',
+    exportPreviewLabel: input.exportPreviewLabel ?? 'Export preview',
     addLabel: input.addLabel ?? 'Add',
     addRowLabel: input.addRowLabel ?? 'Add row',
     editRowLabel: input.editRowLabel ?? 'Edit row',

@@ -183,6 +183,43 @@ describe('ListView', () => {
     }
   })
 
+  it('writes pending visibility to the original namespace and aligns the new footer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const storage = installStorage()
+    const namespace = ref('original')
+    const Host = defineComponent({
+      setup: () => () => h(ListView, {
+        table: {
+          namespace: namespace.value,
+          schema: z.object({ name: z.string(), status: z.string() }),
+          columns: { name: { label: 'Name' }, status: { label: 'Status' } },
+          data: [{ name: 'Admin', status: 'active' }],
+          footerRows: [{ key: 'summary', cells: { status: { text: 'One active role' } } }],
+        },
+      }),
+    })
+    const view = mountCore(Host, {})
+    try {
+      await flush()
+      view.find<HTMLButtonElement>('[aria-label="Columns"]')!.click()
+      await vi.advanceTimersByTimeAsync(0)
+      document.querySelectorAll<HTMLElement>('[role="dialog"] [role="switch"]')[1].click()
+      await flush()
+      expect(view.all('tfoot td').map((cell) => cell.textContent)).toEqual([''])
+
+      namespace.value = 'next'
+      await flush()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(view.all('tfoot td').map((cell) => cell.textContent)).toEqual(['', 'One active role'])
+      expect(storage.values.get('is-framework:original:table:visible-columns')).toBe('{"known":["name","status"],"visible":["name"]}')
+      expect(storage.values.has('is-framework:next:table:visible-columns')).toBe(false)
+    } finally {
+      view.unmount()
+      storage.restore()
+      vi.useRealTimers()
+    }
+  })
+
   it('lets slots replace the header and the body entirely', async () => {
     const view = mountCore(
       ListView,
@@ -898,6 +935,7 @@ describe('DetailView', () => {
     const result = deferred<{ name: string }>()
     const record = { name: 'Loaded role' }
     const load = vi.fn(() => result.promise)
+    const sourceGuard = { beforeLoad: vi.fn(), record: vi.fn() }
     const valueScopes: Array<Record<string, unknown>> = []
     const view = mountCore(DetailView, {
       title: 'Role',
@@ -905,6 +943,7 @@ describe('DetailView', () => {
         schema: z.object({ name: z.string() }),
         fields: { name: { label: 'Name', read: (value: { name: string }) => value.name } },
         load,
+        sourceGuard,
       },
     }, {
       slots: {
@@ -923,6 +962,8 @@ describe('DetailView', () => {
     await flush()
 
     expect(load).toHaveBeenCalledOnce()
+    expect(sourceGuard.beforeLoad).toHaveBeenCalledOnce()
+    expect(sourceGuard.record).toHaveBeenCalledExactlyOnceWith(record)
     expect(view.find('[data-detail-value]')?.textContent).toBe('Loaded role')
     expect(valueScopes.at(-1)).toMatchObject({ value: 'Loaded role', record })
     expect(toRaw(valueScopes.at(-1)?.record)).toBe(record)
@@ -1082,6 +1123,39 @@ describe('DetailView', () => {
       .map((element) => element.textContent?.trim())
     expect(headerActions).toEqual(['Edit', 'Certify closure'])
     view.unmount()
+  })
+
+  it('reports a failed destination after delete without normalizing it as a write error', async () => {
+    const normalizeError = vi.fn(() => ({ message: 'Write failed' }))
+    const deleteRecord = vi.fn(async () => undefined)
+    const failure = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    const view = mountCore(DetailView, {
+      detail: detailProps,
+      afterDeleteTo: '/overview',
+      deleteRecord,
+    }, { adapters: { data: { normalizeError } } })
+    try {
+      await view.router.isReady()
+      view.router.beforeEach((target) => {
+        if (target.path === '/overview') throw new Error('Destination could not load')
+      })
+      view.router.onError(() => undefined)
+      await flush()
+
+      view.all('header button').find((button) => button.textContent?.includes('Delete'))?.click()
+      await flush()
+      const confirm = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+        .find((button) => button.textContent?.trim() === 'Delete')
+      confirm?.click()
+      await flush()
+
+      expect(deleteRecord).toHaveBeenCalledOnce()
+      await vi.waitFor(() => expect(failure).toHaveBeenCalledExactlyOnceWith('Destination could not load'))
+      expect(normalizeError).not.toHaveBeenCalled()
+    } finally {
+      view.unmount()
+      failure.mockRestore()
+    }
   })
 
   it('completes delete navigation even when deleteRecord rebinds mid-flight and uses router.back for history backTo', async () => {

@@ -1,9 +1,10 @@
 <script setup lang="ts" generic="TRecord extends object, TContext extends object">
-import { nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { nextTick, ref, shallowRef, useId, watch } from 'vue'
 import { prepareDocument } from '@southneuhof/spool'
 import type { ExportControls, ExportOptions, ExportFormat } from './contracts'
 import type { ViewExportSnapshot } from './document'
 import ExportBody from './ExportBody.vue'
+import { useFrameworkUiDefaults } from '../defaults/uiDefaults'
 import {
   Button,
   Dialog,
@@ -13,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@southneuhof/loom-m3-vue'
-const props = defineProps<{ snapshot?: ViewExportSnapshot<TRecord, TContext>; configuration: ExportOptions; controls: ExportControls; outputFormats?: readonly ExportFormat[]; documentTarget?: HTMLElement }>()
+const props = defineProps<{ snapshot?: ViewExportSnapshot<TRecord, TContext>; configuration: ExportOptions; controls: ExportControls; outputFormats?: readonly ExportFormat[] }>()
 const emit = defineEmits<{ error: [error: Error] }>()
 const open = defineModel<boolean>({ default: false })
 const target = defineModel<HTMLElement>('target')
@@ -23,30 +24,48 @@ const sheets = shallowRef<readonly { name: string; element: HTMLElement }[]>([])
 const selected = ref(0)
 const panelId = useId()
 const tabButtons = ref<HTMLButtonElement[]>([])
-const previewError = shallowRef<Error>()
-let prepared: Awaited<ReturnType<typeof prepareDocument>> | undefined
-let revision = 0
-watch(host, value => { target.value = value })
-watch([() => props.documentTarget, open], async () => {
-  const current = ++revision
-  if (!open.value || !props.documentTarget) return
-  await nextTick()
-  if (!previewHost.value) return
-  previewError.value = undefined
-  let result: Awaited<ReturnType<typeof prepareDocument>>
-  try { result = await prepareDocument({ target: props.documentTarget, container: previewHost.value, styles: props.configuration.styles }) }
-  catch (cause) { if (current === revision) { previewError.value = cause instanceof Error ? cause : new Error(String(cause)); emit('error', previewError.value) }; return }
-  if (current !== revision) { result.dispose(); return }
-  prepared?.dispose()
-  prepared = result
-  const frame = result.frame
-  frame.style.cssText = 'width:100%;height:60vh;border:0;position:static;visibility:visible'
-  frame.removeAttribute('aria-hidden')
-  frame.title = 'Pratinjau ekspor'
-  sheets.value = Array.from(result.target.querySelectorAll<HTMLElement>('[data-xlsx-sheet]')).map(element => ({ name: element.dataset.xlsxSheet ?? 'Sheet', element }))
-  selected.value = 0
-  showSheet(0)
+const ui = useFrameworkUiDefaults()
+const preparing = ref(false)
+watch(host, value => { target.value = value }, { flush: 'sync' })
+watch([host, open, () => props.configuration, () => props.snapshot], async ([element, visible, configuration], _, onCleanup) => {
+  sheets.value = []
+  preparing.value = false
+  if (!visible || !element) return
+  const controller = new AbortController()
+  const { signal } = controller
+  let prepared: Awaited<ReturnType<typeof prepareDocument>> | undefined
+  onCleanup(() => {
+    controller.abort()
+    prepared?.dispose()
+  })
+  preparing.value = true
+  try {
+    await nextTick()
+    if (!previewHost.value || signal.aborted) return
+    prepared = await prepareDocument({
+      target: element,
+      container: previewHost.value,
+      orientation: configuration.orientation,
+      styles: configuration.styles,
+      title: ui.exportPreviewLabel,
+      signal,
+    })
+    if (signal.aborted) {
+      prepared.dispose()
+      return
+    }
+    prepared.frame.style.cssText = 'width:100%;height:60vh;border:0;position:static;visibility:visible'
+    prepared.frame.removeAttribute('aria-hidden')
+    sheets.value = Array.from(prepared.target.querySelectorAll<HTMLElement>('[data-xlsx-sheet]'))
+      .map(element => ({ name: element.dataset.xlsxSheet || ui.exportWorksheetLabel, element }))
+    showSheet(0)
+  } catch (cause) {
+    if (!signal.aborted) emit('error', cause instanceof Error ? cause : new Error(String(cause)))
+  } finally {
+    if (!signal.aborted) preparing.value = false
+  }
 }, { flush: 'post' })
+
 function showSheet(index: number) {
   selected.value = index
   sheets.value.forEach((sheet, i) => { sheet.element.hidden = i !== index })
@@ -62,7 +81,6 @@ function navigateSheets(event: KeyboardEvent) {
   showSheet(next)
   tabButtons.value[next]?.focus()
 }
-onBeforeUnmount(() => { revision++; prepared?.dispose() })
 </script>
 <template>
   <div style="position:fixed;left:-100000px;top:0;width:1000px;pointer-events:none" aria-hidden="true">
@@ -74,18 +92,18 @@ onBeforeUnmount(() => { revision++; prepared?.dispose() })
   <Dialog v-model:open="open">
     <DialogContent show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]">
       <DialogHeader>
-        <DialogTitle>Pratinjau ekspor</DialogTitle>
-        <DialogDescription>{{ snapshot?.document.title ?? 'Dokumen ekspor' }}</DialogDescription>
+        <DialogTitle>{{ ui.exportPreviewLabel }}</DialogTitle>
+        <DialogDescription>{{ snapshot?.document.title ?? ui.exportDocumentLabel }}</DialogDescription>
       </DialogHeader>
-      <div v-if="sheets.length > 1" role="tablist" aria-label="Lembar kerja" class="flex gap-2">
+      <div v-if="sheets.length > 1" role="tablist" :aria-label="ui.exportWorksheetsLabel" class="flex gap-2">
         <button v-for="(sheet, index) in sheets" :id="`${panelId}-tab-${index}`" ref="tabButtons" :key="index" type="button" role="tab" :tabindex="selected === index ? 0 : -1" :aria-controls="panelId" :aria-selected="selected === index" class="rounded px-3 py-2" :class="selected === index ? 'bg-surface-container-high font-semibold' : ''" @keydown="navigateSheets" @click="showSheet(index)">{{ sheet.name }}</button>
       </div>
       <div :id="panelId" ref="previewHost" role="tabpanel" :aria-labelledby="sheets.length > 1 ? `${panelId}-tab-${selected}` : undefined" />
-      <p v-if="previewError" role="alert">{{ previewError.message }}</p>
+      <p v-if="preparing" role="status">{{ ui.loadingLabel }}</p>
       <p v-if="controls.error" role="alert">{{ controls.error.message }}</p>
       <DialogFooter>
-        <Button v-if="controls.formats.includes('pdf') && (!outputFormats || outputFormats.includes('pdf'))" variant="outlined" :disabled="controls.disabled" @click="controls.printPdf">Cetak / Simpan PDF</Button>
-        <Button v-if="controls.formats.includes('xlsx') && (!outputFormats || outputFormats.includes('xlsx'))" :disabled="controls.disabled" @click="controls.downloadXlsx">Unduh Excel</Button>
+        <Button v-if="controls.formats.includes('pdf') && (!outputFormats || outputFormats.includes('pdf'))" variant="outlined" :disabled="controls.disabled || preparing" @click="controls.printPdf">{{ ui.exportPdfLabel }}</Button>
+        <Button v-if="controls.formats.includes('xlsx') && (!outputFormats || outputFormats.includes('xlsx'))" :disabled="controls.disabled || preparing" @click="controls.downloadXlsx">{{ ui.exportXlsxLabel }}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

@@ -21,7 +21,6 @@ export interface ResolvedDisplayField<TRecord extends object = Record<string, un
   readonly class?: string
   readonly headerClass?: string
   readonly emphasis?: 'strong' | 'muted'
-  readonly span?: number
 }
 
 interface ResolveDisplayOptions<TRecord extends object, TContext extends object = object> {

@@ -170,7 +170,7 @@ const resolvedDetail = defineDetail({
       // @ts-expect-error Detail resolvers receive the schema output record.
       const invalidRecord: string = record.amount
       void invalidRecord
-      return { read: () => record.name, span: 6 }
+      return { read: () => record.name }
     },
   },
 })

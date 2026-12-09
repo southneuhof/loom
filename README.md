@@ -221,22 +221,25 @@ Use `default-expanded-keys` for initial uncontrolled state. Its exposed
 `expandAll`, `collapseAll`, and `reveal(keys)` methods support page controls.
 `reveal` opens the parent rows needed to show the requested row keys.
 
-Use `#footer` for rows at the end of a `Table`, `TreeTable`, or their content
-components. Use `#subtree-footer` in a tree table for rows after a record's last
-visible descendant. The slot receives `record`, `index`, and `tree`. When a
-group is collapsed, its footer follows the group row.
+Set `footerRows` on Table, TreeTable, or TreeTableContent. For ListView, set
+`table.footerRows`. Give each row a stable key and provide cells by column key.
+The table follows the visible column order and leaves room for prefix and
+actions cells. A cell can set `colSpan` across visible data columns. Use
+`fullWidth` in place of `cells` to span all columns.
+
+For tree subtotals, set `subtreeFooterRows` to a function that receives
+`{ record, index, tree }`. It returns rows to place after the last visible
+descendant. This example shows a subtotal for an expanded root.
 
 ```vue
-<template #subtree-footer="{ record, tree }">
-  <TableRow v-if="tree.depth === 0" emphasis>
-    <TableCell column="name">Subtotal</TableCell>
-    <TableCell column="amount">{{ record.subtotal }}</TableCell>
-  </TableRow>
-</template>
+<TreeTable
+  v-bind="treeTable"
+  :subtree-footer-rows="({ record, tree }) =>
+    tree.depth === 0 && tree.expanded
+      ? [{ key: 'subtotal', cells: { name: { text: 'Subtotal' }, amount: { text: record.subtotal } } }]
+      : []"
+/>
 ```
-
-Use `TableCell column="name"` to follow a column's position, visibility, and
-alignment. Use one `TableCell span="all"` for a row that spans the table.
 Footer rows display the values you supply and stay outside record operations.
 
 Set `density="compact"` on either table or its content component to reduce

@@ -1,6 +1,50 @@
 import type { ExportCell, ExportDocument } from '@southneuhof/spool'
-import type { ResolvedExportField } from './resolveExportFields'
-import { displayFieldForRecord, formatDisplayValue, readDisplayValue } from '../display/resolveDisplay'
+import { displayFieldForRecord, formatDisplayValue, readDisplayValue, resolveDisplayFields, type ResolvedDisplayField } from '../display/resolveDisplay'
+import type { TableColumnEntry } from '../contracts/tables'
+import type { DetailFieldEntry } from '../contracts/details'
+import type { LabelDictionary } from '../contracts'
+import type { ExportValueConfiguration } from './contracts'
+
+interface ResolvedExportField<TRecord extends object, TContext extends object> extends ResolvedDisplayField<TRecord, TContext> {
+  xlsx?: ExportValueConfiguration<TRecord, TContext>
+}
+
+export function resolveExportFields<TRecord extends object, TContext extends object>(options: {
+  surface: 'table' | 'detail'
+  entries: Readonly<Record<string, unknown>>
+  labels?: LabelDictionary
+  context: TContext
+  record?: TRecord
+}): readonly ResolvedExportField<TRecord, TContext>[] {
+  const metadata = new Map<string, ExportValueConfiguration<TRecord, TContext>>()
+  const entries = Object.fromEntries(Object.entries(options.entries).map(([key, configured]) => {
+    const entry: unknown = typeof configured === 'function' ? configured({ context: options.context, record: options.record }) : configured
+    if (!entry || typeof entry !== 'object') return [key, entry]
+    const { xlsx, ...display } = entry as Record<string, unknown>
+    if (xlsx !== undefined) {
+      if (!xlsx || typeof xlsx !== 'object' || Array.isArray(xlsx)) throw new Error(`[loom] Export field "${key}" xlsx must be an object.`)
+      metadata.set(key, xlsx as ExportValueConfiguration<TRecord, TContext>)
+    }
+    return [key, display]
+  }))
+  const resolved = options.surface === 'table'
+    ? resolveDisplayFields<TRecord, TContext>({ ...options, surface: 'table', entries: entries as Readonly<Record<string, TableColumnEntry<TRecord, TContext>>> })
+    : resolveDisplayFields<TRecord, TContext>({ ...options, surface: 'detail', record: options.record!, entries: entries as Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>> })
+  return resolved.map(field => ({ ...field, xlsx: metadata.get(field.key) }))
+}
+
+function isConfigurationBag(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype
+}
+export function mergeReportConfiguration<T extends object>(source: T, patch?: object): T {
+  const result = { ...source, ...patch }
+  for (const key of ['labels', 'context', 'query', 'searchParameters']) {
+    const base = Reflect.get(source, key)
+    const override = patch && Reflect.get(patch, key)
+    if (isConfigurationBag(base) && isConfigurationBag(override)) Reflect.set(result, key, { ...base, ...override })
+  }
+  return result
+}
 
 export interface ExportEntry<TRecord extends object, TContext extends object> {
   record: TRecord
@@ -18,6 +62,10 @@ export interface ViewExportSnapshot<TRecord extends object = object, TContext ex
   context: TContext
   config: object
 }
+function reportText(value: unknown): string {
+  return typeof value === 'bigint' ? String(value) : JSON.stringify(value, (_key, item: unknown) => typeof item === 'bigint' ? String(item) : item) ?? ''
+}
+
 function cell<TRecord extends object, TContext extends object>(entry: ExportEntry<TRecord, TContext>): ExportCell {
   const value = entry.field.format && !entry.field.xlsx ? entry.value : entry.rawValue
   const presentation = { numberFormat: entry.field.xlsx?.numberFormat, hyperlink: entry.field.xlsx?.hyperlink, class: entry.field.class, align: entry.field.align }
@@ -31,7 +79,7 @@ function cell<TRecord extends object, TContext extends object>(entry: ExportEntr
   if (entry.field.renderer) return presentation
   if (value === null || value === undefined) return { ...presentation, value: null }
   if (value instanceof Date || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return { ...presentation, value, text: String(entry.value ?? '') }
-  return { ...presentation, value: JSON.stringify(value) }
+  return { ...presentation, value: reportText(value) }
 }
 export function createExportSnapshot<TRecord extends object, TContext extends object>(options: {
   kind: 'table' | 'fields'
@@ -47,7 +95,7 @@ export function createExportSnapshot<TRecord extends object, TContext extends ob
     const resolved = displayFieldForRecord(record, field, options.context)
     const sourceValue = readDisplayValue(record, resolved, options.context)
     const rawValue = options.mapValue ? options.mapValue({ record, field: resolved, value: sourceValue }) : sourceValue
-    return { record, mapped: Boolean(options.mapValue), field: resolved, context: options.context, rawValue, value: options.mapValue ? (rawValue == null ? '' : typeof rawValue === 'object' && !(rawValue instanceof Date) ? JSON.stringify(rawValue) : rawValue) : formatDisplayValue(rawValue, resolved) }
+    return { record, mapped: Boolean(options.mapValue), field: resolved, context: options.context, rawValue, value: options.mapValue ? (rawValue == null ? '' : typeof rawValue === 'object' && !(rawValue instanceof Date) ? reportText(rawValue) : typeof rawValue === 'bigint' ? String(rawValue) : rawValue) : formatDisplayValue(rawValue, resolved) }
   }))
   const document: ExportDocument = options.kind === 'table'
     ? { kind: 'table', title: options.title, sheetName: options.sheetName, columns: options.fields().map(field => ({ id: field.key, label: field.label, class: field.headerClass })), rows: entries.map(row => ({ cells: Object.fromEntries(row.map(entry => [entry.field.key, cell(entry)])) })) }

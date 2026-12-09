@@ -10,7 +10,6 @@ export interface DetailFieldContext<TRecord extends object, TContext extends obj
 
 export interface DetailField<TRecord extends object = Record<string, unknown>, TValue = unknown> extends DisplayField<TRecord, TValue> {
   readonly emphasis?: 'strong' | 'muted'
-  readonly span?: number
 }
 
 export type DetailFieldResolver<

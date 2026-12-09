@@ -7,6 +7,7 @@ import ListView from '../ListView.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
 import type { CollectionLoadContext, CollectionResult, CollectionSlotProps, QueryLocationAdapter, QueryValues, TableProps } from '../../../contracts'
+import type { ExportControls } from '../../../exports/contracts'
 import type { ListViewActions } from '../../../contracts/views'
 import toolbarStyles from '../../../test/tailwind.browser.css?inline'
 
@@ -74,6 +75,37 @@ describe('ListView collection presentation', () => {
       }
       expect(right).toBeLessThanOrEqual(width)
     }
+  })
+
+  it('renders separate keyed totals and a localized workbook preview', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () => h(ListView, {
+        table: {
+          schema: z.object({ name: z.string() }),
+          columns: { name: { label: 'Name' } },
+          data: [{ name: 'Administrator' }],
+          footerRows: [{ key: 'total', cells: { name: { text: 'One role' } } }],
+        },
+        export: { formats: ['xlsx'] },
+      }, {
+        'export-action': ({ exportControls }: { exportControls: ExportControls }) =>
+          h('button', { onClick: exportControls.openPreview }, 'Review workbook'),
+      }),
+    })
+    app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] }))
+    app.use(FrameworkPlugin, { uiDefaults: { exportPreviewLabel: 'Workbook preview', exportXlsxLabel: 'Save workbook' } })
+    app.mount(host)
+    apps.push(app)
+
+    await expect.element(page.getByRole('cell', { name: 'One role' })).toBeVisible()
+    await page.getByRole('button', { name: 'Review workbook' }).click()
+    await expect.element(page.getByRole('heading', { name: 'Workbook preview' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Save workbook' })).toBeEnabled()
+    const frames = document.querySelectorAll<HTMLIFrameElement>('iframe[title="Workbook preview"]')
+    expect(frames).toHaveLength(1)
+    expect(frames[0].contentDocument?.body.textContent).toContain('Administrator')
   })
 
   it('renders its custom empty slot when loading returns no records', async () => {

@@ -1,5 +1,5 @@
-import { computed, nextTick, onBeforeUpdate, ref, toRef, watch, type Ref } from 'vue'
-import type { CollectionLoadContext, CollectionMeta, CollectionProps, CollectionResult, QueryValues, SubmitError } from '../../contracts'
+import { computed, getCurrentInstance, nextTick, onBeforeUpdate, ref, toRef, watch, type Ref } from 'vue'
+import type { CollectionLoadContext, CollectionMeta, CollectionSourceOptions, CollectionResult, QueryValues, SubmitError } from '../../contracts'
 import { coerceQueryValues, useLoader, useNamespacedQuery } from '../../query'
 import { collectionKey } from '../../query/keys'
 import { instanceIdentity } from './useCoreData'
@@ -10,6 +10,7 @@ import { assertSingleDataSource } from './useCoreData'
 export interface UseCollectionOptions {
   onUpdateQuery?: (query: QueryValues) => void
   queryControlled?: () => boolean
+  surface?: 'Table' | 'TreeTable'
 }
 
 export interface CollectionReader<TRecord extends object, TQuery extends object> {
@@ -26,19 +27,25 @@ export interface CollectionReader<TRecord extends object, TQuery extends object>
   resetQuery: () => void
 }
 
-function queryError(component: string, issues: readonly { path: readonly (string | number)[] }[]): Error {
+function queryError(issues: readonly { path: readonly (string | number)[] }[]): Error {
   const issue = issues[0]
   const path = issue ? issue.path.map(String).join('.') || '$' : '$'
-  return new Error(`[loom][SURFACE_OPTION_INVALID] ${component} query does not match querySchema at "${path}".`)
+  return new Error(`[loom][SURFACE_OPTION_INVALID] Collection query does not match querySchema at "${path}".`)
 }
 
 export function useCollection<TRecord extends object, TQuery extends object>(
-  sourceGetter: () => CollectionProps<TRecord, TQuery>,
+  sourceGetter: () => CollectionSourceOptions<TRecord, TQuery>,
   options: UseCollectionOptions = {},
 ): CollectionReader<TRecord, TQuery> {
+  const instance = getCurrentInstance()
+  function validateSource(current: CollectionSourceOptions<TRecord, TQuery>) {
+    const supplied = options.surface ? instance?.vnode.props ?? {} : undefined
+    assertSingleDataSource(options.surface ?? 'Collection', current.data, current.load, 'collection', supplied)
+  }
+
   const source = computed(() => {
     const current = sourceGetter()
-    assertSingleDataSource('Collection', current.data, current.load)
+    validateSource(current)
     return current
   })
   const defaults = computed<QueryValues>(() => ({ page: 1, limit: source.value.defaultPageSize ?? 10 }))
@@ -59,6 +66,7 @@ export function useCollection<TRecord extends object, TQuery extends object>(
   })
 
   onBeforeUpdate(() => {
+    if (options.surface) validateSource(sourceGetter())
     hasControlledQuery.value = isControlledQuery()
   })
 
@@ -92,7 +100,7 @@ export function useCollection<TRecord extends object, TQuery extends object>(
     const runtime = createSchemaRuntime(currentSource.querySchema)
     const validated = async (context: CollectionLoadContext<TQuery>): Promise<CollectionResult<TRecord>> => {
       const parsed = await runtime.parseAsync(context.query)
-      if (!parsed.success) throw queryError('Collection', parsed.issues)
+      if (!parsed.success) throw queryError(parsed.issues)
       const query = {
         ...(Object.hasOwn(context.query, 'page') && !Object.hasOwn(parsed.data, 'page') ? { page: Reflect.get(context.query, 'page') } : {}),
         ...(Object.hasOwn(context.query, 'limit') && !Object.hasOwn(parsed.data, 'limit') ? { limit: Reflect.get(context.query, 'limit') } : {}),

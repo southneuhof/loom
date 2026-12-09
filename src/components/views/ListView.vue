@@ -1,24 +1,19 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
 import { getOutsideInteractionSelectors } from "../../utilities/outside-interaction";
-import { computed, h, nextTick, onBeforeUnmount, reactive, ref, toRaw, useSlots, watch, type FunctionalComponent } from "vue";
+import { computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
-import { isCancelledError } from "@tanstack/vue-query";
-import { toast } from "vue-sonner";
 import type {
   CollectionSlotProps,
   FormDraft,
   QueryValues,
-  RecordIdentity,
   RowReorderPayload,
   SchemaParseResult,
   SchemaIssue,
-  SubmitError,
   TableProps,
 } from "../../contracts";
 import type { FormDefinition, FormDraftSnapshot } from "../../contracts/forms";
 import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "../../contracts/views";
 import { useRouter, type RouteLocationRaw } from "vue-router";
-import { normalizeWriteError, useFrameworkAdapters } from "../../adapters/projectAdapters";
 import { resolveDisplayFields } from "../../display/resolveDisplay";
 import { coerceQueryValues } from "../../query";
 import { stableValue } from "../../query/keys";
@@ -53,9 +48,7 @@ import { defaultExportStyles } from '../../exports/defaultStyles';
 import { useExport } from '../../exports/useExport';
 import { composeSourceGuards } from '../../resources/sourceGuard';
 import { collectExportRows } from '../../exports/collectRows';
-import { resolveExportFields } from '../../exports/resolveExportFields'
-import { inheritExportConfiguration } from '../../exports/inheritConfiguration'
-import { createExportSnapshot } from '../../exports/document';
+import { createExportSnapshot, mergeReportConfiguration, resolveExportFields } from '../../exports/document';
 import type { ExportControls } from '../../exports/contracts';
 import ExportPreview from '../../exports/ExportPreview.vue';
 import { useTablePreferences } from "../core/useTablePreferences";
@@ -63,10 +56,10 @@ import { WriteRefreshError } from "../../contracts/results";
 import PageHeader from "./PageHeader.vue";
 import { useFrameworkUiDefaults } from "../../defaults/uiDefaults";
 import { withCurrentQuery } from "./routeQuery";
+import { useDeleteAction } from "./useDeleteAction";
 
 const props = defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext>>();
 const router = useRouter();
-const adapters = useFrameworkAdapters();
 const uiDefaults = useFrameworkUiDefaults();
 const emit = defineEmits<{
   (event: "update:query", query: QueryValues): void;
@@ -74,9 +67,9 @@ const emit = defineEmits<{
   (event: "row-reorder", payload: RowReorderPayload<TRecord>): void;
 }>();
 const slots = useSlots();
-const rowActionsTemplate = createReusableTemplate<{ record: TRecord }>({ inheritAttrs: false });
+const rowActionsTemplate = createReusableTemplate<ReturnType<typeof rowActionBindings>>({ inheritAttrs: false });
 const DefineRowActions = rowActionsTemplate.define;
-const RowActions: FunctionalComponent<{ record: TRecord }> = (bindings) => h(rowActionsTemplate.reuse, bindings);
+const RowActions: FunctionalComponent<{ record: TRecord }> = (bindings) => h(rowActionsTemplate.reuse, rowActionBindings(bindings.record));
 defineSlots<{
   [name: `cell:${string}`]: (props: { value: unknown; record: TRecord; field: unknown; index: number }) => unknown;
   collection?: (props: CollectionSlotProps<TRecord, TQuery> & { actions?: ListViewSlotActions<TRecord>; rowActions: typeof RowActions; exportControls: ExportControls }) => unknown;
@@ -97,7 +90,6 @@ defineSlots<{
   "row-actions"?: (props: { record: TRecord }) => unknown;
 }>();
 
-type DeleteOwner = string | NonNullable<ListViewActions<TRecord>["recordIdentity"]>;
 type FilterSlotProps = {
   draft: FormDraftSnapshot<TFilterInput>;
   issues: readonly SchemaIssue[];
@@ -112,18 +104,6 @@ type FilterSlotProps = {
   field: <K extends Extract<keyof TFilterInput, string>>(key: K) => ListFilterField<TFilterInput[K]>;
 };
 type ListViewContextSlotProps = FilterSlotProps & Pick<CollectionSlotProps<TRecord, TQuery>, "context" | "loading" | "error"> & { query: QueryValues };
-type DeleteBinding = {
-  owner: DeleteOwner;
-  key: string;
-  identity: NonNullable<ListViewActions<TRecord>["recordIdentity"]>;
-  deleteRecord: NonNullable<ListViewActions<TRecord>["deleteRecord"]>;
-};
-type DeleteOutcome = { pending: boolean; refreshing?: boolean; error?: Readonly<SubmitError> };
-
-const staleDeleteCompletionKey = Symbol();
-const identityOwnerToken = ref(0);
-watch(() => props.recordIdentity, () => { identityOwnerToken.value += 1; }, { flush: "sync" });
-
 type ListViewSurface = {
   table: TableProps<TRecord, TQuery, TContext>;
   createRoute?: RouteTarget;
@@ -131,7 +111,6 @@ type ListViewSurface = {
   updateRoute?: (record: TRecord) => RouteTarget | undefined;
   can?: ListViewActions<TRecord>["can"];
   deleteRecord?: ListViewActions<TRecord>["deleteRecord"];
-  recordIdentity?: ListViewActions<TRecord>["recordIdentity"];
 };
 
 function withCurrentQueryIfPresent(target: RouteTarget | undefined): RouteTarget | undefined {
@@ -158,7 +137,6 @@ const surface = computed<ListViewSurface>(() => {
     updateRoute: updateRoute ? (record) => withCurrentQueryIfPresent(updateRoute(record)) : undefined,
     can: props.can,
     deleteRecord: props.deleteRecord,
-    recordIdentity: props.recordIdentity,
   };
 });
 
@@ -357,9 +335,6 @@ const passthroughSlots = computed(() =>
   ),
 );
 
-const deleteOutcomes = reactive(new Map<DeleteOwner, Map<string, DeleteOutcome>>());
-
-let mounted = true;
 const columnFields = computed(() =>
   resolveDisplayFields({ entries: surface.value.table.columns, labels: surface.value.table.labels, context: surface.value.table.context, surface: "table" }),
 );
@@ -370,13 +345,6 @@ const columnPreferences = useTablePreferences(
   columnKeys,
   computed(() => surface.value.table.minColumnWidth ?? 96),
 );
-const columnSizing = ref<Record<string, number>>({
-  ...columnPreferences.sizes.value,
-});
-watch(columnPreferences.sizes, (sizes) => {
-  columnSizing.value = { ...sizes };
-});
-
 function setVisibleColumns(next: string[]) {
   const normalized = columnKeys.value.filter((key) => next.includes(key));
   const hasActions = Boolean(
@@ -389,180 +357,47 @@ function setVisibleColumns(next: string[]) {
   columnPreferences.setVisible(normalized);
 }
 
-function setColumnSizing(next: Record<string, number>) {
-  columnSizing.value = { ...next };
-  columnPreferences.setSizes(next);
-}
+const resetColumns = columnPreferences.resetColumns;
 
-function resetColumns() {
-  columnPreferences.resetColumns();
-  columnSizing.value = {};
-}
+const identityOwners = new WeakMap<NonNullable<ListViewActions<TRecord>["recordIdentity"]>, number>();
+let nextIdentityOwner = 0;
 
-function deleteBinding(record: TRecord): DeleteBinding | undefined {
-  const currentSurface = surface.value;
-  const identity = currentSurface.recordIdentity;
-  const deleteRecord = currentSurface.deleteRecord;
-  if (!identity || !deleteRecord) return undefined;
-  const owner = currentSurface.table.resource ?? identity;
+function deleteKey(record: TRecord) {
+  const identity = props.recordIdentity;
+  if (!identity || !props.deleteRecord) return undefined;
   const value = identity(record);
-  checkIdentityValue(typeof owner === "string" ? owner : "ListView", "delete", value);
-  const key = JSON.stringify(stableValue(value));
-  if (key === undefined) throw new Error("[loom][RESOURCE_IDENTITY_INVALID] ListView delete identity cannot be encoded.");
-  return { owner, key, identity, deleteRecord };
-}
-
-function deleteOutcome(binding: DeleteBinding): DeleteOutcome | undefined {
-  return deleteOutcomes.get(binding.owner)?.get(binding.key);
-}
-
-function deleteDialogKey(record: TRecord): string {
-  const binding = deleteBinding(record);
-  if (!binding) return "delete-unavailable";
-  if (typeof binding.owner === "string") return JSON.stringify(["resource", binding.owner, binding.key]);
-  return JSON.stringify(["identity", identityOwnerToken.value, binding.key]);
-}
-
-function setDeleteOutcome(binding: DeleteBinding, outcome: DeleteOutcome | undefined) {
-  const ownerOutcomes = deleteOutcomes.get(binding.owner);
-  if (!outcome) {
-    ownerOutcomes?.delete(binding.key);
-    if (ownerOutcomes?.size === 0) deleteOutcomes.delete(binding.owner);
-    return;
+  checkIdentityValue(props.table.resource ?? "ListView", "delete", value);
+  if (props.table.resource !== undefined) return JSON.stringify([props.table.resource, stableValue(value)]);
+  let owner = identityOwners.get(identity);
+  if (owner === undefined) {
+    owner = nextIdentityOwner++;
+    identityOwners.set(identity, owner);
   }
-  const nextOwnerOutcomes = ownerOutcomes ?? new Map<string, DeleteOutcome>();
-  if (!ownerOutcomes) deleteOutcomes.set(binding.owner, nextOwnerOutcomes);
-  nextOwnerOutcomes.set(binding.key, outcome);
+  return JSON.stringify([owner, stableValue(value)]);
 }
 
-function ownsDeleteOutcome(binding: DeleteBinding, outcome: DeleteOutcome): boolean {
-  const current = deleteOutcome(binding);
-  return current !== undefined && toRaw(current) === outcome;
-}
+const deleteAction = useDeleteAction({
+  view: "list",
+  scope: [() => props.table.resource, () => props.recordIdentity],
+  key: deleteKey,
+  action: () => props.deleteRecord,
+  readReady: () => tableRef.value?.readReady ?? false,
+});
 
-function getDeleteState(record: TRecord): ListViewDeleteState {
-  const binding = deleteBinding(record);
-  const outcome = binding ? deleteOutcome(binding) : undefined;
-  const error = outcome?.error;
+function rowActionBindings(record: TRecord) {
+  const { can, detailRoute, updateRoute } = surface.value;
+  const canDelete = can?.("delete", record) ?? false;
+  const key = canDelete ? deleteKey(record) : undefined;
   return {
-    disabled: Boolean(outcome?.pending || outcome?.error),
-    pending: Boolean(outcome?.pending),
-    ...(error ? { error } : {}),
-    ...(outcome?.refreshing ? { refreshing: true } : {}),
-    ...(binding && error && error instanceof WriteRefreshError ? { refresh: () => refreshDelete(binding, error) } : {}),
+    record,
+    can,
+    detailTarget: detailRoute && (can?.("detail", record) ?? true) ? detailRoute(record) : undefined,
+    updateTarget: updateRoute && (can?.("update", record) ?? true) ? updateRoute(record) : undefined,
+    canDelete,
+    deleteKey: key,
+    deleteState: deleteAction.state(key),
   };
 }
-
-function deleteRecoveryIsCurrent(binding: DeleteBinding, error: Readonly<SubmitError>): boolean {
-  const outcome = deleteOutcome(binding);
-  const current = surface.value;
-  return mounted
-    && current.recordIdentity === binding.identity
-    && (current.table.resource ?? current.recordIdentity) === binding.owner
-    && outcome?.error === error;
-}
-
-async function refreshDelete(binding: DeleteBinding, error: Readonly<SubmitError>): Promise<void> {
-  if (!(error instanceof WriteRefreshError)) return;
-  const outcome = deleteOutcome(binding);
-  if (!deleteRecoveryIsCurrent(binding, error) || outcome?.refreshing || outcome?.pending) return;
-  setDeleteOutcome(binding, { pending: false, refreshing: true, error });
-  try {
-    await error.refresh();
-    if (deleteRecoveryIsCurrent(binding, error)) setDeleteOutcome(binding, undefined);
-    else resetDeleteRecovery(binding, error);
-  } catch (recoveryError) {
-    const currentRead = tableRef.value;
-    if (isCancelledError(recoveryError) && deleteRecoveryIsCurrent(binding, error) && currentRead?.readReady) {
-      setDeleteOutcome(binding, undefined);
-      return;
-    }
-    if (resetDeleteRecovery(binding, error) && deleteBindingIsCurrent(binding) && !isCancelledError(recoveryError)) {
-      toast.warning("Changes saved. Could not refresh the data.");
-    }
-  }
-}
-
-function resetDeleteRecovery(binding: DeleteBinding, error: Readonly<SubmitError>): boolean {
-  const outcome = deleteOutcome(binding);
-  if (!mounted || outcome?.error !== error) return false;
-  setDeleteOutcome(binding, { pending: false, refreshing: false, error });
-  return true;
-}
-
-function deleteBindingIsCurrent(binding: DeleteBinding): boolean {
-  const current = surface.value;
-  return mounted
-    && current.recordIdentity === binding.identity
-    && current.deleteRecord === binding.deleteRecord
-    && (current.table.resource ?? current.recordIdentity) === binding.owner;
-}
-
-function staleDeleteCompletion(): Error {
-  const error = new Error("Delete completed after the list changed.");
-  Object.defineProperty(error, staleDeleteCompletionKey, { value: true });
-  return error;
-}
-
-function isStaleDeleteCompletion(error: unknown): boolean {
-  return typeof error === "object" && error !== null && Reflect.get(error, staleDeleteCompletionKey) === true;
-}
-
-async function performDelete(record: TRecord, binding: DeleteBinding): Promise<unknown> {
-  const existing = deleteOutcome(binding);
-  if (existing?.error) throw existing.error;
-  if (existing?.pending) throw new Error("A delete request is already in progress.");
-  const pendingOutcome: DeleteOutcome = { pending: true };
-  setDeleteOutcome(binding, pendingOutcome);
-  try {
-    const result = await binding.deleteRecord(record);
-    if (!mounted || !ownsDeleteOutcome(binding, pendingOutcome)) throw staleDeleteCompletion();
-    setDeleteOutcome(binding, undefined);
-    if (!deleteBindingIsCurrent(binding)) throw staleDeleteCompletion();
-    return result;
-  } catch (error) {
-    if (isStaleDeleteCompletion(error)) throw error;
-    const normalized = normalizeWriteError(error, adapters.data.normalizeError);
-    const ownsPendingOutcome = ownsDeleteOutcome(binding, pendingOutcome);
-    if (mounted && ownsPendingOutcome) {
-      setDeleteOutcome(binding, normalized.postWrite
-        ? { pending: false, error: Object.freeze(normalized) }
-        : undefined);
-    }
-    if (!mounted || !deleteBindingIsCurrent(binding) || !ownsPendingOutcome) throw staleDeleteCompletion();
-    throw normalized;
-  }
-}
-
-async function guardedDelete(record: TRecord): Promise<unknown> {
-  const binding = deleteBinding(record);
-  if (!binding) throw new Error("ListView has no delete action.");
-  return performDelete(record, binding);
-}
-
-async function remove(record: TRecord, close: () => void) {
-  const binding = deleteBinding(record);
-  if (!binding) return;
-  const outcome = deleteOutcome(binding);
-  if (outcome?.pending || outcome?.error) return;
-  try {
-    await performDelete(record, binding);
-    if (!deleteBindingIsCurrent(binding)) return;
-    close();
-    toast.success("Record deleted.");
-  } catch (error) {
-    if (isStaleDeleteCompletion(error) || !deleteBindingIsCurrent(binding)) return;
-    const normalized = normalizeWriteError(error, adapters.data.normalizeError);
-    if (normalized instanceof WriteRefreshError) {
-      close();
-      toast.warning("Changes saved. Could not refresh the data.");
-    } else if (!normalized.postWrite) toast.error(normalized.message);
-  }
-}
-
-onBeforeUnmount(() => {
-  mounted = false;
-});
 
 const exportConfiguration = computed(() => {
   const configuration = typeof props.export === 'object' ? props.export : {};
@@ -579,7 +414,7 @@ const exportState = useExport({
   async prepare(signal) {
     const source = surface.value.table;
     const patch = exportConfiguration.value.table;
-    const configuration = inheritExportConfiguration(source, patch);
+    const configuration = mergeReportConfiguration(source, patch);
     if (patch?.load && patch.load !== source.load && !source.sourceGuard) throw new Error('[loom] Export loader must be installed on the effective view source so its access and scope guards are preserved.');
     const changesQuery = patch?.query && Object.entries(patch.query).some(([key, value]) => JSON.stringify(stableValue(value)) !== JSON.stringify(stableValue(Reflect.get(currentQuery.value, key))));
     const changesData = patch?.data !== undefined && patch.data !== source.data;
@@ -596,11 +431,11 @@ const exportState = useExport({
       signal.throwIfAborted();
       exportData = Array.isArray(loaded) ? loaded : loaded.data;
     }
-    const rows = await collectExportRows({ data: exportData ?? (patch?.load ? undefined : patch?.data ?? source.data), load: patch?.load ?? source.load, sourceGuard, pageSize: exportConfiguration.value.pageSize ?? configuration.defaultPageSize ?? (typeof currentQuery.value.limit === 'number' ? currentQuery.value.limit : undefined), querySchema: configuration.querySchema, query, searchParameters: { ...patch?.searchParameters, ...source.searchParameters }, signal });
+    const rows = await collectExportRows({ data: exportData ?? (patch?.load ? undefined : patch?.data ?? source.data), load: patch?.load ?? source.load, sourceGuard, pageSize: exportConfiguration.value.pageSize ?? configuration.defaultPageSize ?? (typeof currentQuery.value.limit === 'number' ? currentQuery.value.limit : undefined), querySchema: configuration.querySchema, recordIdentity: exportConfiguration.value.recordIdentity ?? props.recordIdentity ?? (typeof source.rowKey === 'function' ? source.rowKey : undefined), identityKey: typeof source.rowKey === 'string' ? source.rowKey : undefined, query, searchParameters: { ...patch?.searchParameters, ...source.searchParameters }, signal });
     const context = configuration.context ?? ({} as TContext);
     const fields = resolveExportFields<TRecord, TContext>({ entries: configuration.columns, labels: configuration.labels, context, surface: 'table' }).filter(field => patch?.columns !== undefined || columnPreferences.visibleKeys.value.includes(field.key));
     if (!fields.length) throw new Error('[loom] Export requires one visible column.');
-    return createExportSnapshot({ sheetName: (exportConfiguration.value.sheetName ?? 'Data').slice(0, 31), mapValue: exportConfiguration.value.mapValue, kind: 'table', title: exportConfiguration.value.title ?? props.title, rows, context, config: configuration, fields: () => fields });
+    return createExportSnapshot({ sheetName: (exportConfiguration.value.sheetName ?? uiDefaults.exportWorksheetLabel).slice(0, 31), mapValue: exportConfiguration.value.mapValue, kind: 'table', title: exportConfiguration.value.title ?? props.title, rows, context, config: configuration, fields: () => fields });
   },
 });
 const exportControls = exportState.controls;
@@ -626,24 +461,24 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
   detailRoute: surface.value.detailRoute,
   updateRoute: surface.value.updateRoute,
   can: surface.value.can,
-  deleteRecord: surface.value.deleteRecord ? guardedDelete : undefined,
-  deleteState: getDeleteState,
+  deleteRecord: surface.value.deleteRecord ? deleteAction.run : undefined,
+  deleteState: (record) => deleteAction.state(deleteKey(record)),
 }));
 </script>
 
 <template>
   <section class="is-list-view flex flex-col gap-2">
-    <DefineRowActions v-slot="{ record }">
+    <DefineRowActions v-slot="{ record, can, detailTarget, updateTarget, canDelete, deleteKey, deleteState }">
       <div
         class="flex items-center justify-end gap-1"
         aria-label="Row actions"
       >
-        <template v-if="surface.detailRoute?.(record) && (surface.can?.('detail', record) ?? true)">
-          <slot name="row-actions-view" v-bind="{ record, can: surface.can, target: surface.detailRoute(record)! }">
+        <template v-if="detailTarget">
+          <slot name="row-actions-view" v-bind="{ record, can, target: detailTarget }">
             <RouterLink
               v-slot="{ href, navigate }"
               custom
-              :to="surface.detailRoute(record)! as RouteLocationRaw"
+              :to="detailTarget as RouteLocationRaw"
             >
               <IconButton
                 variant="standard"
@@ -656,12 +491,12 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
             </RouterLink>
           </slot>
         </template>
-        <template v-if="surface.updateRoute?.(record) && (surface.can?.('update', record) ?? true)">
-          <slot name="row-actions-edit" v-bind="{ record, can: surface.can, target: surface.updateRoute(record)! }">
+        <template v-if="updateTarget">
+          <slot name="row-actions-edit" v-bind="{ record, can, target: updateTarget }">
             <RouterLink
               v-slot="{ href, navigate }"
               custom
-              :to="surface.updateRoute(record)! as RouteLocationRaw"
+              :to="updateTarget as RouteLocationRaw"
             >
               <IconButton
                 variant="standard"
@@ -674,25 +509,25 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
             </RouterLink>
           </slot>
         </template>
-        <template v-if="surface.can?.('delete', record)">
+        <template v-if="canDelete">
           <slot
             name="row-actions-delete"
-            v-bind="{ record, can: surface.can, deleteRecord: customActions.deleteRecord, deleteState: getDeleteState(record) }"
+            v-bind="{ record, can, deleteRecord: customActions.deleteRecord, deleteState }"
           >
-            <div v-if="getDeleteState(record).error" role="alert" class="max-w-64 whitespace-normal text-xs text-error">
-              <p v-if="getDeleteState(record).error instanceof WriteRefreshError">Changes saved. The record list could not be refreshed.</p>
+            <div v-if="deleteState.error" role="alert" class="max-w-64 whitespace-normal text-xs text-error">
+              <p v-if="deleteState.error instanceof WriteRefreshError">Changes saved. The record list could not be refreshed.</p>
               <p v-else>The delete may have completed. Check the record before trying again.</p>
-              <p>{{ getDeleteState(record).error?.message }}</p>
+              <p>{{ deleteState.error?.message }}</p>
               <Button
-                v-if="getDeleteState(record).refresh"
+                v-if="deleteState.refresh"
                 type="button"
                 variant="text"
                 class="min-w-0 px-2"
-                :disabled="getDeleteState(record).refreshing"
-                @click.stop="getDeleteState(record).refresh?.()"
+                :disabled="deleteState.refreshing"
+                @click.stop="deleteState.refresh?.()"
               >Retry refresh</Button>
             </div>
-            <Dialog v-if="surface.deleteRecord" :key="deleteDialogKey(record)" v-slot="{ close }">
+            <Dialog v-if="deleteKey !== undefined" :key="JSON.stringify([deleteAction.revision.value, deleteKey])" :open="deleteAction.openKey.value === deleteKey" @update:open="deleteAction.setOpen(deleteKey, $event)">
               <DialogTrigger as-child>
                 <IconButton
                   variant="standard"
@@ -713,14 +548,14 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
                     <Button
                       type="button"
                       variant="text"
-                      :disabled="getDeleteState(record).pending"
-                      @click="close()"
+                      :disabled="deleteState.pending"
+                      @click="deleteAction.setOpen(deleteKey, false)"
                     >Cancel</Button>
                     <Button
                       type="button"
                       tone="error"
-                      :disabled="getDeleteState(record).disabled"
-                      @click="remove(record, close)"
+                      :disabled="deleteState.disabled"
+                      @click="deleteAction.confirm(record, deleteKey)"
                     >Delete</Button>
                   </div>
                 </DialogFooter>
@@ -865,12 +700,11 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
           <Table
             ref="tableRef"
             v-bind="tableBindings"
-            :namespace="surface.table.namespace ?? 'table'"
             :visible-columns="columnPreferences.visibleKeys.value"
-            :column-sizing="columnSizing"
+            :column-sizing="columnPreferences.sizes.value"
             @update:query="onTableQuery"
             @update:visible-columns="setVisibleColumns"
-            @update:column-sizing="setColumnSizing"
+            @update:column-sizing="columnPreferences.setSizes"
             @row-reorder="rowReorder"
           >
             <template v-if="$slots.collection" #collection="collection">
@@ -906,5 +740,5 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
       </footer>
     </component>
   </section>
-  <ExportPreview v-model="exportState.open.value" v-model:target="exportState.target.value" :snapshot="exportState.snapshot.value" :document-target="exportState.documentTarget.value" :configuration="exportState.configuration.value" :controls="exportControls" :output-formats="['xlsx']" @error="exportState.reportError" />
+  <ExportPreview v-model="exportState.open.value" v-model:target="exportState.target.value" :snapshot="exportState.snapshot.value" :configuration="exportState.configuration.value" :controls="exportControls" :output-formats="['xlsx']" @error="exportState.reportError" />
 </template>

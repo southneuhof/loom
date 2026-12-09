@@ -4,7 +4,7 @@ type DisplaySurface = 'table' | 'detail'
 type InvalidDisplayOption = (surface: DisplaySurface, key: string, member: string, expected: string) => never
 
 const tableMembers = new Set(['label', 'read', 'renderer', 'props', 'format', 'cell', 'sortable', 'sortKey', 'align', 'class', 'headerClass'])
-const detailMembers = new Set(['label', 'read', 'renderer', 'props', 'format', 'emphasis', 'span'])
+const detailMembers = new Set(['label', 'read', 'renderer', 'props', 'format', 'emphasis'])
 export const cellDisplayMembers = new Set(['read', 'renderer', 'props', 'format'])
 const reservedProps = new Set([
   'value',
@@ -129,9 +129,6 @@ export function assertDisplayEntry(
   } else {
     if ('emphasis' in entry && !['strong', 'muted'].includes(String(entry.emphasis))) {
       invalidOption(surface, key, 'emphasis', 'strong or muted')
-    }
-    if ('span' in entry && (typeof entry.span !== 'number' || !Number.isInteger(entry.span) || entry.span < 1)) {
-      invalidOption(surface, key, 'span', 'a positive integer')
     }
   }
 }

@@ -1,14 +1,4 @@
-/**
- * `Table`, `Detail`, and `Form` are resource-agnostic: they own data and field
- * orchestration only. Cards, headings, toolbars, and page actions belong
- * to the view shells (plan 005). Form owns draft state, rendering, validation,
- * and submission — it never learns whether it creates or updates.
- *
- * `data` and `load` are alternatives: `data` means the caller controls the
- * data, `load` means the component owns loading. Supplying both is a
- * development error reported at runtime.
- */
-
+import type { VNodeChild } from 'vue'
 import type { CollectionLoadContext, Load, RecordIdentity, RecordLoadContext } from './load'
 import type { RawSchema } from './schema'
 import type { CollectionMeta, CollectionResult, RecordResult } from './results'
@@ -18,12 +8,8 @@ import type { TableColumnEntry, TableDefinition } from './tables'
 import type { SubmitError } from './results'
 import type { SourceGuard } from '../resources/sourceGuard'
 
-interface CollectionOptions<TQuery extends object> {
-  meta?: CollectionMeta
-  searchParameters?: Record<string, unknown>
-  resource?: string
+interface CollectionQueryOptions<TQuery extends object> {
   namespace?: QueryNamespace
-  query?: TQuery
   querySchema?: RawSchema<object, TQuery>
   pagination?: 'auto' | 'always' | false
   pageSizeOptions?: readonly number[]
@@ -31,11 +17,18 @@ interface CollectionOptions<TQuery extends object> {
   reorderable?: boolean
 }
 
+interface CollectionOptions<TQuery extends object> extends CollectionQueryOptions<TQuery> {
+  meta?: CollectionMeta
+  searchParameters?: Record<string, unknown>
+  resource?: string
+  query?: TQuery
+}
+
 type CollectionSource<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
   | { data: TRecord[]; load?: never }
   | { load: Load<CollectionLoadContext<TQuery>, CollectionResult<TRecord>>; data?: never }
 
-export type CollectionProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> = CollectionOptions<TQuery> & CollectionSource<TRecord, TQuery> & { sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>> }
+export type CollectionSourceOptions<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> = CollectionOptions<TQuery> & CollectionSource<TRecord, TQuery> & { sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>> }
 
 export interface CollectionSlotProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> {
   records: TRecord[]
@@ -50,13 +43,12 @@ export interface CollectionSlotProps<TRecord extends object = Record<string, unk
   updateQuery: (patch: QueryValues) => void
 }
 
-interface TableOptions<
+interface TablePresentationOptions<
   TRecord extends object = Record<string, unknown>,
   TQuery extends object = Record<string, unknown>,
   TContext extends object = Readonly<Record<string, unknown>>,
-> extends CollectionOptions<TQuery>, TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext> {
+> extends CollectionQueryOptions<TQuery>, TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext> {
   density?: 'comfortable' | 'compact'
-  sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>>
   /** Minimum resizable width in pixels. */
   minColumnWidth?: number
   /**
@@ -70,13 +62,14 @@ interface TableOptions<
   /** Controlled data-column widths in pixels. */
   columnSizing?: Readonly<Record<string, number>>
   rowKey?: string | ((record: TRecord) => string | number)
+  footerRows?: readonly TableFooterRow[]
 }
 
 export type TableProps<
   TRecord extends object = Record<string, unknown>,
   TQuery extends object = Record<string, unknown>,
   TContext extends object = Readonly<Record<string, unknown>>,
-> = TableOptions<TRecord, TQuery, TContext> & CollectionSource<TRecord, TQuery>
+> = TablePresentationOptions<TRecord, TQuery, TContext> & CollectionSourceOptions<TRecord, TQuery>
 
 export interface TreeRowContext {
   key: string
@@ -98,11 +91,33 @@ export type TreePresentationOptions<TRecord extends object> = {
   treeColumn: string
 } & TreeExpansionOptions
 
-export type TreeTableProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = Omit<TableOptions<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> &
-  CollectionSource<TRecord, TQuery> &
-  TreePresentationOptions<TRecord>
+export interface TableFooterCell {
+  text?: string | number
+  render?: () => VNodeChild
+  colSpan?: number
+  align?: 'start' | 'center' | 'end'
+  class?: string
+}
 
-export interface TableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends Omit<TableOptions<TRecord, TQuery, TContext>, 'query'> {
+export type TableFooterRow<TColumnKey extends string = string> = { key: string | number; class?: string } & (
+  | { cells: Readonly<Partial<Record<TColumnKey, TableFooterCell>>>; fullWidth?: never }
+  | { cells?: never; fullWidth: Omit<TableFooterCell, 'colSpan'> }
+)
+
+export interface TreeRowScope<TRecord extends object> {
+  record: TRecord
+  index: number
+  tree: TreeRowContext
+}
+
+export type SubtreeFooterRows<TRecord extends object> = (scope: TreeRowScope<TRecord>) => readonly TableFooterRow[] | undefined
+
+export type TreeTableProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
+  Omit<TableProps<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> &
+  CollectionSource<TRecord, TQuery> &
+  TreePresentationOptions<TRecord> & { subtreeFooterRows?: SubtreeFooterRows<TRecord> }
+
+export interface TableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends TablePresentationOptions<TRecord, TQuery, TContext> {
   records: TRecord[]
   meta?: CollectionMeta
   /** Query-specific auxiliary data returned with the cached collection. */
@@ -121,7 +136,7 @@ export type TreeTableContentProps<TRecord extends object = Record<string, unknow
   TableContentProps<TRecord, TQuery, TContext>,
   'reorderable' | 'rowKey'
 > &
-  TreePresentationOptions<TRecord>
+  TreePresentationOptions<TRecord> & { subtreeFooterRows?: SubtreeFooterRows<TRecord> }
 
 export interface RowReorderPayload<TRecord extends object = Record<string, unknown>> {
   rows: TRecord[]

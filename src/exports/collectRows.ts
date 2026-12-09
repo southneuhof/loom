@@ -1,7 +1,8 @@
 import type { RawSchema } from '../contracts/schema'
+import { stableValue } from '../query/keys'
 import { createSchemaRuntime } from '../schemas/schemaRuntime'
 import type { SourceGuard } from '../resources/sourceGuard'
-import type { CollectionLoadContext, CollectionResult, MaybePromise } from '../contracts'
+import type { CollectionLoadContext, CollectionResult, MaybePromise, RecordIdentity } from '../contracts'
 
 export interface ExportCollection<TRecord extends object, TQuery extends object> {
   sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>>
@@ -12,6 +13,8 @@ export interface ExportCollection<TRecord extends object, TQuery extends object>
   signal?: AbortSignal
   pageSize?: number
   querySchema?: RawSchema<object, TQuery>
+  recordIdentity?: (record: TRecord) => RecordIdentity | bigint
+  identityKey?: string
 }
 
 export async function collectExportRows<TRecord extends object, TQuery extends object>(source: ExportCollection<TRecord, TQuery>): Promise<TRecord[]> {
@@ -29,12 +32,20 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
   if (source.pageSize !== undefined && (!Number.isInteger(source.pageSize) || source.pageSize <= 0)) throw new Error('[loom] Export pageSize must be a positive integer.')
   const limit = source.pageSize ?? (typeof currentLimit === 'number' && Number.isInteger(currentLimit) && currentLimit > 0 ? currentLimit : 500)
   const rows: TRecord[] = []
-  const seen = new Set<string>()
+  const runtime = source.querySchema && createSchemaRuntime(source.querySchema)
+  const seen = new Set<string | TRecord>()
+  function identity(record: TRecord): string | TRecord {
+    const value: unknown = source.recordIdentity?.(record) ?? Reflect.get(record, source.identityKey ?? 'id')
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint') return JSON.stringify([typeof value, String(value)])
+    if (source.recordIdentity && value != null) return `composite:${JSON.stringify(stableValue(value))}`
+    return record
+  }
   for (let page = 1; page <= 10_000; page++) {
     source.signal?.throwIfAborted()
     let pageQuery = { ...query, page, limit } as TQuery
-    if (source.querySchema) {
-      const parsed = await createSchemaRuntime(source.querySchema).parseAsync(pageQuery)
+    if (runtime) {
+      const parsed = await runtime.parseAsync(pageQuery)
+      source.signal?.throwIfAborted()
       if (!parsed.success) throw new Error('[loom] Export query does not match querySchema.')
       pageQuery = { page, limit, ...parsed.data } as TQuery
     }
@@ -48,9 +59,13 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
       if ((result.meta?.total !== undefined && rows.length < result.meta.total) || (result.meta?.totalPage !== undefined && page < result.meta.totalPage)) throw new Error('[loom] Export collection is incomplete.')
       return rows
     }
-    const signature = JSON.stringify(batch)
-    if (seen.has(signature)) throw new Error('[loom] Export loader repeated a page.')
-    seen.add(signature)
+    if (result.meta?.page !== undefined && result.meta.page !== page) throw new Error('[loom] Export loader returned an unexpected page.')
+    const identities = new Set(batch.map(identity))
+    if ([...identities].every((key) => seen.has(key))) throw new Error('[loom] Export loader repeated a page.')
+    for (const key of identities) {
+      if (seen.has(key)) throw new Error('[loom] Export loader returned records from an earlier page.')
+      seen.add(key)
+    }
     rows.push(...batch)
     if (result.meta?.totalPage !== undefined && page >= result.meta.totalPage) {
       if (result.meta.total !== undefined && rows.length < result.meta.total) throw new Error('[loom] Export collection is incomplete.')

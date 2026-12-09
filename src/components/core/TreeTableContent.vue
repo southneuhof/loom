@@ -8,7 +8,6 @@ import { buildTreeTableIndex, useTreeTableState } from './useTreeTableState'
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<TreeTableContentProps<TRecord, TQuery, TContext>>(), {
-  searchParameters: () => ({}),
   pagination: false,
   pageSizeOptions: () => [10, 25, 50, 100],
   defaultPageSize: 10,
@@ -35,8 +34,6 @@ defineSlots<{
   empty?: () => unknown
   'row-prefix'?: (scope: RowScope) => unknown
   'row-actions'?: (scope: RowScope) => unknown
-  footer?: () => unknown
-  'subtree-footer'?: (scope: RowScope) => unknown
   'pagination-summary'?: (scope: { start: number; end: number; total?: number; query: QueryValues }) => unknown
   'page-size-control'?: (scope: { options: number[]; limit: number; setPageSize: (value: unknown) => void }) => unknown
   [name: `cell:${string}`]: (scope: CellScope) => unknown
@@ -44,7 +41,6 @@ defineSlots<{
 
 const slots = useSlots()
 const attrs = useAttrs()
-const forwardedSlotNames = computed(() => Object.keys(slots).filter((name) => name !== 'collection'))
 const state = useTreeTableState(props)
 
 function optionError(detail: string): never {
@@ -111,59 +107,24 @@ function reveal(keys: readonly string[]) {
   updateExpandedKeys([...next])
 }
 
-function updateQuery(patch: QueryValues) {
-  emit('update:query', patch)
-}
-
-function rowClick(record: TRecord, index: number) {
-  emit('row-click', record, index)
-}
-
-function rowReorder(payload: RowReorderPayload<TRecord>) {
-  emit('row-reorder', payload)
-}
+const content = computed(() => {
+  const { children: _children, treeColumn: _column, expandedKeys: _expanded, defaultExpandedKeys: _default, ...presentation } = props
+  return { ...presentation, rowKey: treeIndex.value.keyFor, hierarchy: hierarchy.value }
+})
 
 defineExpose({ expandAll, collapseAll, reveal })
 </script>
 
 <template>
   <TableContent
-    :schema="props.schema"
-    :query-schema="props.querySchema"
-    :columns="props.columns"
-    :labels="props.labels"
-    :context="props.context"
-    :result-context="props.resultContext"
-    :records="props.records"
-    :meta="props.meta"
-    :loading="props.loading"
-    :error="props.error"
-    :empty="props.empty"
-    :query="props.query"
-    :refresh="props.refresh"
-    :update-query="props.updateQuery"
-    :search-parameters="props.searchParameters"
-    :namespace="props.namespace"
-    :density="props.density"
-    :pagination="props.pagination"
-    :page-size-options="props.pageSizeOptions"
-    :default-page-size="props.defaultPageSize"
-    :min-column-width="props.minColumnWidth"
-    :max-column-width="props.maxColumnWidth"
-    :visible-columns="props.visibleColumns"
-    :column-sizing="props.columnSizing"
-    :row-key="treeIndex.keyFor"
-    :hierarchy="hierarchy"
-    @update:query="updateQuery"
+    v-bind="content"
+    @update:query="emit('update:query', $event)"
     @update:visible-columns="emit('update:visibleColumns', $event)"
     @update:column-sizing="emit('update:columnSizing', $event)"
-    @row-click="rowClick"
-    @row-reorder="rowReorder"
+    @row-click="(record, index) => emit('row-click', record, index)"
+    @row-reorder="emit('row-reorder', $event)"
   >
-    <template v-if="$slots.collection" #collection="scope">
-      <slot name="collection" v-bind="scope" />
-    </template>
-    <template v-for="name in forwardedSlotNames" :key="name" #[name]="scope">
+    <template v-for="name in Object.keys(slots)" :key="name" #[name]="scope">
       <slot :name="name" v-bind="scope ?? {}" />
     </template>
   </TableContent>

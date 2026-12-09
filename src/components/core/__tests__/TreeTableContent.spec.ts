@@ -61,6 +61,24 @@ describe('TreeTableContent', () => {
     view.unmount()
   })
 
+  it('spans all rendered columns for a full-width footer on a loaded tree', async () => {
+    const view = mountCore(TreeTableContent, {
+      ...contentProps,
+      footerRows: [{ key: 'total', fullWidth: { text: 'Tree total' } }],
+    }, {
+      slots: {
+        'row-prefix': () => h('span', 'Prefix'),
+        'row-actions': () => h('button', 'Open'),
+      },
+    })
+    await flush()
+
+    const footer = view.find<HTMLTableCellElement>('tfoot td')
+    expect(footer?.colSpan).toBe(3)
+    expect(footer?.textContent).toBe('Tree total')
+    view.unmount()
+  })
+
   it('does not accept loader or source attributes', () => {
     expect(() => mountCore(TreeTableContent, { ...contentProps, load: vi.fn() })).toThrow(
       '[loom][SURFACE_OPTION_INVALID] TreeTable content accepts loaded records and cannot receive data, load, or resourceLoader.'

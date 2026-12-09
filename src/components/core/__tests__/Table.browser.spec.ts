@@ -74,6 +74,35 @@ afterEach(async () => {
 })
 
 describe('Table browser interactions', () => {
+  it('aligns a keyed footer with the same cells as a draggable row', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () => h(Table, {
+        schema: z.object({ name: z.string(), status: z.string() }),
+        columns: { name: { label: 'Name' }, status: { label: 'Status', align: 'end' } },
+        data: [{ name: 'First', status: 'open' }],
+        reorderable: true,
+        rowKey: 'name',
+        footerRows: [{ key: 'total', cells: { status: { text: 'One open' }, name: { text: 'Total' } } }],
+      }, {
+        'row-prefix': () => h('span', 'Select'),
+        'row-actions': () => h('button', 'Open'),
+      }),
+    })
+    app.use(FrameworkPlugin)
+    app.mount(host)
+    apps.push(app)
+    await frame()
+
+    const row = host.querySelector<HTMLTableRowElement>('tbody tr[data-draggable]')
+    const footer = host.querySelector<HTMLTableRowElement>('tfoot tr')
+    expect(Array.from(row?.cells ?? [], (cell) => cell.textContent)).toEqual(['Select', 'First', 'open', 'Open'])
+    expect(Array.from(footer?.cells ?? [], (cell) => cell.textContent)).toEqual(['', 'Total', 'One open', ''])
+    expect(footer?.cells[2].getBoundingClientRect().left).toBe(row?.cells[2].getBoundingClientRect().left)
+    expect(footer?.cells[2].style.textAlign).toBe('end')
+  })
+
   it('resizes from physical header geometry and commits once on mouseup', async () => {
     const { host, commits } = mount({ controlled: true })
     await frame()
