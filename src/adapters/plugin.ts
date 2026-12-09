@@ -19,9 +19,7 @@ export type FrameworkPluginOptions = (
   | { runtime?: never; adapters?: FrameworkAdaptersInput; queryClient?: QueryClient }
 ) & {
   readiness?: ReturnType<typeof createPageReadiness>
-  /** Project renderer implementations, registered per surface. */
   renderers?: RendererRegistriesInput
-  /** App-level chrome defaults for view shells. */
   uiDefaults?: FrameworkUiDefaultsInput
 }
 

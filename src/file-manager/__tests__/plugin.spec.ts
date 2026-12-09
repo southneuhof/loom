@@ -29,14 +29,25 @@ describe('FileManagerPlugin', () => {
   })
 
   it('provides app-scoped configuration', () => {
-    let provider: ReturnType<typeof useFileManager> | undefined
-    const App = defineComponent({ setup() { provider = useFileManager(); return () => h('div') } })
-    const app = createApp(App)
-    app.use(FrameworkPlugin, {})
-    app.use(FileManagerPlugin, options)
-    app.mount(document.createElement('div'))
-    expect(provider?.root).toBe('opaque-root')
-    app.unmount()
+    const App = defineComponent({
+      setup() {
+        const provider = useFileManager()
+        return () => h('div', provider.root)
+      },
+    })
+    const first = createApp(App).use(FrameworkPlugin, {}).use(FileManagerPlugin, options)
+    const second = createApp(App).use(FrameworkPlugin, {}).use(FileManagerPlugin, { ...options, root: 'second-root' })
+    const firstHost = document.createElement('div')
+    const secondHost = document.createElement('div')
+    first.mount(firstHost)
+    second.mount(secondHost)
+    try {
+      expect(firstHost.textContent).toBe('opaque-root')
+      expect(secondHost.textContent).toBe('second-root')
+    } finally {
+      second.unmount()
+      first.unmount()
+    }
   })
 
   it('supports absence through optional injection', () => {

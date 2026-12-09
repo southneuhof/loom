@@ -3,7 +3,6 @@ import { coerceQueryValues, useNamespacedQuery } from '../namespace'
 import type { QueryLocationAdapter, QueryValues } from '../../contracts'
 import { flush, withApp } from './harness'
 
-/** Stands in for the application's router-backed adapter, dotted keys included. */
 function createUrlAdapter(initial: Record<string, string> = {}) {
   const url = new Map(Object.entries(initial))
   const listeners = new Set<{ namespace: string; onChange: (values: QueryValues) => void }>()
@@ -46,7 +45,6 @@ function createUrlAdapter(initial: Record<string, string> = {}) {
     adapter,
     entries: () => Object.fromEntries(url),
     writes: () => history.length - 1,
-    /** Simulates browser back/forward and unrelated external navigation. */
     restore: (entry: Record<string, string>) => {
       url.clear()
       for (const [key, value] of Object.entries(entry)) url.set(key, value)

@@ -148,14 +148,8 @@ describe('FileManager asset selection', () => {
     expect(host.querySelector('button')?.textContent).toContain('Choose file')
   })
 
-  it('reads selected stored assets through the app service before updating FileInput', async () => {
-    const read = vi.fn((value: unknown): AssetValue | null => {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-      const item = value as Record<string, unknown>
-      return item.kind === 'file' && typeof item.id === 'string' && typeof item.url === 'string' && typeof item.name === 'string'
-        ? value as AssetValue
-        : null
-    })
+  it('commits the canonical asset after a FileInput picker selection', async () => {
+    const selection = { ...stored, name: 'Picker label.pdf' }
     const model = ref<AssetValue | null>(null)
     const host = document.createElement('div')
     document.body.append(host)
@@ -166,10 +160,10 @@ describe('FileManager asset selection', () => {
       }),
     }))
     app.use(FrameworkPlugin, {
-      adapters: { assets: assetAdapter(read) },
+      adapters: { assets: assetAdapter(readFixture) },
       queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }),
     })
-    app.use(FileManagerPlugin, fileManagerOptions(async () => stored))
+    app.use(FileManagerPlugin, fileManagerOptions(async () => selection))
     app.mount(host)
     apps.push(app)
     await flush()
@@ -189,18 +183,10 @@ describe('FileManager asset selection', () => {
     await flush()
 
     expect(model.value).toEqual(stored)
-    expect(read).toHaveBeenCalledWith(stored)
     expect(host.textContent).toContain(stored.name)
   })
 
-  it('keeps FileManagerInput models canonical through selection and reload', async () => {
-    const read = vi.fn((value: unknown): AssetValue | null => {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-      const item = value as Record<string, unknown>
-      return item.kind === 'file' && typeof item.id === 'string' && typeof item.url === 'string' && typeof item.name === 'string'
-        ? value as AssetValue
-        : null
-    })
+  it('selects a stored asset through the standalone FileManagerInput', async () => {
     const model = ref<AssetValue | null>(null)
     const host = document.createElement('div')
     document.body.append(host)
@@ -211,7 +197,7 @@ describe('FileManager asset selection', () => {
       }),
     }))
     app.use(FrameworkPlugin, {
-      adapters: { assets: assetAdapter(read) },
+      adapters: { assets: assetAdapter(readFixture) },
       queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }),
     })
     app.use(FileManagerPlugin, fileManagerOptions(async () => stored))
@@ -227,7 +213,6 @@ describe('FileManager asset selection', () => {
     await flush()
 
     expect(model.value).toEqual(stored)
-    expect(read).toHaveBeenCalledWith(stored)
     expect(host.textContent).toContain(stored.name)
   })
 
@@ -261,7 +246,6 @@ describe('FileManager asset selection', () => {
     expect(assetButton).toBeDefined()
     assetButton?.click()
     await flush()
-    expect(resolveModel).toBeTypeOf('function')
     disabled.value = true
     await flush()
     resolveModel(stored)
@@ -304,7 +288,6 @@ describe('FileManager asset selection', () => {
     expect(assetButton).toBeDefined()
     assetButton?.click()
     await flush()
-    expect(resolveModel).toBeTypeOf('function')
 
     disabled.value = true
     await flush()

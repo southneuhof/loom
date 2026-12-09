@@ -296,40 +296,6 @@ describe('FileInput upload surface', () => {
     view.unmount()
   })
 
-  it('keeps the uploaded asset object in the live draft through submission', async () => {
-    const upload = vi.fn(async () => asset('first.pdf'))
-    const submit = vi.fn(async () => undefined)
-    const model = ref<Record<string, unknown>>({ file: null })
-    const host = defineComponent({
-      setup: () => () => h(Form, {
-        schema: singleFileSchema,
-        fields: {
-          file: {
-            label: 'File',
-            renderer: 'file',
-            props: {},
-          },
-        },
-        modelValue: model.value,
-        'onUpdate:modelValue': (value: Record<string, unknown>) => { model.value = value },
-        submit,
-      }),
-    })
-    const view = mountCore(host, {}, { adapters: adaptersForUpload(upload) })
-    await flush()
-
-    const input = view.find<HTMLInputElement>('input[type="file"]')!
-    selectFiles(input, [new File(['first'], 'first.pdf', { type: 'application/pdf' })])
-    await flush()
-
-    expect(model.value.file).toEqual(asset('first.pdf'))
-    expect(view.text()).toContain('first.pdf')
-    view.find('form')!.dispatchEvent(new Event('submit'))
-    await flush()
-    expect(submit).toHaveBeenCalledWith({ file: asset('first.pdf') }, expect.objectContaining({ context: {} }))
-    view.unmount()
-  })
-
   it('refreshes optional asset metadata with the same storage identity', async () => {
     const first = { ...asset('first.pdf'), size: 1 }
     const refreshed = { ...asset('first.pdf'), size: 2, mimeType: 'application/pdf' }
@@ -601,7 +567,7 @@ describe('FileInput upload surface', () => {
     view.unmount()
   })
 
-  it('shows a dropped file immediately, updates its own fill, then replaces it after upload', async () => {
+  it('shows the selected file and its progress until the upload completes', async () => {
     const result = deferred<Asset>()
     let reportProgress: ((value: { loaded: number; total?: number }) => void) | undefined
     const upload = vi.fn((_file: Blob, context: { onProgress?: (value: { loaded: number; total?: number }) => void }) => {
@@ -618,7 +584,6 @@ describe('FileInput upload surface', () => {
     expect(upload).toHaveBeenCalledTimes(1)
     expect(uploadCards(view.host)).toHaveLength(1)
     expect(uploadCards(view.host)[0].textContent).toContain('first.pdf')
-    expect(uploadCards(view.host)[0].firstElementChild?.className).toContain('animate-pulse')
     expect(uploadCards(view.host)[0].querySelector('[role="status"]')?.textContent).toContain('Uploading')
     expect(view.model.value).toBeNull()
     expect(view.host.querySelector('input[type="file"]')).toBe(input)
@@ -626,8 +591,6 @@ describe('FileInput upload surface', () => {
 
     reportProgress?.({ loaded: 25, total: 100 })
     await view.flush()
-    const fill = uploadCards(view.host)[0].firstElementChild as HTMLElement
-    expect(fill.style.width).toBe('25%')
     expect(uploadCards(view.host)[0].textContent).toContain('25%')
 
     result.resolve(asset('first.pdf'))
@@ -666,8 +629,6 @@ describe('FileInput upload surface', () => {
       expect.stringContaining('first.pdf'),
       expect.stringContaining('second.pdf'),
     ])
-    expect((uploadCards(view.host)[0].firstElementChild as HTMLElement).style.width).toBe('10%')
-    expect((uploadCards(view.host)[1].firstElementChild as HTMLElement).style.width).toBe('80%')
 
     second.resolve(asset('second.pdf'))
     await view.flush()

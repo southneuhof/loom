@@ -1,11 +1,3 @@
-/**
- * Project adapter boundary.
- *
- * Backend response shapes, error envelopes, and URL query encoding are
- * project-specific and must not live in reusable components. The framework owns
- * the interfaces and conservative defaults; applications supply implementations
- * at bootstrap through `FrameworkPlugin`.
- */
 import { inject, type InjectionKey } from 'vue'
 import type { AccessAdapter } from '../contracts/access'
 import type { QueryLocationAdapter, QueryNamespace, QueryValues } from '../contracts/query'
@@ -20,7 +12,6 @@ export interface DataAdapter {
 }
 
 export interface UiAdapter {
-  /** Current color scheme preference; `'dark'` switches date pickers to dark. */
   colorPreference(): { value: 'light' | 'dark' }
 }
 
@@ -33,10 +24,8 @@ export interface QueryRuntimeDefaults {
 export interface FrameworkAdaptersInput {
   data?: Partial<DataAdapter>
   query?: QueryLocationAdapter
-  /** UI access policy. Backend authorization stays authoritative. */
   access?: AccessAdapter
   queryDefaults?: QueryRuntimeDefaults
-  /** UI environment signals; defaults to a static light scheme. */
   ui?: UiAdapter
   assets?: AssetAdapter
 }
@@ -121,10 +110,6 @@ export const defaultDataAdapter: DataAdapter = {
   },
 }
 
-/**
- * Default query location: in-memory. Core components never import the router;
- * the application supplies a router-backed adapter.
- */
 export function createMemoryQueryLocationAdapter(): QueryLocationAdapter {
   const values = new Map<QueryNamespace, QueryValues>()
   const listeners = new Map<QueryNamespace, Set<(values: QueryValues) => void>>()
@@ -144,7 +129,6 @@ export function createMemoryQueryLocationAdapter(): QueryLocationAdapter {
   }
 }
 
-/** Permissive by default: the backend, not the UI, is the security boundary. */
 export const defaultAccessAdapter: AccessAdapter = { allows: () => true }
 
 export const defaultUiAdapter: UiAdapter = {
@@ -177,10 +161,6 @@ export function useFrameworkAdapters(): ResolvedFrameworkAdapters {
   return adapters
 }
 
-/**
- * UI signals degrade to defaults outside plugin install; they are cosmetic,
- * never behavioral, so missing injection must not break rendering.
- */
 export function useFrameworkUi(): UiAdapter {
   return inject(frameworkAdaptersKey)?.ui ?? defaultUiAdapter
 }

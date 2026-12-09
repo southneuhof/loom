@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { createApp, defineComponent, h, nextTick, ref, type App, type Component } from 'vue'
 import '@vuepic/vue-datepicker/dist/main.css'
 import DateInput from '../DateInput.vue'
 import DateRangeInput from '../DateRangeInput.vue'
 import MonthInput from '../MonthInput.vue'
+import YearInput from '../YearInput.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 
 const apps: App[] = []
@@ -57,7 +58,6 @@ describe('Loom date picker inputs', () => {
     await vi.waitFor(() => expect(view.model.value).toBe('2026-02-20'))
     expect(calendarDay(view.host, '20').hasAttribute('data-selected')).toBe(true)
   })
-
   it('keeps an empty model empty until a calendar day commits', async () => {
     const view = mountPicker(DateInput, {inline: true}, null)
     await frame()
@@ -115,24 +115,54 @@ describe('Loom date picker inputs', () => {
     await vi.waitFor(() => expect(view.model.value).toEqual(['2026-11-16', '2026-11-22']))
   })
 
-  it('keeps the month placeholder and stock read-only input affordances', async () => {
-    const view = mountPicker(MonthInput, {
-      id: 'month-control',
-      label: 'Month',
-      placeholder: 'Choose a month',
-    }, null)
-    await frame(6)
+})
 
-    const input = view.host.querySelector<HTMLInputElement>('#month-control')!
-    expect(input.placeholder).toBe('Choose a month')
-    expect(input.inputMode).toBe('none')
-    expect(input.readOnly).toBe(true)
-    expect(input.classList.contains('dp__input_readonly')).toBe(true)
-    expect(input.classList.contains('dp__input_reg')).toBe(true)
-    expect(view.host.querySelector('.dp__input_icon')).not.toBeNull()
+describe.each([
+  { label: 'Month', component: MonthInput, initial: '2026-02-01', choice: /^Apr(?:il)?$/, expected: '2026-04-01' },
+  { label: 'Year', component: YearInput, initial: 2026, choice: /^2027$/, expected: 2027 },
+])('$label picker', ({ label, component, initial, choice, expected }) => {
+  it('opens a read-only control by keyboard and validates when the popup is dismissed', async () => {
+    const touch = vi.fn()
+    const placeholder = `Choose a ${label.toLowerCase()}`
+    const view = mountPicker(component, { label, placeholder, 'onValidation:touch': touch }, null)
+    const input = page.getByRole('textbox', { name: label })
+    const dialog = page.getByRole('dialog').first()
 
-    view.host.querySelector<HTMLElement>('.dp__input_icon')!.click()
-    await frame()
-    expect(document.querySelector('.dp__menu')).not.toBeNull()
+    await userEvent.tab()
+    await expect.element(input).toHaveFocus()
+    await expect.element(input).toHaveAttribute('readonly')
+    await expect.element(input).toHaveAttribute('placeholder', placeholder)
+    await userEvent.keyboard('{Enter}')
+    await expect.element(dialog).toHaveFocus()
+    expect(view.host.querySelector('[role="dialog"]')).toBeNull()
+    expect(touch).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(view.model.value).toBeNull()
+    expect(touch).toHaveBeenCalledOnce()
+  })
+
+  it('renders in the requested target and commits the selected period without validating on close', async () => {
+    const target = document.createElement('div')
+    target.id = 'picker-root'
+    document.body.append(target)
+    const touch = vi.fn()
+    const view = mountPicker(component, { label, locale: 'en-US', teleport: '#picker-root', 'onValidation:touch': touch }, initial)
+    const input = page.getByRole('textbox', { name: label })
+    await input.click()
+
+    const popup = page.elementLocator(target)
+    const option = popup.getByRole('gridcell', { name: choice })
+    await option.click()
+    expect(view.model.value).toBe(initial)
+    await popup.getByRole('button', { name: 'Select', exact: true }).click()
+    await expect.element(popup.getByRole('dialog').first()).not.toBeInTheDocument()
+    expect(view.model.value).toBe(expected)
+    expect(touch).not.toHaveBeenCalled()
+
+    await input.click()
+    await popup.getByRole('button', { name: 'Cancel', exact: true }).click()
+    expect(touch).toHaveBeenCalledOnce()
   })
 })

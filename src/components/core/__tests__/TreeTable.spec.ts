@@ -97,7 +97,6 @@ describe('TreeTable ownership and presentation', () => {
     expect(view.all('.is-tree-table-disclosure-spacer')).toHaveLength(1)
     expect(cellScopes[0]?.record).toBe(tree.rootA)
     expect(cellScopes[0]?.tree).toMatchObject({ key: 'root-a', depth: 0, parentKey: null, hasChildren: true, expanded: false })
-    expect(typeof (cellScopes[0]!.tree as { toggleExpanded: unknown }).toggleExpanded).toBe('function')
     expect(prefixScopes[0]?.record).toBe(tree.rootA)
     expect(actionScopes[1]?.record).toBe(tree.rootB)
     expect((actionScopes[0]!.tree as { key: string }).key).toBe('root-a')

@@ -8,7 +8,6 @@ export interface HarnessOptions {
   queryClient?: QueryClient
 }
 
-/** Runs a composable inside a mounted app so injections resolve normally. */
 export function withApp<TResult>(setup: () => TResult, options: HarnessOptions = {}): { result: TResult; app: App } {
   let result!: TResult
   const app = createApp(

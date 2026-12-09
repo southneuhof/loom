@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectionKey, isSameKey, recordKey, resourceKey, resourceOptionsKey, stableValue } from '../keys'
+import { collectionKey, isSameKey, recordKey, recordKeyPrefix, resourceKey, resourceOptionsKey, stableValue } from '../keys'
 
 describe('query identities', () => {
   it('produces equal keys for equal logical inputs regardless of property order', () => {
@@ -9,9 +9,11 @@ describe('query identities', () => {
     expect(isSameKey(first, second)).toBe(true)
   })
 
-  it('ignores undefined entries but keeps null distinguishable from absent values', () => {
-    expect(isSameKey(collectionKey({ resource: 'roles', query: { page: 1, search: undefined } }), collectionKey({ resource: 'roles', query: { page: 1 } }))).toBe(true)
-    expect(stableValue({ search: null })).toEqual({ search: null })
+  it('shares the cache key for omitted and cleared collection filters', () => {
+    const idle = collectionKey({ resource: 'roles', query: { page: 1 } })
+    expect(collectionKey({ resource: 'roles', query: { page: 1, search: undefined } })).toEqual(idle)
+    expect(collectionKey({ resource: 'roles', query: { page: 1, search: null } })).toEqual(idle)
+    expect(collectionKey({ resource: 'roles', query: { page: 1, search: 'manager' } })).not.toEqual(idle)
   })
 
   it('separates two resources', () => {
@@ -45,10 +47,16 @@ describe('query identities', () => {
   })
 
   it('separates record variants and namespaces below one record prefix', () => {
-    const display = recordKey({ resource: 'roles', id: 1, variant: 'display', namespace: 'detail' })
-    const form = recordKey({ resource: 'roles', id: 1, variant: 'form', namespace: 'update' })
-    expect(display.slice(0, 4)).toEqual(form.slice(0, 4))
+    const identity = { resource: 'roles', id: 1 }
+    const prefix = recordKeyPrefix(identity.resource, identity.id)
+    const display = recordKey({ ...identity, variant: 'display', namespace: 'detail' })
+    const form = recordKey({ ...identity, variant: 'form', namespace: 'detail' })
+    const otherView = recordKey({ ...identity, variant: 'display', namespace: 'other-detail' })
+    expect(display.slice(0, prefix.length)).toEqual(prefix)
+    expect(form.slice(0, prefix.length)).toEqual(prefix)
+    expect(otherView.slice(0, prefix.length)).toEqual(prefix)
     expect(display).not.toEqual(form)
+    expect(display).not.toEqual(otherView)
   })
 
   it('separates collection pages and action names within an explicit option namespace', () => {

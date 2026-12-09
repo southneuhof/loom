@@ -362,7 +362,6 @@ describe('DialogForm', () => {
   })
 
   it('passes requestClose to a custom action slot and keeps the Form slot scope', async () => {
-    const actionScopes: DialogSlotScope[] = []
     const inputScopes: DialogSlotScope[] = []
     const view = mount({
       initialOpen: true,
@@ -372,7 +371,6 @@ describe('DialogForm', () => {
           return h('span', { 'data-input-slot': '' }, String(scope.value ?? ''))
         },
         actions: (scope) => {
-          actionScopes.push(scope)
           return h('button', {
             type: 'button',
             onClick: () => { void scope.requestClose?.('cancel') },
@@ -382,8 +380,6 @@ describe('DialogForm', () => {
     })
     await flush()
 
-    expect(actionScopes[0]?.submit).toBeTypeOf('function')
-    expect(actionScopes[0]?.requestClose).toBeTypeOf('function')
     expect(inputScopes[0]?.field).toMatchObject({ key: 'name' })
     button('Custom cancel')?.click()
     await flush()

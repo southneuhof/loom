@@ -33,7 +33,6 @@ export type CollectionSourceOptions<TRecord extends object = Record<string, unkn
 export interface CollectionSlotProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> {
   records: TRecord[]
   meta?: CollectionMeta
-  /** Query-specific auxiliary data returned with the cached collection. */
   context?: unknown
   loading: boolean
   error?: SubmitError
@@ -49,17 +48,9 @@ interface TablePresentationOptions<
   TContext extends object = Readonly<Record<string, unknown>>,
 > extends CollectionQueryOptions<TQuery>, TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext> {
   density?: 'comfortable' | 'compact'
-  /** Minimum resizable width in pixels. */
   minColumnWidth?: number
-  /**
-   * Maximum rendered width in pixels for a data column value. Longer text stays
-   * on one line and truncates with an ellipsis, and the full value remains
-   * available through the cell tooltip. Defaults to 360.
-   */
   maxColumnWidth?: number
-  /** Controlled visible data-column keys. */
   visibleColumns?: readonly string[]
-  /** Controlled data-column widths in pixels. */
   columnSizing?: Readonly<Record<string, number>>
   rowKey?: string | ((record: TRecord) => string | number)
   footerRows?: readonly TableFooterRow[]
@@ -120,15 +111,12 @@ export type TreeTableProps<TRecord extends object = Record<string, unknown>, TQu
 export interface TableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends TablePresentationOptions<TRecord, TQuery, TContext> {
   records: TRecord[]
   meta?: CollectionMeta
-  /** Query-specific auxiliary data returned with the cached collection. */
   resultContext?: unknown
   loading: boolean
   error?: SubmitError
   empty: boolean
   query: TQuery
-  /** Collection refresh action exposed to a ready custom collection slot. */
   refresh?: () => Promise<void>
-  /** Collection query action exposed to a ready custom collection slot. */
   updateQuery?: (patch: QueryValues) => void
 }
 
@@ -152,7 +140,6 @@ interface DetailOptions<TRecord extends object, TContext extends object> extends
   id?: RecordIdentity
   searchParameters?: Record<string, unknown>
   resource?: string
-  /** View identity below the resource and record cache owner. */
   namespace?: QueryNamespace
 }
 

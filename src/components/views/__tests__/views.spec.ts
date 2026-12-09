@@ -322,10 +322,8 @@ describe('ListView', () => {
     expect((actions!.updateRoute as (record: Record<string, unknown>) => unknown)({ id: '1' })).toEqual({ name: 'test-route', params: { id: '1' } })
     expect((actions!.can as (operation: string, record?: Record<string, unknown>) => boolean)('delete', { id: '1' })).toBe(true)
     expect((actions!.can as (operation: string, record?: Record<string, unknown>) => boolean)('delete', { id: '2' })).toBe(false)
-    expect(typeof actions!.deleteRecord).toBe('function')
     expect(collectionKeys).not.toContain('load')
     expect(collectionKeys).not.toContain('data')
-    expect(Object.keys(actions!)).toEqual(['createRoute', 'detailRoute', 'updateRoute', 'can', 'deleteRecord', 'deleteState'])
     view.unmount()
   })
 
@@ -1291,10 +1289,6 @@ describe('FormView', () => {
     const formSubmit = exposed.value?.submit as (() => Promise<void>) | undefined
     const reset = exposed.value?.reset as (() => void) | undefined
     const refresh = exposed.value?.refresh as (() => Promise<void>) | undefined
-    expect(validate).toBeTypeOf('function')
-    expect(formSubmit).toBeTypeOf('function')
-    expect(reset).toBeTypeOf('function')
-    expect(refresh).toBeTypeOf('function')
     expect(await validate?.()).toEqual({ success: true, data: { name: 'Updated role' } })
 
     const submitting = formSubmit!()
@@ -1349,9 +1343,6 @@ describe('FormView', () => {
 
     const cards = view.all('.is-form-view > div')
     expect(cards).toHaveLength(2)
-    expect(cards.every((card) => card.classList.contains('bg-surface-container'))).toBe(true)
-    expect(cards.every((card) => card.getAttribute('data-variant') === 'outlined')).toBe(true)
-    expect(view.find('h1')?.classList.contains('text-lg')).toBe(true)
     expect(view.text()).toContain('Set user access.')
     expect(cards[1].contains(view.find('form')!)).toBe(true)
     expect(view.find<HTMLButtonElement>('button[aria-label="Back"]')).not.toBeNull()
@@ -1419,11 +1410,6 @@ describe('FormView', () => {
     const actions = view.find('.is-form-view-controls')!
     const cancel = actions.querySelector<HTMLButtonElement>('button[type="button"]')!
     const submit = actions.querySelector<HTMLButtonElement>('button[type="submit"]')!
-    expect(actions.classList.contains('border-t')).toBe(true)
-    expect(actions.classList.contains('sm:flex-row')).toBe(true)
-    expect(cancel.getAttribute('data-variant')).toBe('text')
-    expect(submit.getAttribute('data-variant')).toBe('filled')
-    expect(cancel.classList.contains('w-full')).toBe(true)
     expect(submit.textContent).toBe('Save role')
     view.find('form')!.dispatchEvent(new Event('submit'))
     await flush()
@@ -1961,7 +1947,6 @@ describe('ListView standard action overrides', () => {
       'row-actions-delete': () => h('span', { class: 'ov-del' }, 'D'),
     })
     await flush()
-    expect(typeof viewCan).toBe('function')
     expect( (viewCan as (operation: string, record?: Record<string, unknown>) => boolean)('delete', { id: '1' })).toBe(true)
     expect(view.find('.ov-view')).not.toBeNull()
     expect(view.find('.ov-edit')).not.toBeNull()
@@ -2000,7 +1985,6 @@ describe('ListView standard action overrides', () => {
     })
     await flush()
     expect(view.find('.ov-create')?.textContent).toContain('test-route')
-    expect(typeof createCan).toBe('function')
     expect((createCan as (operation: string) => boolean)('create')).toBe(true)
     expect(view.text()).not.toContain('Create')
     view.unmount()

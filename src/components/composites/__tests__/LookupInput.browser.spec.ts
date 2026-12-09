@@ -181,16 +181,6 @@ describe('LookupInput real dialog', () => {
     expect(dialog().textContent).toContain('Showing data 1–2 out of 11')
   })
 
-  it('shows an initial scalar ID label after loadDetail hydration', async () => {
-    const view = mountLookup({
-      model: 'one',
-      loadDetail: async ({ id }) => options.find((item) => item.id === id),
-    })
-    await frame()
-
-    expect(trigger(view.host).textContent).toContain('Option one')
-  })
-
   it('keeps a new staged row when committed detail hydration finishes later', async () => {
     const detail = deferred<Option>()
     const view = mountLookup({

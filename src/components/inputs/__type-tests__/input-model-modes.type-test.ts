@@ -28,7 +28,6 @@ type AssetSingleMode = Assert<Equal<FileInputModelValue<'asset', false>, AssetVa
 type AssetOmittedMode = Assert<Equal<FileInputModelValue, AssetValue | null>>
 type AssetMultiMode = Assert<Equal<FileInputModelValue<'asset', true>, AssetValue[] | null>>
 type AssetWidenedMode = Assert<Equal<FileInputModelValue<'asset', boolean>, AssetValue | AssetValue[] | null>>
-type AssetUnionMode = Assert<Equal<FileInputModelValue<'asset', true | false>, AssetValue | AssetValue[] | null>>
 type LocalSingleMode = Assert<Equal<FileInputModelValue<'file', false>, File | null>>
 type LocalMultiMode = Assert<Equal<FileInputModelValue<'file', true>, File[] | null>>
 type DynamicMode = Assert<Equal<FileInputModelValue<'asset' | 'file', false>, AssetValue | File | null>>

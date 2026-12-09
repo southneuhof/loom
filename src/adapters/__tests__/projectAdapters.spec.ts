@@ -43,8 +43,6 @@ describe('default data adapter', () => {
       postWrite: true,
     })
   })
-
-
 })
 
 describe('adapter resolution', () => {
@@ -52,7 +50,7 @@ describe('adapter resolution', () => {
     const resolved = resolveFrameworkAdapters()
 
     expect(resolved.data.normalizeError(new Error('boom')).message).toBe('boom')
-    expect(typeof resolved.query.read).toBe('function')
+    expect(resolved.query.read('users')).toEqual({})
   })
 
   it('merges partial error adapters over the defaults', () => {

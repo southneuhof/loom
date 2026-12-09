@@ -1,13 +1,11 @@
 import { computed, inject, ref, type ComputedRef, type InjectionKey } from 'vue'
 
 export interface FormInputPendingOperation {
-  /** Idempotent release. The first call ends the operation; later calls do nothing. */
   release: () => void
   readonly released: () => boolean
 }
 
 export interface FormInputPendingRegistry {
-  /** Starts one operation and returns its release. Disposal must call release. */
   begin: () => FormInputPendingOperation
   pending: ComputedRef<boolean>
 }

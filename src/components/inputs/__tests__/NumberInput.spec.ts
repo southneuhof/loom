@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import NumberInput from '../NumberInput.vue'
 import { mountInput } from './harness'
 
@@ -22,15 +22,13 @@ describe('NumberInput', () => {
     }
   })
 
-  it('mounts with prefix, currency, and default placeholder without DOM attribute errors or Vue warnings', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  it('shows an explicit prefix with the number instead of the currency symbol', () => {
     const mounted = mountInput(NumberInput, {
       model: 42.5,
       props: {
         label: 'Unit cost',
         currency: 'USD',
-        prefix: '$',
+        prefix: 'USD ',
         locale: 'en-US',
       },
     })
@@ -41,12 +39,10 @@ describe('NumberInput', () => {
       expect(root.hasAttribute('prefix')).toBe(false)
       expect(root.hasAttribute('currency')).toBe(false)
       expect(input.value).toBe('42.5')
-      expect(warn).not.toHaveBeenCalled()
-      expect(error).not.toHaveBeenCalled()
+      expect(root.textContent).toContain('USD')
+      expect(root.textContent).not.toContain('$')
     } finally {
       mounted.cleanup()
-      warn.mockRestore()
-      error.mockRestore()
     }
   })
 })

@@ -31,8 +31,9 @@ detail fields independently:
 import { defineDetail, defineForm, defineTable } from '@southneuhof/loom'
 
 const labels = { name: 'Name', status: 'Status' }
-const statusDisplay = { renderer: 'chip', props: { options: statusLabels } }
-const statusChoices = Object.entries(statusLabels).map(([id, name]) => ({ id, name }))
+const statusOptions = { active: { label: 'Active' }, inactive: { label: 'Inactive' } }
+const statusDisplay = { renderer: 'chip' as const, props: { options: statusOptions } }
+const statusChoices = Object.entries(statusOptions).map(([id, { label }]) => ({ id, name: label }))
 
 export const usersTable = defineTable({
   schema: userRecordSchema,
@@ -133,9 +134,28 @@ export const users = defineResource({
 })
 ```
 
-Create the runtime with `createResourceRuntime({ adapters, queryClient })` and
-pass it to `FrameworkPlugin`. Pass resource definitions to
-`createResourceRouteAccess(resources)` to check route entry.
+Create one resource runtime per app. Pass it to `FrameworkPlugin` and use its
+access adapter in the app's router guard. `createResourceRouteAccess` indexes
+the resource definitions you supply and returns `undefined` for an unregistered
+route. Let the app apply its own fallback policy for those routes.
+
+```ts
+import { createResourceRouteAccess, createResourceRuntime, FrameworkPlugin } from '@southneuhof/loom'
+
+const runtime = createResourceRuntime({ adapters, queryClient })
+const evaluateRoute = createResourceRouteAccess([users])
+
+app.use(FrameworkPlugin, { runtime })
+router.beforeResolve(to => {
+  const allowed = typeof to.name === 'string'
+    ? evaluateRoute(to.name, runtime.adapters.access)
+    : undefined
+  return allowed ?? appAllowsRoute(to)
+})
+```
+
+See the [app setup](../../apps/web/src/main.ts) and
+[router guard](../../apps/web/src/router/guards.ts) for the complete pattern.
 
 In setup, call `definition.bind(useResourceRuntime())`. Call `resource.list()`
 and `resource.create()` for list and create pages. Pass the identity to
@@ -222,10 +242,21 @@ Use `default-expanded-keys` for initial uncontrolled state. Its exposed
 `reveal` opens the parent rows needed to show the requested row keys.
 
 Set `footerRows` on Table, TreeTable, or TreeTableContent. For ListView, set
-`table.footerRows`. Give each row a stable key and provide cells by column key.
-The table follows the visible column order and leaves room for prefix and
-actions cells. A cell can set `colSpan` across visible data columns. Use
-`fullWidth` in place of `cells` to span all columns.
+`table.footerRows`. Give each `TableFooterRow` a stable string or number
+`key` and provide `cells` by data column key. The table follows the visible
+column order and leaves room for prefix and action cells. Use `text` for a
+string or number, or `render` for custom content. A cell can set `colSpan`
+across visible data columns. Use a row's `fullWidth` cell to span all columns.
+
+```vue
+<Table
+  v-bind="ordersTable"
+  :footer-rows="[
+    { key: 'total', cells: { name: { text: 'Total' }, amount: { text: total } } },
+    { key: 'note', fullWidth: { text: 'Amounts in USD' } },
+  ]"
+/>
+```
 
 For tree subtotals, set `subtreeFooterRows` to a function that receives
 `{ record, index, tree }`. It returns rows to place after the last visible
@@ -268,7 +299,7 @@ not upload files and does not require `adapters.assets`. Read file text or
 send bytes in the application's submit action, then build the wire payload
 there. The JSON import example reads `File.text()` and sends `{ fileText }`;
 the file byte limit and endpoint text length limit are separate checks. See
-[`assets.form.spec.ts`](../../apps/web/src/framework/adapters/assets.form.spec.ts)
+[`FileInput.browser.spec.ts`](src/components/inputs/__tests__/FileInput.browser.spec.ts)
 for the executable boundary example.
 
 ### File hooks
@@ -359,16 +390,18 @@ focused tests for changed app owners. The [surface architecture guide](../../doc
 and [web verification guide](../../.agents/skills/web-ui-surfaces/references/verification.md)
 describe the current checks.
 
-| Import | Purpose |
-|---|---|
-| `@southneuhof/loom` | Surface constructors, resource binding, views, components, and framework setup |
-| `@southneuhof/loom/assets` | Asset contracts and utilities |
-| `@southneuhof/loom/file-manager` | Optional file-manager integration |
-| `@southneuhof/loom/renderers` | Renderer contracts and registries |
-| `@southneuhof/loom/inputs/rich-text` | Rich text input and `richTextRenderer` |
-| `@southneuhof/loom/inputs/location` | Location inputs and `locationRenderers` |
-| `@southneuhof/loom/inputs/calendar-period` | Month and year inputs and `calendarPeriodRenderers` |
-| `@southneuhof/loom/inputs/media` | Color, drawing, icon, and camera inputs and `mediaRenderers` |
+Loom publishes eight entry points in [package.json](package.json).
+
+| Export key | Import | Purpose |
+|---|---|---|
+| `.` | `@southneuhof/loom` | Surface constructors, resource binding, views, components, and framework setup |
+| `./assets` | `@southneuhof/loom/assets` | Asset contracts and utilities |
+| `./file-manager` | `@southneuhof/loom/file-manager` | Optional file-manager integration |
+| `./renderers` | `@southneuhof/loom/renderers` | Renderer contracts and registries |
+| `./inputs/rich-text` | `@southneuhof/loom/inputs/rich-text` | Rich text input and `richTextRenderer` |
+| `./inputs/location` | `@southneuhof/loom/inputs/location` | Location inputs and `locationRenderers` |
+| `./inputs/calendar-period` | `@southneuhof/loom/inputs/calendar-period` | Month and year inputs and `calendarPeriodRenderers` |
+| `./inputs/media` | `@southneuhof/loom/inputs/media` | Color, drawing, icon, and camera inputs and `mediaRenderers` |
 
 Add each opt-in renderer map to `FrameworkPlugin` under `renderers.form`
 to use its keys in `defineForm`. See the [catalog](CATALOG.md#opt-in-inputs)

@@ -5,7 +5,6 @@ export function normalizeQueryFilters(filters: Readonly<Record<string, unknown>>
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== null && value !== undefined && value !== ''))
 }
 
-/** Stable serialization: property order and absent values never change identity. */
 export function stableValue(value: unknown): unknown {
   if (value === undefined || value === null) return null
   if (Array.isArray(value)) return value.map(stableValue)
@@ -23,7 +22,6 @@ export interface CollectionKeyInput {
   resource: string
   query?: QueryValues
   searchParameters?: QueryValues
-  /** Distinguishes duplicate instances of one resource in a single view. */
   namespace?: QueryNamespace
 }
 

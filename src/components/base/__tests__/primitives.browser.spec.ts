@@ -33,22 +33,19 @@ afterEach(() => {
 });
 
 describe("shared primitive browser behavior", () => {
-  it("keeps ImagePreview mounted while its close transition runs", async () => {
-    const host = mount(ImagePreview, {
-      imageURL: "/full.png",
-      thumbnailURL: "/thumb.png",
+  it("dismisses ImagePreview and returns focus to its trigger", async () => {
+    mount(ImagePreview, {
+      imageURL: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
     });
 
-    host.querySelector("button")!.click();
-    await settle();
+    const trigger = page.getByRole("button", { name: "Preview image" });
+    const dialog = page.getByRole("dialog");
+    await trigger.click();
+    await expect.element(dialog).toBeVisible();
 
-    const close = document.body.querySelector('[data-testid="image-preview-close"]') as HTMLButtonElement;
-    close.click();
-    await nextTick();
-
-    const dialog = document.body.querySelector('[role="dialog"]');
-    expect(dialog).not.toBeNull();
-    expect(dialog?.hasAttribute("data-closed")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(trigger).toHaveFocus();
   });
 
   it("opens a multi-image preview from the keyboard and follows open prop changes", async () => {
@@ -73,7 +70,7 @@ describe("shared primitive browser behavior", () => {
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("selects a tab through its accessible state and bound model", async () => {
+  it("moves focus and selects the next tab with the keyboard", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const model = ref("qa");
@@ -90,12 +87,11 @@ describe("shared primitive browser behavior", () => {
     apps.push(app);
     await settle();
 
-    const tabs = host.querySelectorAll('[role="tab"]');
-    expect(tabs).toHaveLength(2);
-    await page.getByRole("tab", { name: "HSSE" }).click();
-    await settle();
-
-    expect(model.value).toBe("hsse");
-    expect(tabs[1].getAttribute("aria-selected")).toBe("true");
+    const first = page.getByRole("tab", { name: "QA" });
+    const next = page.getByRole("tab", { name: "HSSE" });
+    await first.click();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(next).toHaveFocus();
+    await expect.element(next).toHaveAttribute("aria-selected", "true");
   });
 });

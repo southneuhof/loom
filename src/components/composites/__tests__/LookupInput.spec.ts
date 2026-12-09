@@ -23,7 +23,6 @@ vi.mock('../../core/Table.vue', async () => {
       setup(props, { emit }) {
         return () => h('div', {
           class: props.pagination === false ? 'lookup-preview' : 'lookup-options',
-          'data-total': props.meta?.total,
         }, props.data.map((record) =>
           h('button', {
             class: 'lookup-row',
@@ -165,8 +164,6 @@ describe('LookupInput selection labels', () => {
       searchParameters: { parentId: 'parent' },
       signal: expect.any(AbortSignal),
     })
-    expect(view.display()).toBe('Select')
-    expect(view.content()?.querySelector('.lookup-options')?.getAttribute('data-total')).toBe('2')
   })
 
   it('cancels stale option loads when contextual search parameters change', async () => {

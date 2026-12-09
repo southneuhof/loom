@@ -10,7 +10,6 @@ function isScalarValue(value: unknown): value is RecordIdentityValue {
   return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
 }
 
-/** Checks one resolved identity value; keeps `0` and `''` valid. */
 export function isRecordIdentity(value: unknown): value is RecordIdentity {
   if (isScalarValue(value)) return true
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false

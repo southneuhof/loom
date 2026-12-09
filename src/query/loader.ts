@@ -1,12 +1,3 @@
-/**
- * Internal execution of the public `load` contract.
- *
- * `load` may return local, synchronous, cached, or remote asynchronous data;
- * this composable adds caching, deduplication, cancellation, retries, and
- * normalized failures without adding public vocabulary. Re-execution is
- * governed by the deterministic query key, never by the identity of the `load`
- * closure — resource prop factories return a fresh closure per call.
- */
 import { computed, toValue, unref, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { CancelledError, useQuery } from '@tanstack/vue-query'
 import type { Load, LoadSignalContext } from '../contracts/load'
@@ -20,11 +11,8 @@ import { usePageReadiness } from './readiness'
 
 export interface LoaderOptions<TContext extends LoadSignalContext, TResult> {
   key: MaybeRefOrGetter<QueryKey>
-  /** Loader context without `signal`; the runtime supplies cancellation. */
   context: MaybeRefOrGetter<Omit<TContext, 'signal'>>
-  /** A value or ref — never a getter, since a loader is itself a function. */
   load: MaybeRef<Load<TContext, TResult> | undefined>
-  /** Externally controlled data; disables loading entirely. */
   data?: MaybeRef<TResult | undefined>
   enabled?: MaybeRefOrGetter<boolean>
 }

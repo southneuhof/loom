@@ -7,17 +7,11 @@ export type RendererSurface = 'form' | 'display'
 export interface RendererRegistry {
   register: (key: string, renderer: Component) => void
   get: (key: string) => Component | undefined
-  /** Throws with the available keys, which beats a silently blank cell. */
   require: (key: string) => Component
   has: (key: string) => boolean
   keys: () => string[]
 }
 
-/**
- * Form renderer registry. The key selects the component type from the
- * augmentable component map, so registration under a misspelled key fails.
- * The renderer stays a plain component; no prop check runs here.
- */
 export interface FormRendererRegistry extends Omit<RendererRegistry, 'register'> {
   register<K extends keyof FormRendererComponents & string>(
     key: K,
@@ -74,11 +68,6 @@ export function createRendererRegistry(
   }
 }
 
-/**
- * Form renderer entries keyed by the augmentable component map. Each entry
- * accepts its declared component type or any plain component (for example a
- * runtime wrapper); an undeclared key fails.
- */
 export type FormRendererRegistriesInput = {
   [K in keyof FormRendererComponents]?: Component
 }

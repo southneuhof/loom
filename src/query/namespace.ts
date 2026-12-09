@@ -17,7 +17,6 @@ function coerceValue(raw: unknown, fallback: unknown): unknown {
   return raw
 }
 
-/** Applies defaults and repairs malformed URL values without throwing. */
 export function coerceQueryValues(raw: QueryValues, defaults: QueryValues): QueryValues {
   const result: QueryValues = { ...defaults }
   for (const [key, value] of Object.entries(raw)) {
@@ -42,7 +41,6 @@ export interface NamespacedQueryOptions {
 export interface NamespacedQuery {
   values: Ref<QueryValues>
   update: (patch: QueryValues) => void
-  /** Sets the whole query, discarding keys absent from `values`. */
   replace: (values: QueryValues) => void
   reset: () => void
 }
