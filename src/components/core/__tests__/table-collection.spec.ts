@@ -155,8 +155,34 @@ describe('export collection paging', () => {
       collectExportRows({
         query: {},
         searchParameters: {},
+        identityKey: 'id',
         load,
       }),
     ).rejects.toThrowError(/repeated a page/)
+  })
+
+  it('rejects repeated ID-less page content including bigint values', async () => {
+    await expect(collectExportRows({
+      query: {},
+      pageSize: 2,
+      load: ({ query }: { query: { page?: number } }) => ({
+        data: query.page === 1
+          ? [{ name: 'One', amount: 1n }, { name: 'Two', amount: 2n }]
+          : [{ amount: 2n, name: 'Two' }, { amount: 1n, name: 'One' }],
+        meta: { totalPage: 2 },
+      }),
+    })).rejects.toThrow('Export loader repeated a page.')
+  })
+
+  it('exports distinct rows that share an undeclared id', async () => {
+    const rows = [{ id: 1, amount: 1n }, { id: 1, amount: '1' }]
+    await expect(collectExportRows({
+      query: {},
+      pageSize: 1,
+      load: ({ query }: { query: { page?: number } }) => ({
+        data: [query.page === 1 ? rows[0]! : rows[1]!],
+        meta: { totalPage: 2 },
+      }),
+    })).resolves.toEqual(rows)
   })
 })

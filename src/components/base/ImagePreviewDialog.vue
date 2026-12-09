@@ -6,13 +6,14 @@ import type { PreviewImage } from './imagePreviewSource'
 import Icon from './Icon.vue'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   image?: PreviewImage
   invalid?: boolean
   disableControls?: boolean
   detailFromThumbnail?: boolean
+  square?: boolean
   emptyIcon?: 'eye-off' | 'user'
-}>()
+}>(), { square: true })
 const open = defineModel<boolean>('open', { required: true })
 const thumbAttempt = ref(0)
 const detailAttempt = ref(0)
@@ -36,8 +37,10 @@ watch(() => [props.image?.url, props.image?.thumbnail], () => {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogTrigger v-if="$slots.trigger" as-child><slot name="trigger" /></DialogTrigger>
-    <div v-else :class="twMerge('relative flex aspect-square w-28 items-center justify-center rounded-xl bg-surface-container-high', $attrs.class as string)">
+    <DialogTrigger v-if="$slots.trigger" as-child>
+      <button type="button" class="cursor-pointer"><slot name="trigger" /></button>
+    </DialogTrigger>
+    <div v-else :class="twMerge('relative flex w-28 items-center justify-center rounded-xl bg-surface-container-high', square && 'aspect-square', $attrs.class as string)">
       <template v-if="thumbnailSrc || detailSrc || $slots['image-thumbnail']">
         <DialogTrigger v-if="disableControls" as-child>
           <button type="button" aria-label="Preview image" class="absolute inset-0 cursor-pointer rounded-xl hover:bg-scrim/12 focus-visible:outline-2 focus-visible:outline-primary" />

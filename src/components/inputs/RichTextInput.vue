@@ -1,17 +1,11 @@
 <script lang="ts">
 const editorMountQueue: (() => void)[] = []
-let processingEditorQueue = false
+let initializingEditor: (() => void) | undefined
 
 function processEditorQueue() {
-  if (processingEditorQueue) return
-  const mountEditor = editorMountQueue.shift()
-  if (!mountEditor) return
-  processingEditorQueue = true
-  mountEditor()
-  setTimeout(() => {
-    processingEditorQueue = false
-    processEditorQueue()
-  }, 50)
+  if (initializingEditor) return
+  initializingEditor = editorMountQueue.shift()
+  initializingEditor?.()
 }
 </script>
 
@@ -73,7 +67,7 @@ const init = {
   ],
   elementpath: false,
   file_picker_types: 'image',
-  toolbar: 'undo redo | blocks | ' + 'bold italic backcolor | alignleft aligncenter ' + 'alignright alignjustify | bullist numlist outdent indent | ' + 'removeformat | help',
+  toolbar: 'undo redo | blocks | bold italic backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | removeformat',
   content_css: false,
   skin: false,
   height: props.height || undefined,
@@ -86,19 +80,26 @@ const mountEditor = () => {
   shouldMount.value = true
 }
 
+function finishMount() {
+  if (initializingEditor !== mountEditor) return
+  initializingEditor = undefined
+  processEditorQueue()
+}
+
 editorMountQueue.push(mountEditor)
 processEditorQueue()
 
 onBeforeUnmount(() => {
-  const idx = editorMountQueue.indexOf(mountEditor)
-  if (idx > -1) editorMountQueue.splice(idx, 1)
+  const index = editorMountQueue.indexOf(mountEditor)
+  if (index !== -1) editorMountQueue.splice(index, 1)
+  finishMount()
 })
 </script>
 
 <template>
   <BaseInput v-bind="props">
     <template #default="{ controlBindings }">
-      <RichTextEditorControl v-if="shouldMount" v-model="modelValue" :control-bindings="controlBindings" :init="init" />
+      <RichTextEditorControl v-if="shouldMount" v-model="modelValue" :control-bindings="controlBindings" :init="init" @ready="finishMount" />
       <LoadingState v-else label="Loading editor…" class="editor-placeholder min-h-0 flex-none" :style="{ height: `${props.height}px` }" />
     </template>
   </BaseInput>

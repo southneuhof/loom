@@ -4,14 +4,14 @@ import type { AssetValue } from '../../assets/contracts'
 import ImagePreviewDialog from './ImagePreviewDialog.vue'
 import { useImagePreviewOpen, useImagePreviewSource } from './imagePreviewSource'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   imageURL?: string
   thumbnailURL?: string
   asset?: AssetValue | null
   isOpen?: boolean
   square?: boolean
   disableControls?: boolean
-}>()
+}>(), { square: true })
 
 const resolveImages = useImagePreviewSource()
 const image = computed(() => resolveImages(
@@ -24,7 +24,7 @@ const open = useImagePreviewOpen(() => props.isOpen)
 </script>
 
 <template>
-  <ImagePreviewDialog v-model:open="open" :image="image" :invalid="image?.invalid" :disable-controls="disableControls" detail-from-thumbnail>
+  <ImagePreviewDialog v-model:open="open" :image="image" :invalid="image?.invalid" :disable-controls="disableControls" :square="square" detail-from-thumbnail>
     <template v-if="$slots.trigger" #trigger><slot name="trigger" /></template>
     <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     <template v-if="$slots['image-thumbnail']" #image-thumbnail><slot name="image-thumbnail" /></template>

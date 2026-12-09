@@ -15,7 +15,7 @@ type FieldProps = {
 }
 
 const bindingKeys = new Set(['id', 'aria-describedby', 'aria-invalid', 'aria-required', 'ariaDescribedby', 'ariaInvalid', 'ariaRequired'])
-const wrapperKeys = new Set(['class', 'style', 'role'])
+const wrapperKeys = new Set(['class', 'style'])
 
 const textAriaProps = {
   'aria-label': 'ariaLabel',

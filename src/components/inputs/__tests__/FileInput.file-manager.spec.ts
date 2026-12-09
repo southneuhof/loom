@@ -216,6 +216,28 @@ describe('FileManager asset selection', () => {
     expect(host.textContent).toContain(stored.name)
   })
 
+  it('closes the FileManagerInput picker and shows a conversion error on the field', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const update = vi.fn()
+    const app = createApp({
+      render: () => h(FileManagerInput, { modelValue: null, 'onUpdate:modelValue': update }),
+    })
+    app.use(FrameworkPlugin, { adapters: { assets: assetAdapter(readFixture) } })
+    app.use(FileManagerPlugin, fileManagerOptions(async () => { throw new Error('Could not convert the asset.') }))
+    app.mount(host)
+    apps.push(app)
+
+    findButton('Choose file')?.click()
+    await vi.waitFor(() => expect(findButton(stored.name)).toBeDefined())
+    findButton(stored.name)?.click()
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe('Could not convert the asset.')
+    })
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it('does not commit a pending FileManager selection after disable', async () => {
     let resolveModel!: (value: AssetValue) => void
     const model = ref<AssetValue | null>(null)

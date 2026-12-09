@@ -254,7 +254,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
   watch(() => props.modelValue, (value) => {
     if (!controlled) return
     if (lastEmittedModel && equalValue(value, lastEmittedModel) && equalValue(value, draft.values.value)) return
-    draft.replaceBaseline([props.initialData, value])
+    draft.replaceBaseline([props.initialData, value], 'controlled')
   }, { deep: true })
 
   watch(() => props.submit, () => settleConfirmation(false), { flush: 'sync' })

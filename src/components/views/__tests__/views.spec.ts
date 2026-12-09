@@ -1156,6 +1156,43 @@ describe('DetailView', () => {
     }
   })
 
+  it('returns a successful slot delete after DetailView switches records', async () => {
+    const first = { id: 'first', name: 'First record' }
+    const record = ref(first)
+    const schema = z.object({ id: z.string(), name: z.string() })
+    const pending = deferred<{ removed: string }>()
+    let deletion: Promise<unknown> | undefined
+    const Host = defineComponent({
+      setup: () => () => h(DetailView, {
+        detail: { schema, fields: { name: { label: 'Name' } }, id: record.value.id, data: record.value },
+        afterDeleteTo: '/overview',
+        deleteRecord: () => pending.promise,
+      }, {
+        controls: ({ record, deleteRecord }: DetailViewControls<typeof first>) => h('button', {
+          'data-testid': 'slot-delete',
+          onClick: () => { if (record) deletion = deleteRecord?.(record) },
+        }, 'Delete record'),
+      }),
+    })
+    const view = mountCore(Host, {})
+    const replace = vi.spyOn(view.router, 'replace')
+    try {
+      await view.router.isReady()
+      await flush()
+      view.find<HTMLButtonElement>('[data-testid="slot-delete"]')?.click()
+      expect(deletion).toBeDefined()
+      record.value = { id: 'second', name: 'Second record' }
+      await flush()
+      pending.resolve({ removed: 'first' })
+      await expect(deletion).resolves.toEqual({ removed: 'first' })
+      expect(view.text()).toContain('Second record')
+      expect(replace).not.toHaveBeenCalled()
+    } finally {
+      replace.mockRestore()
+      view.unmount()
+    }
+  })
+
   it('completes delete navigation even when deleteRecord rebinds mid-flight and uses router.back for history backTo', async () => {
     const pendingDelete = deferred<void>()
     const tick = ref(0)

@@ -23,6 +23,23 @@ function makeRuntime(access?: Parameters<typeof resolveFrameworkAdapters>[0]['ac
 }
 
 describe('bound resource operations', () => {
+  it('keeps a read receiver and its cancellation method when binding a resource', () => {
+    const receiver = { name: 'Receiver' }
+    const cancel = vi.fn()
+    const read = Object.assign(function (this: typeof receiver) {
+      return { data: [{ name: this.name }] }
+    }, { cancel })
+    const resource = defineResource({
+      key: 'cancelable-read',
+      identity: (record: { name: string }) => record.name,
+      actions: { read },
+    }).bind(makeRuntime())
+
+    expect(resource.actions.read.call(receiver)).toEqual({ data: [{ name: 'Receiver' }] })
+    resource.actions.read.cancel()
+    expect(cancel).toHaveBeenCalledOnce()
+  })
+
   it('keeps collection actions callable beside guarded commands and rejects conflicting owners', async () => {
     const runtime = makeRuntime({ allows: () => false })
     const load = async () => ({ data: [{ id: 'one', name: 'One' }] })

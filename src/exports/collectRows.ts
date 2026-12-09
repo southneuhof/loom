@@ -17,6 +17,14 @@ export interface ExportCollection<TRecord extends object, TQuery extends object>
   identityKey?: string
 }
 
+function fingerprint(value: unknown): string {
+  return JSON.stringify(stableValue(value), (_key, item: unknown) => {
+    if (typeof item === 'bigint') return `bigint:${item}`
+    if (typeof item === 'string') return `string:${item}`
+    return item
+  })
+}
+
 export async function collectExportRows<TRecord extends object, TQuery extends object>(source: ExportCollection<TRecord, TQuery>): Promise<TRecord[]> {
   source.signal?.throwIfAborted()
   if (source.data !== undefined) {
@@ -33,12 +41,14 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
   const limit = source.pageSize ?? (typeof currentLimit === 'number' && Number.isInteger(currentLimit) && currentLimit > 0 ? currentLimit : 500)
   const rows: TRecord[] = []
   const runtime = source.querySchema && createSchemaRuntime(source.querySchema)
-  const seen = new Set<string | TRecord>()
-  function identity(record: TRecord): string | TRecord {
-    const value: unknown = source.recordIdentity?.(record) ?? Reflect.get(record, source.identityKey ?? 'id')
-    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint') return JSON.stringify([typeof value, String(value)])
-    if (source.recordIdentity && value != null) return `composite:${JSON.stringify(stableValue(value))}`
-    return record
+  const { recordIdentity, identityKey } = source
+  const identify = recordIdentity ?? (identityKey === undefined ? undefined : (record: TRecord) => Reflect.get(record, identityKey))
+  const seen = new Set<string>()
+  function identity(record: TRecord): string {
+    const value: unknown = identify?.(record)
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint'
+      || (recordIdentity && value !== null && typeof value === 'object')) return fingerprint(value)
+    throw new Error('[loom] Export record has an invalid identity.')
   }
   for (let page = 1; page <= 10_000; page++) {
     source.signal?.throwIfAborted()
@@ -60,9 +70,9 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
       return rows
     }
     if (result.meta?.page !== undefined && result.meta.page !== page) throw new Error('[loom] Export loader returned an unexpected page.')
-    const identities = new Set(batch.map(identity))
-    if ([...identities].every((key) => seen.has(key))) throw new Error('[loom] Export loader repeated a page.')
-    for (const key of identities) {
+    const keys = identify ? [...new Set(batch.map(identity))] : [JSON.stringify(batch.map(fingerprint).sort())]
+    if (keys.every((key) => seen.has(key))) throw new Error('[loom] Export loader repeated a page.')
+    for (const key of keys) {
       if (seen.has(key)) throw new Error('[loom] Export loader returned records from an earlier page.')
       seen.add(key)
     }

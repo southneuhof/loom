@@ -23,7 +23,7 @@ export function createPageReadiness(element: HTMLElement) {
     element.dataset.pageState = state
     const message = errorText(error)
     if (message) element.dataset.pageError = message
-    else if (state !== 'error') delete element.dataset.pageError
+    else delete element.dataset.pageError
   }
 
   function pendingState() {
@@ -73,7 +73,10 @@ export function createPageReadiness(element: HTMLElement) {
     track(loading: Readonly<Ref<boolean>>, error: Readonly<Ref<unknown>>) {
       const loader = { generation, loading, error }
       loaders.add(loader)
-      const stop = watch([loading, error], scheduleEvaluation, { immediate: true })
+      const stop = watch([loading, error], ([pending, failure]) => {
+        if (pending || failure) loader.generation = generation
+        scheduleEvaluation()
+      }, { immediate: true, flush: 'sync' })
       onScopeDispose(() => {
         stop()
         loaders.delete(loader)

@@ -48,6 +48,20 @@ describe("shared primitive browser behavior", () => {
     await expect.element(trigger).toHaveFocus();
   });
 
+  it("opens a custom image preview from its caption and returns focus to the trigger", async () => {
+    mount(ImagePreview, {}, {
+      trigger: () => [h("span", "Thumbnail"), h("span", "Caption")],
+    });
+
+    const trigger = page.getByRole("button", { name: /Thumbnail\s*Caption/ });
+    await page.getByText("Caption", { exact: true }).click();
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(trigger).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+  });
+
   it("opens a multi-image preview from the keyboard and follows open prop changes", async () => {
     const open = ref(false);
     mount({

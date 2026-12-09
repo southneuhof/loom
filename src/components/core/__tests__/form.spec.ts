@@ -525,6 +525,41 @@ describe('Form session', () => {
     expect(submitResult).toHaveBeenLastCalledWith({ amount: 15 }, expect.objectContaining({ context: { visible: true } }))
   })
 
+  it('keeps invalid number text and its error when the parent updates another field', async () => {
+    const model = ref({ name: 'Before', amount: 12 })
+    const schema = z.object({ name: z.string(), amount: z.number() })
+    const fields = { name: { renderer: 'text' }, amount: { renderer: 'number' } } as const
+    const save = vi.fn(async (data: { name: string; amount: number }) => data)
+    const Host = defineComponent({
+      setup: () => () => h(Form, { schema, fields, modelValue: model.value, submit: save }),
+    })
+    const view = mountCore(Host, {})
+    mounted.push(view)
+    const amountSelector = '[id$="-field-amount"]'
+    await vi.waitFor(() => expect(view.find(amountSelector)).not.toBeNull())
+    setText(view, 'amount', '1.2.3')
+    view.find(amountSelector)?.dispatchEvent(new FocusEvent('blur'))
+    await flush()
+    expect(view.text()).toContain('Enter a valid number.')
+
+    model.value = { name: 'After', amount: 12 }
+    await flush()
+    expect(view.find<HTMLInputElement>('[id$="-field-name"]')?.value).toBe('After')
+    expect(view.find<HTMLInputElement>(amountSelector)?.value).toBe('1.2.3')
+    expect(view.text()).toContain('Enter a valid number.')
+    submit(view)
+    await flush()
+    expect(save).not.toHaveBeenCalled()
+
+    model.value = { name: 'After', amount: 20 }
+    await flush()
+    expect(view.find<HTMLInputElement>(amountSelector)?.value).toBe('20')
+    expect(view.text()).not.toContain('Enter a valid number.')
+    submit(view)
+    await flush()
+    expect(save).toHaveBeenCalledWith({ name: 'After', amount: 20 }, expect.anything())
+  })
+
   it('invalidates submit validation when a control reports local text errors', async () => {
     const validationGate = deferred<void>()
     let validatorSignal: AbortSignal | undefined

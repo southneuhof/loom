@@ -31,6 +31,7 @@ const modelValue = defineModel<Coordinate[] | undefined>()
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 
 const locations = computed(() => (Array.isArray(modelValue.value) ? modelValue.value : []))
+const outsideInteractionSelectors = computed(() => [...getOutsideInteractionSelectors(), '.map-search'])
 const tempLocation = ref<Coordinate | null | undefined>(undefined)
 
 function openAdd() {
@@ -75,7 +76,7 @@ function removeAt(index: number) {
               {{ props.addLabel }}
             </Button>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="outsideInteractionSelectors">
             <DialogHeader>
               <DialogTitle>{{ props.addLabel }}</DialogTitle>
               <DialogDescription>Select a location on the map and save.</DialogDescription>
@@ -99,7 +100,7 @@ function removeAt(index: number) {
                 <span>{{ item.lat }}, {{ item.lng }}</span>
               </Card>
             </DialogTrigger>
-            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
+            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="outsideInteractionSelectors">
               <DialogHeader>
                 <DialogTitle>Edit location</DialogTitle>
                 <DialogDescription>Update the selected coordinates and save.</DialogDescription>

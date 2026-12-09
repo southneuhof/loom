@@ -80,7 +80,7 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
     publications.clear()
   }
 
-  function replaceBaseline(sources: readonly (object | undefined)[], mode: 'replace' | 'unedited' | 'initialize' = 'replace') {
+  function replaceBaseline(sources: readonly (object | undefined)[], mode: 'replace' | 'unedited' | 'initialize' | 'controlled' = 'replace') {
     if (mode === 'initialize') defaults = defaultsFor(sources)
     const next = mergeInputValues(runtime.value.inputKeys, [defaults, ...sources])
     baseline.value = next
@@ -91,6 +91,16 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
         else delete merged[key]
       }
       state.value = { ...state.value, values: merged }
+    } else if (mode === 'controlled') {
+      const previous = state.value
+      const changed = new Set<string>(fields.value.filter((field) =>
+        !equalValue(formFieldValue(field.key, field, previous.values), formFieldValue(field.key, field, next)),
+      ).map((field) => field.key))
+      const issues = indexIssues(previous.issues, (issue) => issue.source !== 'control' || changed.has(String(issue.path[0])))
+      const touched = new Map([...previous.touched].filter(([, path]) => !changed.has(String(path[0]))))
+      state.value = { values: next, issues, touched }
+      edited.clear()
+      if (!issues.size) attempted.value = false
     } else {
       state.value = cleanState(next)
       edited.clear()

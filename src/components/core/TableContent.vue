@@ -350,7 +350,8 @@ watch(
     if (!hierarchy || !nextKeys || !previousKeys || typeof document === 'undefined') return
     const active = document.activeElement
     if (!(active instanceof HTMLElement)) return
-    const row = active.closest('tr')
+    let row = active.closest('tr')
+    while (row && !treeRows.has(row)) row = row.parentElement?.closest('tr') ?? null
     const focusedRow = row && treeRows.get(row)
     if (!focusedRow) return
 
@@ -450,13 +451,12 @@ const cellStyles = computed(() => {
 function resolvedCells(record: TRecord) {
   return visibleFields.value.map((column) => {
     const field = displayFieldForRecord(record, column, tableContext.value)
-    const rawValue = readDisplayValue(record, field)
-    const value = formatDisplayValue(rawValue, field)
+    const value = formatDisplayValue(readDisplayValue(record, field), field)
     const label = typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
     const slot = `cell:${field.key}`
     const hasSlot = Boolean(slots[slot])
     return {
-      field, rawValue, value, label, slot, hasSlot,
+      field, value, label, slot, hasSlot,
       style: cellStyles.value.get(field.key),
       title: field.renderer || hasSlot ? undefined : label,
     }

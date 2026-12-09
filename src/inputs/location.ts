@@ -1,7 +1,4 @@
 import { defineAsyncComponent } from 'vue'
-import { registerOutsideInteractionSelectors } from '../utilities/outside-interaction'
-
-registerOutsideInteractionSelectors(['.map-search'])
 
 export const LocationInput = defineAsyncComponent(() => import('../components/composites/form-inputs/LocationInput.vue'))
 export const MultiLocationInput = defineAsyncComponent(() => import('../components/composites/form-inputs/MultiLocationInput.vue'))

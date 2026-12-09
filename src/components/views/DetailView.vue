@@ -76,7 +76,8 @@ const canDelete = computed(() => {
 const deleteState = computed(() => deleteAction.state(deleteIdentity.value))
 
 async function removeRecord(record: TRecord) {
-  if (!await deleteAction.confirm(record, deleteIdentity.value)) return
+  const revision = deleteAction.revision.value
+  if (!await deleteAction.confirm(record, deleteIdentity.value) || revision !== deleteAction.revision.value) return
   const destination = props.afterDeleteTo === false ? undefined : (props.afterDeleteTo ?? backTo.value)
   try {
     if (destination === 'history') router.back()

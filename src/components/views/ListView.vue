@@ -18,6 +18,7 @@ import { resolveDisplayFields } from "../../display/resolveDisplay";
 import { coerceQueryValues } from "../../query";
 import { stableValue } from "../../query/keys";
 import { checkIdentityValue } from "../../resources/identity";
+import { resourceLoaderIdentity } from "../../resources/sourceMetadata";
 import Table from "../core/Table.vue";
 import FormRendering from "../core/FormRendering.vue";
 import { useFormDraft } from "../../forms/useFormDraft";
@@ -130,6 +131,7 @@ const surface = computed<ListViewSurface>(() => {
   return {
     table: {
       ...props.table,
+      namespace: props.table.namespace ?? "table",
       pagination: props.table.pagination ?? "always",
     },
     createRoute: withCurrentQueryIfPresent(createRoute),
@@ -431,7 +433,21 @@ const exportState = useExport({
       signal.throwIfAborted();
       exportData = Array.isArray(loaded) ? loaded : loaded.data;
     }
-    const rows = await collectExportRows({ data: exportData ?? (patch?.load ? undefined : patch?.data ?? source.data), load: patch?.load ?? source.load, sourceGuard, pageSize: exportConfiguration.value.pageSize ?? configuration.defaultPageSize ?? (typeof currentQuery.value.limit === 'number' ? currentQuery.value.limit : undefined), querySchema: configuration.querySchema, recordIdentity: exportConfiguration.value.recordIdentity ?? props.recordIdentity ?? (typeof source.rowKey === 'function' ? source.rowKey : undefined), identityKey: typeof source.rowKey === 'string' ? source.rowKey : undefined, query, searchParameters: { ...patch?.searchParameters, ...source.searchParameters }, signal });
+    const rowKey = source.rowKey;
+    const boundIdentity = resourceLoaderIdentity(source.load)?.recordIdentity as ListViewActions<TRecord>["recordIdentity"];
+    const recordIdentity = exportConfiguration.value.recordIdentity ?? props.recordIdentity ?? (typeof rowKey === 'function' ? rowKey : rowKey === undefined ? boundIdentity : undefined);
+    const rows = await collectExportRows({
+      data: exportData ?? (patch?.load ? undefined : patch?.data ?? source.data),
+      load: patch?.load ?? source.load,
+      sourceGuard,
+      pageSize: exportConfiguration.value.pageSize ?? configuration.defaultPageSize ?? (typeof currentQuery.value.limit === 'number' ? currentQuery.value.limit : undefined),
+      querySchema: configuration.querySchema,
+      recordIdentity,
+      identityKey: typeof rowKey === 'string' ? rowKey : undefined,
+      query,
+      searchParameters: { ...patch?.searchParameters, ...source.searchParameters },
+      signal,
+    });
     const context = configuration.context ?? ({} as TContext);
     const fields = resolveExportFields<TRecord, TContext>({ entries: configuration.columns, labels: configuration.labels, context, surface: 'table' }).filter(field => patch?.columns !== undefined || columnPreferences.visibleKeys.value.includes(field.key));
     if (!fields.length) throw new Error('[loom] Export requires one visible column.');

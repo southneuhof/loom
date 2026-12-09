@@ -10,6 +10,7 @@ const props = defineProps({
 })
 
 const modelValue = defineModel<string>()
+const emit = defineEmits<{ ready: [] }>()
 const editor = shallowRef<TinyMCEEditor | null>(null)
 const initializedEditor = shallowRef<TinyMCEEditor | null>(null)
 
@@ -37,6 +38,7 @@ function registerEditor(instance: TinyMCEEditor): void {
   instance.on('init', () => {
     initializedEditor.value = instance
     updateIframeAttributes(instance)
+    emit('ready')
   })
   instance.on('remove', () => {
     if (editor.value === instance) {

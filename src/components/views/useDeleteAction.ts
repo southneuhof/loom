@@ -89,9 +89,9 @@ export function useDeleteAction<TRecord extends object>(options: {
       else outcomes.delete(key)
       return currentAction() ? { kind: 'failed', error } : { kind: 'stale' }
     }
-    if (!ownsRun()) return { kind: 'stale' }
-    outcomes.delete(key)
-    return currentAction() ? { kind: 'deleted', value } : { kind: 'stale' }
+    const ownsOutcome = ownsRun()
+    if (ownsOutcome) outcomes.delete(key)
+    return options.view === 'detail' || (ownsOutcome && currentAction()) ? { kind: 'deleted', value } : { kind: 'stale' }
   }
 
   async function run(record: TRecord): Promise<unknown> {

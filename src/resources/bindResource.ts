@@ -98,12 +98,13 @@ function wrapUnboundLoad<TContext extends { searchParameters: Record<string, unk
   visible: ((context: { access: AccessAdapter }) => boolean) | undefined,
   load: (context: TContext) => TResult,
   searchParameters: Record<string, unknown> = {},
+  recordIdentity?: ResourceIdentityFunction,
 ): (context: TContext) => Promise<Awaited<TResult>> {
   const bound = async (context: TContext): Promise<Awaited<TResult>> => {
     assertAllowed(resourceKey, access, operation, permission, visible)
     return await load({ ...context, searchParameters: { ...searchParameters, ...context.searchParameters } })
   }
-  return associateResourceLoader(bound, { resource: resourceKey, operation, searchParameters })
+  return associateResourceLoader(bound, { resource: resourceKey, operation, searchParameters, recordIdentity })
 }
 
 function wrapRecordLoad<TRecord extends object, TResult>(
@@ -395,7 +396,7 @@ function bindOperations<TIdentityFunction extends ResourceIdentityFunction>(
         resource: resourceKey,
         namespace: table.namespace ?? resourceKey,
         sourceGuard: table.sourceGuard ? composeSourceGuards(accessGuard, table.sourceGuard) : undefined,
-        load: wrapUnboundLoad(access, resourceKey, 'list', declaration.permission, declaration.visible, table.load, searchParameters),
+        load: wrapUnboundLoad(access, resourceKey, 'list', declaration.permission, declaration.visible, table.load, searchParameters, identity),
       }
       const list = withoutMembers(declaration, ['permission', 'route', 'visible', 'table', 'can', 'deleteRecord', 'recordIdentity'])
       list.table = tableBag

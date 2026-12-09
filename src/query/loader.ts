@@ -68,7 +68,7 @@ export function useLoader<TContext extends LoadSignalContext, TResult>(
     enabled.value && query.error.value ? adapters.data.normalizeError(query.error.value) : undefined,
   ) as Ref<SubmitError | undefined>
   const loading = computed(() => enabled.value && query.isPending.value) as Ref<boolean>
-  usePageReadiness()?.track(loading, error)
+  usePageReadiness()?.track(computed(() => loading.value || (enabled.value && query.isFetching.value)), error)
 
   return {
     data,

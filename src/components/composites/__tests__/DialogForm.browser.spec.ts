@@ -142,7 +142,7 @@ describe('DialogForm close lifecycle', () => {
     ])
     await nextTick()
 
-    for (const className of ['tox-tinymce-aux', 'tox-dialog', 'dp__menu', 'dp__overlay', 'dp__outer_menu_wrap', 'map-search']) {
+    for (const className of ['tox-tinymce-aux', 'tox-dialog', 'dp__menu', 'dp__overlay', 'dp__outer_menu_wrap']) {
       const portal = document.createElement('button')
       portal.className = className
       portal.textContent = 'Use external control'
@@ -154,7 +154,9 @@ describe('DialogForm close lifecycle', () => {
       portal.remove()
     }
 
-    await page.elementLocator(document.body).locator('[data-slot="dialog-overlay"][data-open]').click({ position: { x: 8, y: 8 } })
+    const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"][data-open]')!
+    overlay.classList.add('map-search')
+    await page.elementLocator(overlay).click({ position: { x: 8, y: 8 } })
     await vi.waitFor(() => expect(dialog()).toBeNull())
   })
 

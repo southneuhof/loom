@@ -337,7 +337,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </PopoverAnchor>
-          <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto" align="start" :side-offset="4" :auto-focus-on-open="false" :restore-focus-on-close="false" :preserve-outside-interaction="getOutsideInteractionSelectors()">
+          <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto" align="start" :side-offset="4" :auto-focus-on-open="false" :restore-focus-on-close="false" :preserve-outside-interaction="[...getOutsideInteractionSelectors(), '.map-search']">
             <LoadingState v-if="searching" size="sm" label="Searching…" class="min-h-24 px-4 py-5" />
             <div v-else-if="!predictions.length && !error" role="status" class="flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-5 text-center text-sm">
               <span>No results</span>

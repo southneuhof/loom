@@ -64,13 +64,12 @@ async function select(read: () => MaybePromise<AssetValue>): Promise<boolean> {
     if (!canonical) throw new Error('Invalid asset value.')
     modelValue.value = props.multi ? [...(Array.isArray(modelValue.value) ? modelValue.value : []), canonical] : canonical
     emit('validation:touch')
-    return true
   } catch (reason) {
     if (props.disabled || disposed || selection !== selectionGeneration || target !== modelGeneration) return false
     error.value = reason instanceof Error ? reason.message : String(reason)
     emit('validation:error', error.value)
-    return false
   }
+  return true
 }
 watch(modelValue, resolveModel, { immediate: true, deep: true, flush: 'sync' })
 watch(() => props.disabled, (disabled) => {
