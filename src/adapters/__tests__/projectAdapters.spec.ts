@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createApp, defineComponent, h } from 'vue'
+import { useResourceRuntime } from '../resourceRuntime'
 import { FrameworkPlugin } from '../plugin'
 import { defaultDataAdapter, resolveFrameworkAdapters, useFrameworkAdapters } from '../projectAdapters'
 import { useFrameworkQueryClient } from '../../query/client'
@@ -43,35 +44,7 @@ describe('default data adapter', () => {
     })
   })
 
-  it('preserves confirmed write results, refresh callbacks, and issues', () => {
-    const result = undefined
-    const refresh = async () => {}
-    const issues = [{ path: ['name'], message: 'Required.' }]
-    const normalized = defaultDataAdapter.normalizeError({
-      message: 'The write was saved, but the read failed.',
-      code: 'RESOURCE_POST_WRITE_INVALIDATION_FAILED',
-      operation: 'delete',
-      retryable: false,
-      postWrite: true,
-      writeOutcome: 'confirmed',
-      result,
-      refresh,
-      issues,
-    })
 
-    expect(normalized).toEqual({
-      message: 'The write was saved, but the read failed.',
-      code: 'RESOURCE_POST_WRITE_INVALIDATION_FAILED',
-      operation: 'delete',
-      retryable: false,
-      postWrite: true,
-      writeOutcome: 'confirmed',
-      result: undefined,
-      refresh,
-      issues,
-    })
-    expect(Object.hasOwn(normalized, 'result')).toBe(true)
-  })
 })
 
 describe('adapter resolution', () => {
@@ -79,7 +52,6 @@ describe('adapter resolution', () => {
     const resolved = resolveFrameworkAdapters()
 
     expect(resolved.data.normalizeError(new Error('boom')).message).toBe('boom')
-    expect(resolved.queryDefaults.staleTime).toBe(30_000)
     expect(typeof resolved.query.read).toBe('function')
   })
 
@@ -92,11 +64,13 @@ describe('adapter resolution', () => {
 
 describe('plugin installation', () => {
   it('isolates adapters between apps', () => {
-    const first = mountWith({ adapters: { queryDefaults: { staleTime: 1 } } })
-    const second = mountWith({ adapters: { queryDefaults: { staleTime: 2 } } })
+    const first = mountWith({ adapters: { access: { allows: () => true } } })
+    const second = mountWith({ adapters: { access: { allows: () => false } } })
+    const check = { operation: 'update', permission: 'update-records' }
 
-    expect(first.adapters.queryDefaults.staleTime).toBe(1)
-    expect(second.adapters.queryDefaults.staleTime).toBe(2)
+    expect(first.app.runWithContext(useResourceRuntime).adapters.access.allows(check)).toBe(true)
+    expect(second.app.runWithContext(useResourceRuntime).adapters.access.allows(check)).toBe(false)
+    expect(useResourceRuntime).toThrow('FrameworkPlugin is not installed')
     first.app.unmount()
     second.app.unmount()
   })

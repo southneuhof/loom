@@ -84,7 +84,7 @@ text display.
 ## Bind a resource
 
 `defineResource` takes one declaration object. Every standard operation needs
-an explicit permission string or `null`:
+an explicit permission string or `null`. Expose the definition from the resource module.
 
 ```ts
 import { defineResource } from '@southneuhof/loom'
@@ -119,12 +119,10 @@ export const users = defineResource({
       name: 'settings-users-edit',
       params: id => ({ userId: String(id) }),
     },
+    load: userActions.detail,
+    toDraft: (record) => ({ name: record.name }),
     form: ({ id }) => ({
       ...updateUserForm,
-      load: async context => {
-        const record = await userActions.detail({ ...context, id })
-        return record ? { name: record.name } : undefined
-      },
       submit: output => userActions.update(id, output),
     }),
   },
@@ -135,16 +133,19 @@ export const users = defineResource({
 })
 ```
 
-List and create bind page bags with `users.list()` and `users.create()`.
-Detail and update bind identity with `users.detail({ id })` and
-`users.update({ id })`. Update owns its draft loader and submit function. The
-loader maps record values to input values explicitly. Delete is a command;
-custom commands live in `actions` and expose guarded `can` and `run` functions.
-Both functions take the business arguments declared by `run`. Bind row policy
-context separately with `withContext({ record })`:
+Create the runtime with `createResourceRuntime({ adapters, queryClient })` and
+pass it to `FrameworkPlugin`. Pass resource definitions to
+`createResourceRouteAccess(resources)` to check route entry.
+
+In setup, call `definition.bind(useResourceRuntime())`. Call `resource.list()`
+and `resource.create()` for list and create pages. Pass the identity to
+`resource.detail({ id })` and `resource.update({ id })`. Call custom commands
+through the bound resource. Their `can` and `run` functions take the declared
+business arguments. Bind row policy context with `withContext({ record })`.
 
 ```ts
-const command = users.actions.verify.withContext({ record })
+const resource = users.bind(useResourceRuntime())
+const command = resource.actions.verify.withContext({ record })
 if (command.can(payload)) await command.run(payload)
 ```
 
@@ -372,10 +373,10 @@ for the keys and component props.
 
 ## Record-dependent forms and deletion
 
-An update operation can declare `load` before its form factory. Loom checks the
-loaded identity and access before it calls `form({ record, context })`. FormView
-retains that original for one editor and exposes it as `record`. Form owns the
-editable draft. Explicit initialData maps record values when input shapes differ.
+An update operation declares `load` and a form factory. Loom checks identity
+and access before it calls `form({ record, context })`. FormView retains that
+original for one editor and exposes it as `record`. Use `toDraft(record)` when
+the input fields differ from the record. Form owns the editable draft.
 
 Delete callbacks receive the selected record. Both list deletion and a bound
 delete use a copied record for policy and mutation. The record can supply a version.

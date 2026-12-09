@@ -4,7 +4,6 @@ import { toast } from 'vue-sonner'
 import { useLoader } from '../loader'
 import { collectionKey, recordKey } from '../keys'
 import { createFrameworkQueryClient, invalidateResourceData } from '../client'
-import { withWriteRefreshFeedbackSuppressed } from '../feedback'
 import { recordCacheKey } from '../../components/core/useCoreData'
 import type { CollectionLoadContext, CollectionResult, RecordLoadContext } from '../../contracts'
 import { deferred, flush, withApp } from './harness'
@@ -494,9 +493,7 @@ describe('internal loader', () => {
     })
 
     let settled = false
-    const refresh = withWriteRefreshFeedbackSuppressed(queryClient, 'roles', undefined, () =>
-      invalidateResourceData(queryClient, { resource: 'roles' }),
-    ).then(
+    const refresh = invalidateResourceData(queryClient, { resource: 'roles' }, true).then(
       () => ({ status: 'resolved' as const }),
       (error: unknown) => ({ status: 'rejected' as const, error }),
     ).finally(() => { settled = true })

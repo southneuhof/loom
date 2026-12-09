@@ -44,9 +44,9 @@ export const pins = defineResource({
   identity: (record: { id: string }) => record.id,
   update: {
     permission: null,
+    load: () => ({ id: 'pin', name: 'Harbor', latitude: 0, longitude: 0 }),
     form: ({ id }) => ({
       ...defineForm({ ...pinDraft, submit: (values) => ({ id: String(id), ...values }) }),
-      load: () => ({ name: 'Harbor', latitude: 0, longitude: 0 }),
     }),
   },
 })

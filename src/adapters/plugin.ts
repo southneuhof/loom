@@ -1,22 +1,24 @@
 import type { App, Plugin } from 'vue'
 import type { QueryClient } from '@tanstack/vue-query'
 import { VueQueryPlugin } from '@tanstack/vue-query'
-import { frameworkAdaptersKey, resolveFrameworkAdapters, type FrameworkAdaptersInput } from './projectAdapters'
-import { createFrameworkQueryClient, frameworkQueryClientKey } from '../query/client'
+import { frameworkAdaptersKey, type FrameworkAdaptersInput } from './projectAdapters'
+import { frameworkQueryClientKey } from '../query/client'
+import { pageReadinessKey, type createPageReadiness } from '../query/readiness'
 import { installReadFailureFeedback } from '../query/feedback'
 import { builtInFormRenderers } from '../renderers/form'
 import { createRendererRegistries, rendererRegistriesKey, type RendererRegistriesInput } from '../renderers/registry'
-import { registerResourceRuntime } from '../resources/runtime'
+import { createResourceRuntime, resourceRuntimeKey, type ResourceRuntime } from './resourceRuntime'
 import {
   frameworkUiDefaultsKey,
   resolveFrameworkUiDefaults,
   type FrameworkUiDefaultsInput,
 } from '../defaults/uiDefaults'
 
-export interface FrameworkPluginOptions {
-  adapters?: FrameworkAdaptersInput
-  /** Injected cache client for tests and advanced projects. */
-  queryClient?: QueryClient
+export type FrameworkPluginOptions = (
+  | { runtime: ResourceRuntime; adapters?: never; queryClient?: never }
+  | { runtime?: never; adapters?: FrameworkAdaptersInput; queryClient?: QueryClient }
+) & {
+  readiness?: ReturnType<typeof createPageReadiness>
   /** Project renderer implementations, registered per surface. */
   renderers?: RendererRegistriesInput
   /** App-level chrome defaults for view shells. */
@@ -25,8 +27,11 @@ export interface FrameworkPluginOptions {
 
 export const FrameworkPlugin: Plugin<[options?: FrameworkPluginOptions]> = {
   install(app: App, options: FrameworkPluginOptions = {}) {
-    const adapters = resolveFrameworkAdapters(options.adapters)
+    const runtime = options.runtime ?? createResourceRuntime(options)
+    const { adapters, queryClient } = runtime
+    app.provide(resourceRuntimeKey, runtime)
     app.provide(frameworkAdaptersKey, adapters)
+    if (options.readiness) app.provide(pageReadinessKey, options.readiness)
 
     app.provide(rendererRegistriesKey, createRendererRegistries({
       form: { ...builtInFormRenderers, ...options.renderers?.form },
@@ -34,10 +39,8 @@ export const FrameworkPlugin: Plugin<[options?: FrameworkPluginOptions]> = {
     }))
     app.provide(frameworkUiDefaultsKey, resolveFrameworkUiDefaults(options.uiDefaults))
 
-    const queryClient = options.queryClient ?? createFrameworkQueryClient(adapters.queryDefaults)
     app.provide(frameworkQueryClientKey, queryClient)
     app.use(VueQueryPlugin, { queryClient })
     installReadFailureFeedback(app, queryClient)
-    registerResourceRuntime({ adapters, queryClient })
   },
 }

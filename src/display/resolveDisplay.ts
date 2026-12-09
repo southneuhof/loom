@@ -3,7 +3,7 @@ import type { DetailFieldContext, DetailFieldEntry } from '../contracts/details'
 import type { DisplayField, DisplayValueConfiguration } from '../contracts/display'
 import type { Label, LabelDictionary } from '../contracts/labels'
 import type { TableColumnCell, TableColumnEntry } from '../contracts/tables'
-import { resolveLabel } from '../labels/resolveLabel'
+import { resolveLabel } from '../contracts/labels'
 import { displayValueRequirement } from './requirements'
 import { assertDisplayEntry, assertSafeDisplayKey, cellDisplayMembers } from './assertDisplayDefinition'
 

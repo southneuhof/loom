@@ -13,7 +13,7 @@
 import { computed, onBeforeUpdate, ref, provide, useAttrs, type WritableComputedRef } from 'vue'
 import type { FormInputSlotProps, FormSlots } from '../../contracts/forms'
 import type { FormProps } from '../../forms/props'
-import { isConfirmedWriteRefreshError } from '../../resources/postWriteOutcome'
+import { WriteRefreshError } from '../../contracts/results'
 import { formNativeAttributeNames } from '../../forms/props'
 import type { RuntimeFormField } from '../../forms/definitionTypes'
 import { formArrayContextKey } from '../../forms/arrayField'
@@ -210,9 +210,9 @@ function reset(): void {
 <template>
   <form v-bind="nativeFormBindings" :id="session.formId" :novalidate="props.novalidate === '' ? true : (props.novalidate ?? true)" class="flex flex-col gap-5" @submit.prevent="submit()">
     <div v-if="postWriteError" role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container px-4 py-3 text-sm leading-5 text-on-error-container">
-      <p v-if="isConfirmedWriteRefreshError<TResult>(postWriteError)">Changes saved. The data could not be refreshed.</p>
+      <p v-if="postWriteError instanceof WriteRefreshError">Changes saved. The data could not be refreshed.</p>
       <p v-else>The save may have completed. Check the record before starting another save.</p>
-      <Button v-if="isConfirmedWriteRefreshError<TResult>(postWriteError)" type="button" variant="text" class="min-w-0 px-4" @click="session.refresh">Retry refresh</Button>
+      <Button v-if="postWriteError instanceof WriteRefreshError" type="button" variant="text" class="min-w-0 px-4" @click="session.refresh">Retry refresh</Button>
     </div>
 
     <slot v-if="loading" name="loading">

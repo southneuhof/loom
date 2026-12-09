@@ -7,12 +7,12 @@ import type { FormSubmitOptions, FormDefinition, FormDraft, FormDraftSnapshot, F
 import type { RecordLoadContext } from '../contracts/load'
 import type { SchemaIssue, SchemaParseResult } from '../contracts/schema'
 import type { SubmitError } from '../contracts/results'
-import { useFrameworkAdapters } from '../adapters/projectAdapters'
+import { normalizeWriteError, useFrameworkAdapters } from '../adapters/projectAdapters'
 import { useRendererRegistry } from '../renderers/registry'
 import { useLoader } from '../query/loader'
 import { stableValue } from '../query/keys'
 import { instanceIdentity, recordCacheKey } from '../components/core/useCoreData'
-import { associateResourceLoader, resourceLoaderIdentity } from '../resources/loaderIdentity'
+import { associateResourceLoader, resourceLoaderIdentity } from '../resources/sourceMetadata'
 import { formInputPendingKeyOf, provideFormInputPending } from '../components/core/useFormInputState'
 import { createDerivedRuntime } from './behavior'
 import type { RuntimeFormField } from './definitionTypes'
@@ -21,8 +21,8 @@ import { assertFormDefinition, assertFormFields } from './assertFormDefinition'
 import { fieldKeys, fieldPatch, formFieldValue } from './fieldBinding'
 import { cloneEditable, isPlainRecord, snapshotEditable } from './draftValues'
 import type { FormProps } from './props'
-import { isConfirmedWriteRefreshError, normalizeWriteError } from '../resources/postWriteOutcome'
-import { resolveLabel } from '../labels/resolveLabel'
+import { WriteRefreshError } from '../contracts/results'
+import { resolveLabel } from '../contracts/labels'
 
 export interface FormSessionEvents<TInput extends object, TResult> {
   updateModel: (value: FormDraftSnapshot<TInput>) => void
@@ -590,7 +590,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
     } catch (error) {
       if (!mounted || generation !== sessionGeneration.value || activeMutationOwner !== mutationOwner) return
       const normalized = normalizeWriteError(error, props.normalizeError ?? adapters.data.normalizeError)
-      if (isConfirmedWriteRefreshError<TResult>(normalized)) {
+      if (normalized instanceof WriteRefreshError) {
         postWriteErrorState.value = normalized
         toast.warning('Changes saved. Could not refresh the data.')
         if (props.completeOnSubmit) completed.value = true
@@ -756,7 +756,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
 
   function refresh(): Promise<void> {
     const confirmedError = postWriteErrorState.value
-    if (confirmedError && isConfirmedWriteRefreshError(confirmedError)) {
+    if (confirmedError && confirmedError instanceof WriteRefreshError) {
       if (activeRecovery?.error === confirmedError && activeRecovery.target === writeTargetSignature.value) return activeRecovery.promise
       const generation = sessionGeneration.value
       const target = writeTargetSignature.value

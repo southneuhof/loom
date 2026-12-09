@@ -18,7 +18,8 @@ import Form from '../core/Form.vue'
 import LoadingState from '../base/LoadingState.vue'
 import type { FormProps } from '../../forms/props'
 import { useFrameworkAdapters } from '../../adapters/projectAdapters'
-import { useLoader, stableValue } from '../../query'
+import { useLoader } from '../../query'
+import { stableValue } from '../../query/keys'
 import { recordCacheKey, instanceIdentity } from '../core/useCoreData'
 import {
   Button,
@@ -39,17 +40,15 @@ const props = withDefaults(defineProps<FormViewProps<TInput, TOutput, TResult, T
 defineSlots<FormViewSlots<TInput, TOutput, TResult, TKeys, TContext, TFields>>()
 const source = computed(() => ('resolve' in props.form ? props.form : undefined))
 const owner = instanceIdentity('form-view')
-const sourceEpoch = ref(0)
-watch(
-  () => JSON.stringify(stableValue([source.value?.resource, source.value?.id, source.value?.namespace, source.value?.searchParameters])),
-  () => {
-    sourceEpoch.value += 1
-  },
-  { flush: 'sync' }
-)
-const sourceKey = computed(() =>
-  recordCacheKey(source.value?.resource ?? owner, source.value?.id, 'form', source.value ? `${source.value.namespace}.${owner}.${sourceEpoch.value}` : undefined, source.value?.searchParameters ?? {})
-)
+const scopeKey = computed(() => {
+  const binding = source.value
+  return recordCacheKey(binding?.resource ?? owner, binding?.id, 'edit-record', binding?.namespace, binding?.searchParameters ?? {}, binding?.load)
+})
+const editorVersion = ref(0)
+watch(() => JSON.stringify(scopeKey.value), () => {
+  editorVersion.value += 1
+}, { flush: 'sync' })
+const sourceKey = computed(() => [...scopeKey.value, owner, editorVersion.value])
 const reader = useLoader<RecordLoadContext, object | undefined>({
   key: sourceKey,
   context: computed(() => ({ id: source.value?.id, searchParameters: source.value?.searchParameters ?? {} })),
@@ -78,8 +77,9 @@ function resolveRecord(record: object | undefined) {
 watch(reader.data, resolveRecord, { immediate: true })
 const loadError = computed(() => reader.error.value ?? resolutionError.value)
 const record = computed(() => resolved.value?.record)
-const configuredForm = computed(() =>
-  source.value ? resolved.value && { ...resolved.value.form, disabled: source.value.disabled ?? resolved.value.form.disabled } : 'resolve' in props.form ? undefined : props.form
+const configuredForm = computed(() => 'resolve' in props.form
+  ? resolved.value && { ...resolved.value.form, disabled: props.form.disabled ?? resolved.value.form.disabled }
+  : props.form
 )
 const saved = shallowRef<{ result: TResult; values: Readonly<Record<string, unknown>>; original?: object }>()
 const useDefaultCompletion = computed(() => props.completion !== undefined && props.afterSubmit === undefined && props.defaultTo !== false)

@@ -1,7 +1,7 @@
 import { bindingFor, fieldKeys } from './fieldBinding'
 import type { FormDefinition } from '../contracts/forms'
-import { createSchemaRuntime, type SchemaRuntime } from '../schemas/schemaRuntime'
-import { assertFormInput, assertSafeFieldKey, isFormInputRecord } from './props'
+import { assertSafeFieldKey, createSchemaRuntime, type SchemaRuntime } from '../schemas/schemaRuntime'
+import { assertFormInput, isFormInputRecord } from './props'
 
 const definitionMembers = new Set(['schema', 'fields', 'sections', 'labels', 'validators', 'submit'])
 const validatorMembers = new Set(['validate', 'triggers', 'path'])

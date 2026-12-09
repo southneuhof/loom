@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { createFrameworkQueryClient } from '../../query/client'
 import { resolveFrameworkAdapters } from '../../adapters/projectAdapters'
 import { defineResource } from '../defineResource'
-import { evaluateResourceRouteAccess, resetResourceActionRegistry } from '../routeAccess'
-import { registerResourceRuntime, resetResourceRuntimeForTests } from '../runtime'
+import { createResourceRouteAccess } from '../access'
+import { WriteRefreshError } from '../../contracts/results'
+import { createResourceRuntime } from '../../adapters/resourceRuntime'
 
 type Row = { id: string; name: string; status: string; allowedOperations?: string[] }
 type Draft = { name: string }
@@ -17,40 +18,30 @@ const rowSchema = z.object({
 })
 const draftSchema = z.object({ name: z.string() })
 
-function installRuntime(access: { allows: (request: { operation: string; permission?: string | null; record?: unknown }) => boolean } = { allows: () => true }) {
-  const queryClient = createFrameworkQueryClient({ retry: 0, staleTime: 0 })
-  registerResourceRuntime({
-    queryClient,
-    adapters: resolveFrameworkAdapters({ access }),
-  })
-  return queryClient
+function makeRuntime(access?: Parameters<typeof resolveFrameworkAdapters>[0]['access']) {
+  return createResourceRuntime({ adapters: { access, queryDefaults: { retry: 0, staleTime: 0 } } })
 }
-
-afterEach(() => {
-  resetResourceRuntimeForTests()
-  resetResourceActionRegistry()
-})
 
 describe('bound resource operations', () => {
   it('keeps collection actions callable beside guarded commands and rejects conflicting owners', async () => {
-    installRuntime({ allows: () => false })
+    const runtime = makeRuntime({ allows: () => false })
     const load = async () => ({ data: [{ id: 'one', name: 'One' }] })
     const run = vi.fn(async () => 'written')
     const resource = defineResource({
       key: 'shared-reads',
       identity: (record: { id: string }) => record.id,
       actions: { list: load, archive: { run, permission: 'archive' } },
-    })
+    }).bind(runtime)
 
     await expect(resource.actions.list()).resolves.toEqual({ data: [{ id: 'one', name: 'One' }] })
     await expect(resource.actions.archive.run()).rejects.toThrow('is not allowed')
     expect(run).not.toHaveBeenCalled()
-    expect(() => defineResource({ key: 'another-owner', actions: { list: load } })).toThrow('RESOURCE_LOADER_OWNER_CONFLICT')
-    expect(() => defineResource({ key: 'shared-reads', actions: { dataset: load } })).toThrow('RESOURCE_LOADER_OWNER_CONFLICT')
+    expect(() => defineResource({ key: 'another-owner', actions: { list: resource.actions.list } })).toThrow('RESOURCE_LOADER_OWNER_CONFLICT')
+    expect(() => defineResource({ key: 'shared-reads', actions: { dataset: resource.actions.list } })).toThrow('RESOURCE_LOADER_OWNER_CONFLICT')
   })
 
   it('returns complete stable primitive bags and registers normalized route requirements', async () => {
-    installRuntime()
+    const runtime = makeRuntime()
     const identity = (record: Row) => record.id
     const loadRows = vi.fn(async () => ({ data: [{ id: '1', name: 'One', status: 'new' }] }))
     const loadRecord = vi.fn(async ({ id }: { id: string }) => ({ id, name: 'One', status: 'new' }))
@@ -76,10 +67,10 @@ describe('bound resource operations', () => {
       update: {
         permission: 'records.update',
         route: { name: 'records-update', params: (id) => ({ id }) },
+        load: async ({ id }) => ({ id: String(id), name: `Row ${id}`, status: 'new' }),
         form: ({ id }) => ({
           schema: draftSchema,
           fields: { name: { renderer: 'text' } },
-          load: async () => ({ name: `Row ${id}` }),
           submit: async (input: Draft) => ({ id, ...input, status: 'updated' }),
         }),
       },
@@ -91,7 +82,7 @@ describe('bound resource operations', () => {
           run: async (id: string) => id,
         },
       },
-    })
+    }).bind(runtime)
 
     const list = records.list()
     const row: Row = { id: '1', name: 'One', status: 'new' }
@@ -102,7 +93,7 @@ describe('bound resource operations', () => {
     expect(records.actions.audit.route?.name).toBe('custom-set')
     auditPermissions[0] = 'records.changed'
     const auditRequests: Array<{ operation: string; permission: string | null }> = []
-    expect(evaluateResourceRouteAccess('custom-set', {
+    expect(createResourceRouteAccess([records])('custom-set', {
       allows: (request) => {
         auditRequests.push(request)
         return true
@@ -125,14 +116,15 @@ describe('bound resource operations', () => {
     await expect(records.create().form.submit({ name: 'Two' })).resolves.toEqual({ id: '2', name: 'Two', status: 'new' })
     expect(records.create().completion?.destinations({ id: '2', name: 'Two', status: 'new' }, {})[0]).toEqual({ name: 'records-detail', params: { id: '2' } })
     const update = records.update({ id: '1', record: row })
-    await expect(update.form.load({ id: '1' })).resolves.toEqual({ name: 'Row 1' })
-    await expect(update.form.submit({ name: 'Changed' })).resolves.toEqual({ id: '1', name: 'Changed', status: 'updated' })
+    const original = await update.form.load({ id: '1' })
+    expect(original).toMatchObject({ name: 'Row 1' })
+    await expect(update.form.resolve(original!).submit({ name: 'Changed' })).resolves.toEqual({ id: '1', name: 'Changed', status: 'updated' })
     await expect(records.delete({ id: '1', record: row }).run()).resolves.toBe('1')
   })
 
   it('keeps routed dynamic entry policy separate from argument-dependent execution checks', async () => {
     let executionPermissions: string[] = []
-    installRuntime({ allows: ({ permission }) => typeof permission === 'string' && executionPermissions.includes(permission) })
+    const runtime = makeRuntime({ allows: ({ permission }) => typeof permission === 'string' && executionPermissions.includes(permission) })
     const permission = vi.fn((intent: 'create' | 'delete') => `records.${intent}`)
     const run = vi.fn(async (intent: 'create' | 'delete') => intent)
     const records = defineResource({
@@ -146,10 +138,10 @@ describe('bound resource operations', () => {
           run,
         },
       },
-    })
+    }).bind(runtime)
     expect(permission).not.toHaveBeenCalled()
     const entryRequests: Array<{ operation: string; permission: string | null }> = []
-    expect(evaluateResourceRouteAccess('custom-set', {
+    expect(createResourceRouteAccess([records])('custom-set', {
       allows: (request) => {
         entryRequests.push(request)
         return true
@@ -182,11 +174,16 @@ describe('bound resource operations', () => {
         },
       },
     })
-    register('route-owner', 'archive', ['records.read', 'records.manage'])
-    expect(() => register('route-owner', 'archive', ['records.manage', 'records.read'])).not.toThrow()
-    expect(() => register('other-route-owner', 'archive', ['records.manage', 'records.read'])).toThrow('[loom] Route action conflict for "custom-set".')
-    expect(() => register('route-owner', 'restore', ['records.manage', 'records.read'])).toThrow('[loom] Route action conflict for "custom-set".')
-    expect(() => register('route-owner', 'archive', ['records.manage', 'records.audit'])).toThrow('[loom] Route action conflict for "custom-set".')
+    const original = register('route-owner', 'archive', ['records.read', 'records.manage'])
+    const equivalent = register('route-owner', 'archive', ['records.manage', 'records.read'])
+    expect(() => createResourceRouteAccess([original, equivalent])).not.toThrow()
+    for (const candidate of [
+      register('other-route-owner', 'archive', ['records.manage', 'records.read']),
+      register('route-owner', 'restore', ['records.manage', 'records.read']),
+      register('route-owner', 'archive', ['records.manage', 'records.audit']),
+    ]) {
+      expect(() => createResourceRouteAccess([original, candidate])).toThrow('[loom] Route action conflict for "custom-set".')
+    }
   })
 
   it.each([
@@ -229,7 +226,8 @@ describe('bound resource operations', () => {
         return allowed
       },
     }
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const runtime = createResourceRuntime({ queryClient, adapters: { access } })
+    const invalidate = vi.spyOn(runtime.queryClient, 'invalidateQueries')
     const records = defineResource({
       key: 'lazy-access',
       identity: (record: Row) => record.id,
@@ -241,30 +239,29 @@ describe('bound resource operations', () => {
       update: {
         permission: 'records.update',
         visible: ({ record }) => record?.status === 'new',
+        load: async ({ id }) => ({ id: String(id), name: String(id), status: 'new' }),
         form: ({ id }) => ({
           schema: draftSchema,
           fields: { name: { renderer: 'text' } },
-          load: async () => ({ name: id }),
           submit: async (input: Draft) => ({ id, ...input, status: 'updated' }),
         }),
       },
-    })
-    registerResourceRuntime({ queryClient, adapters: resolveFrameworkAdapters({ access }) })
+    }).bind(runtime)
     const row: Row = { id: '1', name: 'One', status: 'new' }
     const detail = records.detail({ id: '1', record: row }).detail
     const update = records.update({ id: '1', record: row }).form
 
     await expect(detail.load({ id: '1' })).rejects.toThrow('[loom] Resource "lazy-access" action "detail" is not allowed.')
     await expect(update.load({ id: '1' })).rejects.toThrow('[loom] Resource "lazy-access" action "update" is not allowed.')
-    await expect(update.submit({ name: 'Updated' })).rejects.toThrow('[loom] Resource "lazy-access" action "update" is not allowed.')
     expect(loadRecord).not.toHaveBeenCalled()
     expect(invalidate).not.toHaveBeenCalled()
 
     allowed = true
     await expect(detail.load({ id: '1' })).resolves.toMatchObject({ id: '1', name: 'One' })
-    await expect(update.load({ id: '1' })).resolves.toEqual({ name: '1' })
-    await expect(update.submit({ name: 'Updated' })).resolves.toEqual({ id: '1', name: 'Updated', status: 'updated' })
-    expect(requests.filter((request) => request.record !== undefined)).toHaveLength(6)
+    const original = await update.load({ id: '1' })
+    expect(original).toMatchObject({ id: '1', name: '1' })
+    await expect(update.resolve(original!).submit({ name: 'Updated' })).resolves.toEqual({ id: '1', name: 'Updated', status: 'updated' })
+    expect(requests.filter((request) => request.operation === 'update').every((request) => (request.record as Row).id === '1')).toBe(true)
     expect(requests[0].record).not.toBe(row)
     expect(requests[0].record).toEqual(row)
     expect(invalidate).toHaveBeenCalledTimes(3)
@@ -272,7 +269,7 @@ describe('bound resource operations', () => {
 
   it('checks null permissions at the access adapter and retains row policy', async () => {
     const accessCalls: string[] = []
-    installRuntime({ allows: ({ operation, permission, record }) => {
+    const runtime = makeRuntime({ allows: ({ operation, permission, record }) => {
       accessCalls.push(operation)
       if (permission !== null) return false
       if (['detail', 'update', 'delete'].includes(operation) && record && Object.hasOwn(record, 'allowedOperations')) {
@@ -290,7 +287,7 @@ describe('bound resource operations', () => {
       list: { permission: null, visible: () => true, table: { schema: rowSchema, columns: { name: {} }, load } },
       create: { permission: null, visible: () => createVisible, form: { schema: draftSchema, fields: { name: { renderer: 'text' } }, submit: async (input: Draft) => ({ id: '1', ...input, status: 'new' }) } },
       delete: { permission: null, visible: ({ record }) => record?.status === 'new', run: remove },
-    })
+    }).bind(runtime)
 
     await expect(records.list().table.load({ query: {} })).resolves.toMatchObject({ data: [{ id: '1' }] })
     expect(records.list().can('create')).toBe(false)
@@ -310,8 +307,8 @@ describe('bound resource operations', () => {
 
   it('allows a null-permission set command while retaining row checks and invalidation', async () => {
     const accessCalls: Array<{ operation: string; permission?: string | null }> = []
-    const queryClient = installRuntime({ allows: (request) => { accessCalls.push(request); return request.permission === null } })
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const runtime = makeRuntime({ allows: (request) => { accessCalls.push(request); return request.permission === null } })
+    const invalidate = vi.spyOn(runtime.queryClient, 'invalidateQueries')
     const set = vi.fn(async (id: string, input: { enabled: boolean }) => ({ id, enabled: input.enabled }))
     const records = defineResource({
       key: 'open-set-records',
@@ -323,7 +320,7 @@ describe('bound resource operations', () => {
           run: set,
         },
       },
-    })
+    }).bind(runtime)
     const row: Row = { id: '1', name: 'One', status: 'locked', allowedOperations: ['set'] }
 
     const command = records.actions.set.withContext({ record: row })
@@ -347,8 +344,8 @@ describe('bound resource operations', () => {
   it('denies a set command before dispatch and invalidates once after its successful result', async () => {
     let allowed = false
     const permissionRequests: Array<string | null | undefined> = []
-    const queryClient = installRuntime({ allows: ({ permission }) => { permissionRequests.push(permission); return allowed } })
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const runtime = makeRuntime({ allows: ({ permission }) => { permissionRequests.push(permission); return allowed } })
+    const invalidate = vi.spyOn(runtime.queryClient, 'invalidateQueries')
     const set = vi.fn(async (id: string, input: { enabled: boolean }) => ({ id, enabled: input.enabled }))
     const records = defineResource({
       key: 'set-records',
@@ -361,7 +358,7 @@ describe('bound resource operations', () => {
           run: set,
         },
       },
-    })
+    }).bind(runtime)
     const row: Row = { id: '1', name: 'One', status: 'new', allowedOperations: ['set'] }
 
     const command = records.actions.set.withContext({ record: row })
@@ -379,29 +376,32 @@ describe('bound resource operations', () => {
   })
 
   it('supports update-only resources with a technical form loader and no detail page', async () => {
+    const runtime = makeRuntime()
     const records = defineResource({
       key: 'update-only',
       identity: (record: Row) => record.id,
       update: {
         permission: null,
-        form: ({ id, record }) => ({
+        load: async () => ({ id: '1', name: 'One', status: 'ready' }),
+        form: ({ id }) => ({
           schema: draftSchema,
           fields: { name: { renderer: 'text' } },
-          load: async () => ({ name: record?.name ?? `Row ${id}` }),
           submit: async (input: Draft) => ({ id, ...input, status: 'updated' }),
         }),
       },
-    })
+    }).bind(runtime)
     const row = { id: '1', name: 'One', status: 'new' }
     const update = records.update({ id: '1', record: row })
 
     expect('detail' in records).toBe(false)
     expect(update.form.id).toBe('1')
-    await expect(update.form.load({ id: '1' })).resolves.toEqual({ name: 'One' })
-    await expect(update.form.submit({ name: 'Changed' })).resolves.toEqual({ id: '1', name: 'Changed', status: 'updated' })
+    const original = await update.form.load({ id: '1' })
+    expect(original).toMatchObject({ id: '1', name: 'One' })
+    await expect(update.form.resolve(original!).submit({ name: 'Changed' })).resolves.toEqual({ id: '1', name: 'Changed', status: 'updated' })
   })
 
   it('keeps scalar and composite identity checks on the bound operations', async () => {
+    const runtime = makeRuntime()
     type CompositeRow = { tenantId: string; userId: number; name: string; status: string }
     const compositeSchema = z.object({ tenantId: z.string(), userId: z.number(), name: z.string(), status: z.string() })
     const records = defineResource({
@@ -412,7 +412,7 @@ describe('bound resource operations', () => {
         route: { name: 'records-detail', params: (id) => ({ id: `${id.tenantId}-${id.userId}` }) },
         detail: ({ id }) => ({ schema: compositeSchema, fields: { name: {} }, load: async () => ({ tenantId: id.tenantId, userId: id.userId, name: 'One', status: 'new' }) }),
       },
-    })
+    }).bind(runtime)
     const page = records.detail({ id: { tenantId: 'tenant', userId: 0 } })
 
     expect(page.detail.namespace).toContain('tenant')
@@ -422,18 +422,18 @@ describe('bound resource operations', () => {
 
   it('keeps scalar and composite bindings on detached identities and record snapshots', async () => {
     const accessRequests: Array<{ operation: string; permission?: string | null; record?: object }> = []
-    const queryClient = installRuntime({ allows: (request) => {
+    const runtime = makeRuntime({ allows: (request) => {
       accessRequests.push(request)
       const record = request.record as Row | undefined
       return request.permission === null && (!record?.allowedOperations || record.allowedOperations.includes(request.operation))
     } })
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const invalidate = vi.spyOn(runtime.queryClient, 'invalidateQueries')
     const remove = vi.fn(async (record: Row) => record.id)
     const records = defineResource({
       key: 'captured-scalar',
       identity: (record: Row) => record.id,
       delete: { permission: null, run: remove },
-    })
+    }).bind(runtime)
     const sourceRecord: Row = { id: 'first', name: 'First', status: 'ready', allowedOperations: ['delete'] }
     const sourceBinding = { id: 'first', record: sourceRecord }
     const deletion = records.delete(sourceBinding)
@@ -457,7 +457,7 @@ describe('bound resource operations', () => {
 
     type CompositeRecord = { tenantId: string; userId: number; name: string; status: string }
     invalidate.mockClear()
-    const load = vi.fn(async () => ({ name: 'First' }))
+    const load = vi.fn(async () => ({ tenantId: 'north', userId: 7, name: 'First', status: 'ready' }))
     const save = vi.fn(async (input: Draft) => ({ tenantId: 'north', userId: 7, ...input }))
     const composite = defineResource({
       key: 'captured-composite',
@@ -465,9 +465,10 @@ describe('bound resource operations', () => {
       update: {
         permission: null,
         visible: ({ record }) => record?.status === 'ready',
-        form: ({ id }) => ({ schema: draftSchema, fields: { name: { renderer: 'text' } }, load, submit: save }),
+        load,
+        form: ({ id }) => ({ schema: draftSchema, fields: { name: { renderer: 'text' } }, submit: save }),
       },
-    })
+    }).bind(runtime)
     const compositeId = { tenantId: 'north', userId: 7 }
     const compositeRecord: CompositeRecord = { ...compositeId, name: 'First', status: 'ready' }
     const compositeBinding = { id: compositeId, record: compositeRecord }
@@ -481,8 +482,9 @@ describe('bound resource operations', () => {
     expect(Object.isFrozen(form.id)).toBe(true)
     await expect(form.load({ id: { tenantId: 'south', userId: 7 } })).rejects.toThrow('loader identity conflicts')
     expect(load).not.toHaveBeenCalled()
-    await expect(form.load({ id: { tenantId: 'north', userId: 7 } })).resolves.toEqual({ name: 'First' })
-    await expect(form.submit({ name: 'Changed' })).resolves.toEqual({ tenantId: 'north', userId: 7, name: 'Changed' })
+    const original = await form.load({ id: { tenantId: 'north', userId: 7 } })
+    expect(original).toMatchObject({ name: 'First' })
+    await expect(form.resolve(original!).submit({ name: 'Changed' })).resolves.toEqual({ tenantId: 'north', userId: 7, name: 'Changed' })
     expect(save).toHaveBeenCalledOnce()
     expect(accessRequests.at(-1)?.record).toMatchObject({ tenantId: 'north', status: 'ready' })
     expect(invalidate.mock.calls.map(([filter]) => filter.queryKey)).toEqual([
@@ -497,7 +499,7 @@ describe('bound resource operations', () => {
     const defaultPayload: Payload = { record: { id: 'default-business-record' }, note: 'default' }
     const runCalls: unknown[][] = []
     const permissionCalls: unknown[][] = []
-    installRuntime({ allows: ({ permission }) => permission === null })
+    const runtime = makeRuntime({ allows: ({ permission }) => permission === null })
     const records = defineResource({
       key: 'command-context',
       identity: (record: Row) => record.id,
@@ -514,7 +516,7 @@ describe('bound resource operations', () => {
           },
         },
       },
-    })
+    }).bind(runtime)
     const firstRecord: Row = { id: 'first', name: 'First', status: 'ready' }
     const nextRecord: Row = { id: 'next', name: 'Next', status: 'locked' }
     const payload: Payload = { record: { id: 'payload-record' }, note: 'keep the full payload' }
@@ -533,7 +535,7 @@ describe('bound resource operations', () => {
   })
 
   it('denies malformed explicit custom row restrictions before a write', async () => {
-    installRuntime({ allows: ({ permission }) => permission === null })
+    const runtime = makeRuntime({ allows: ({ permission }) => permission === null })
     const run = vi.fn(async () => 'rejected')
     const records = defineResource({
       key: 'custom-row-policy',
@@ -541,7 +543,7 @@ describe('bound resource operations', () => {
       actions: {
         reject: { permission: null, run },
       },
-    })
+    }).bind(runtime)
     const command = records.actions.reject.withContext({ record: { id: 'one', name: 'One', status: 'ready', allowedOperations: ['reject', null] } as unknown as Row })
 
     expect(command.can()).toBe(false)
@@ -555,8 +557,8 @@ describe('bound resource operations', () => {
   })
 
   it('validates mutation result identity and reports post-write failures without retrying', async () => {
-    const queryClient = installRuntime()
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const runtime = makeRuntime()
+    const invalidate = vi.spyOn(runtime.queryClient, 'invalidateQueries')
     const minimalCreateSubmit = vi.fn(async (_input: Draft) => ({ id: 'minimal' }))
     const minimalCreate = defineResource({
       key: 'minimal-create-result',
@@ -566,23 +568,27 @@ describe('bound resource operations', () => {
         defaultTo: false,
         form: { schema: draftSchema, fields: { name: { renderer: 'text' } }, submit: minimalCreateSubmit },
       },
-    })
+    }).bind(runtime)
 
     await expect(minimalCreate.create().form.submit({ name: 'Minimal' })).resolves.toEqual({ id: 'minimal' })
     expect(minimalCreateSubmit).toHaveBeenCalledOnce()
     expect(invalidate.mock.calls.map(([filter]) => filter.queryKey)).toEqual([['resource', 'minimal-create-result']])
 
     invalidate.mockClear()
+    const invalidIdentity = new Error('Record identity was absent from the response.')
     const createSubmit = vi.fn(async (_input: Draft) => ({ name: 'Created without an id' }))
     const create = defineResource({
       key: 'invalid-create-result',
-      identity: (record: { id?: string }) => record.id as string,
+      identity: (record: { id?: string }) => {
+        if (record.id === undefined) throw invalidIdentity
+        return record.id
+      },
       create: {
         permission: null,
         defaultTo: false,
         form: { schema: draftSchema, fields: { name: { renderer: 'text' } }, submit: createSubmit },
       },
-    })
+    }).bind(runtime)
     const createError = await create.create().form.submit({ name: 'Created' }).then(
       () => undefined,
       (error: unknown) => error,
@@ -590,6 +596,7 @@ describe('bound resource operations', () => {
 
     expect(createError).toMatchObject({ code: 'RESOURCE_RESULT_INVALID', operation: 'create', retryable: false, postWrite: true })
     expect(createError).toHaveProperty('writeOutcome', 'uncertain')
+    expect(createError).toHaveProperty('cause', invalidIdentity)
     expect(createError).not.toHaveProperty('result')
     expect((createError as Error).message).toContain('may have completed')
     expect(resolveFrameworkAdapters().data.normalizeError(createError)).toMatchObject({
@@ -610,10 +617,11 @@ describe('bound resource operations', () => {
       identity: (record: { id: string }) => record.id,
       update: {
         permission: null,
-        form: ({ id }) => ({ schema: draftSchema, fields: { name: { renderer: 'text' } }, load: async () => ({ name: id }), submit: updateSubmit }),
+        load: async ({ id }) => ({ id: String(id), name: String(id), status: 'new' }),
+        form: ({ id }) => ({ schema: draftSchema, fields: { name: { renderer: 'text' } }, submit: updateSubmit }),
       },
-    })
-    const updateError = await update.update({ id: 'bound' }).form.submit({ name: 'Changed' }).then(
+    }).bind(runtime)
+    const updateError = await update.update({ id: 'bound' }).form.resolve({ id: 'bound' }).submit({ name: 'Changed' }).then(
       () => undefined,
       (error: unknown) => error,
     )
@@ -632,7 +640,7 @@ describe('bound resource operations', () => {
       key: 'invalidation-failure',
       identity: (record: { id: string }) => record.id,
       create: { permission: null, form: { schema: draftSchema, fields: { name: { renderer: 'text' } }, submit: validSubmit } },
-    })
+    }).bind(runtime)
     const invalidationError = await validCreate.create().form.submit({ name: 'Write accepted' }).then(
       () => undefined,
       (error: unknown) => error,
@@ -648,20 +656,20 @@ describe('bound resource operations', () => {
       refresh: expect.any(Function),
     })
     const normalized = resolveFrameworkAdapters().data.normalizeError(invalidationError)
-    if (!normalized.refresh) throw new Error('Confirmed refresh failure has no recovery callback.')
+    if (!(normalized instanceof WriteRefreshError)) throw new Error('Confirmed refresh failure has no recovery callback.')
     await expect(normalized.refresh()).rejects.toThrow('Query client unavailable')
     expect(validSubmit).toHaveBeenCalledOnce()
   })
 
   it('keeps an undefined delete result and offers reads-only recovery after refresh failure', async () => {
-    const queryClient = installRuntime()
-    vi.spyOn(queryClient, 'invalidateQueries').mockRejectedValue(new Error('Read refresh failed.'))
+    const runtime = makeRuntime()
+    vi.spyOn(runtime.queryClient, 'invalidateQueries').mockRejectedValue(new Error('Read refresh failed.'))
     const run = vi.fn(async () => undefined)
     const resource = defineResource({
       key: 'undefined-delete-result',
       identity: (record: { id: string }) => record.id,
       delete: { permission: null, run },
-    })
+    }).bind(runtime)
 
     const error = await resource.delete({ id: 'record-1', record: { id: 'record-1' } }).run().then(
       () => undefined,
@@ -678,13 +686,13 @@ describe('bound resource operations', () => {
       refresh: expect.any(Function),
     })
     expect(Object.hasOwn(normalized, 'result')).toBe(true)
-    if (!normalized.refresh) throw new Error('Confirmed delete refresh failure has no recovery callback.')
+    if (!(normalized instanceof WriteRefreshError)) throw new Error('Confirmed delete refresh failure has no recovery callback.')
     await expect(normalized.refresh()).rejects.toThrow('Read refresh failed.')
     expect(run).toHaveBeenCalledOnce()
   })
 
   it('forwards canonical list and form View props while binding primitives', async () => {
-    installRuntime()
+    const runtime = makeRuntime()
     const filters = {
       schema: {
         _input: null as unknown as { status?: string },
@@ -727,7 +735,7 @@ describe('bound resource operations', () => {
         backTo: false,
         detail: ({ id }) => ({ schema: rowSchema, fields: { name: {} }, load: async () => ({ id, name: 'One', status: 'new' }) }),
       },
-    })
+    }).bind(runtime)
 
     expect(records.list()).toMatchObject({ title: 'Records', description: 'Current records', filters, export: exportOptions })
     expect(records.list().createRoute).toBe(false)
@@ -741,10 +749,10 @@ describe('bound resource operations', () => {
   })
 
   it('invalidates related resources declared on create, update, delete, and custom actions', async () => {
-    const queryClient = installRuntime()
+    const runtime = makeRuntime()
     const invalidated: unknown[] = []
-    const originalInvalidate = queryClient.invalidateQueries.bind(queryClient)
-    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async (filters, options) => {
+    const originalInvalidate = runtime.queryClient.invalidateQueries.bind(runtime.queryClient)
+    vi.spyOn(runtime.queryClient, 'invalidateQueries').mockImplementation(async (filters, options) => {
       invalidated.push(filters?.queryKey)
       return originalInvalidate(filters, options)
     })
@@ -760,10 +768,10 @@ describe('bound resource operations', () => {
       update: {
         permission: null,
         invalidates: ['equipment'],
+        load: async ({ id }) => ({ id: String(id), name: 'Draft', status: 'draft' }),
         form: ({ id }) => ({
           schema: draftSchema,
           fields: { name: { renderer: 'text' } },
-          load: async () => ({ name: 'Draft' }),
           submit: async (input: Draft) => ({ id, ...input, status: 'draft' }),
         }),
       },
@@ -779,7 +787,7 @@ describe('bound resource operations', () => {
           run: async (id: string) => ({ id, status: 'approved' }),
         },
       },
-    })
+    }).bind(runtime)
 
     await orders.create().form.submit({ name: 'Pump' })
     expect(invalidated).toContainEqual(['resource', 'work-orders'])
@@ -787,7 +795,7 @@ describe('bound resource operations', () => {
     expect(invalidated).toContainEqual(['resource', 'equipment'])
 
     invalidated.length = 0
-    await orders.update({ id: '1' }).form.submit({ name: 'Pump updated' })
+    await orders.update({ id: '1' }).form.resolve({ id: '1', name: 'Pump', status: 'draft' }).submit({ name: 'Pump updated' })
     expect(invalidated).toContainEqual(['resource', 'work-orders', 'detail', '1'])
     expect(invalidated).toContainEqual(['resource', 'equipment'])
 

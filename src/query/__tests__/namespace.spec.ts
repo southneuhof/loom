@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { ref } from 'vue'
 import { coerceQueryValues, useNamespacedQuery } from '../namespace'
 import type { QueryLocationAdapter, QueryValues } from '../../contracts'
 import { flush, withApp } from './harness'
@@ -140,21 +139,6 @@ describe('namespaced query ownership', () => {
     await flush()
 
     expect(location.writes()).toBe(writes)
-    app.unmount()
-  })
-
-  it('bypasses the URL for local query state', () => {
-    const location = createUrlAdapter()
-    const local = ref<QueryValues>({ page: 7 })
-    const { result, app } = withApp(
-      () => useNamespacedQuery({ namespace: 'roles', defaults: { page: 1 }, local }),
-      { adapters: { query: location.adapter } },
-    )
-
-    result.update({ page: 8 })
-
-    expect(local.value.page).toBe(8)
-    expect(location.entries()).toEqual({})
     app.unmount()
   })
 

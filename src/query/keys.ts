@@ -1,8 +1,9 @@
 import type { RecordIdentity } from '../contracts/load'
 import type { QueryKey, QueryNamespace, QueryValues } from '../contracts/query'
-import { normalizeQueryFilters } from './filters'
 
-export const resourceKeyPrefix = 'resource'
+export function normalizeQueryFilters(filters: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== null && value !== undefined && value !== ''))
+}
 
 /** Stable serialization: property order and absent values never change identity. */
 export function stableValue(value: unknown): unknown {
@@ -11,12 +12,9 @@ export function stableValue(value: unknown): unknown {
   if (value instanceof Date) return value.toISOString()
   if (typeof value === 'object') {
     const source = value as Record<string, unknown>
-    const result: Record<string, unknown> = {}
-    for (const key of Object.keys(source).sort()) {
-      if (source[key] === undefined) continue
-      result[key] = stableValue(source[key])
-    }
-    return result
+    return Object.fromEntries(Object.keys(source).sort()
+      .filter((key) => source[key] !== undefined)
+      .map((key) => [key, stableValue(source[key])]))
   }
   return value
 }
@@ -32,7 +30,7 @@ export interface CollectionKeyInput {
 export interface RecordKeyInput {
   resource: string
   id: RecordIdentity | null
-  variant: 'display' | 'form'
+  variant: 'display' | 'form' | 'edit-record'
   namespace?: QueryNamespace
   searchParameters?: QueryValues
 }
@@ -46,7 +44,7 @@ export interface ResourceOptionsKeyInput {
 }
 
 export function resourceKey(resource: string): QueryKey {
-  return [resourceKeyPrefix, resource]
+  return ['resource', resource]
 }
 
 export function collectionKeyPrefix(resource: string): QueryKey {
@@ -62,14 +60,15 @@ export function resourceOptionsKeyPrefix(resource: string): QueryKey {
 }
 
 export function resourceOptionsKey({ resource, operation, namespace, query, searchParameters }: ResourceOptionsKeyInput): QueryKey {
-  return [...resourceOptionsKeyPrefix(resource), operation ?? null, namespace, stableValue(normalizeQueryFilters({ ...searchParameters, ...query }))]
+  return [...resourceOptionsKeyPrefix(resource), operation ?? null, namespace, stableValue(normalizeQueryFilters(query ?? {})), stableValue(normalizeQueryFilters(searchParameters ?? {}))]
 }
 
 export function collectionKey({ resource, query, searchParameters, namespace }: CollectionKeyInput): QueryKey {
   return [
     ...collectionKeyPrefix(resource),
     namespace ?? null,
-    stableValue(normalizeQueryFilters({ ...searchParameters, ...query })),
+    stableValue(normalizeQueryFilters(query ?? {})),
+    stableValue(normalizeQueryFilters(searchParameters ?? {})),
   ]
 }
 

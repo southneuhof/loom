@@ -1,3 +1,4 @@
+import { createResourceRuntime } from '../../adapters/resourceRuntime'
 import { defineResource } from '../defineResource'
 import { defineForm } from '../../forms/defineForm'
 import { defineTable } from '../../tables/defineTable'
@@ -58,10 +59,10 @@ const rows = defineResource({
   },
   update: {
     permission: 'rows.update',
+    load: async ({ id }) => ({ id: String(id), name: `Row ${id}`, status: 'new' }),
     form: ({ id }) => ({
       schema: draftSchema,
       fields: { name: { renderer: 'text' } },
-      load: async () => ({ name: `Row ${id}` }),
       submit: async (output: Draft) => ({ id, ...output, status: 'updated' as const }),
     }),
     title: 'Update row',
@@ -78,7 +79,7 @@ const rows = defineResource({
       run: async (id: string) => id,
     },
   },
-})
+}).bind(createResourceRuntime())
 
 type TenantContext = { tenantId: string }
 type FilterContext = { organizationId: string }
@@ -138,6 +139,7 @@ const contextualResource = defineResource({
   },
   update: {
     permission: null,
+    load: async ({ id }) => ({ id: String(id), name: `Row ${id}`, status: 'new' }),
     form: ({ id }) => ({
       schema: draftSchema,
       fields: {
@@ -146,11 +148,10 @@ const contextualResource = defineResource({
           props: { placeholder: context.tenantId },
         }),
       },
-      load: async () => ({ name: `Row ${id}` }),
       submit: async (output: Draft) => ({ id, ...output, status: 'updated' }),
     }),
   },
-})
+}).bind(createResourceRuntime())
 contextualResource.list({ context: { tenantId: 'north', organizationId: 'west' }, searchParameters: { active: true } })
 contextualResource.create({ context: { tenantId: 'north' }, searchParameters: { active: true } })
 contextualResource.detail({ id: '1', context: { tenantId: 'north' }, searchParameters: { version: 2 } })
@@ -188,7 +189,7 @@ const sortedRows = defineResource({
     permission: null,
     table: { schema: rowSchema, columns: { ...sharedSortableColumns }, load: loadSortedRows },
   },
-})
+}).bind(createResourceRuntime())
 const sortedRowsList = sortedRows.list()
 type SortedQuery = Parameters<typeof sortedRowsList.table.load>[0]['query']
 const sortedQuery: SortedQuery = { sort_by: 'id' }
@@ -205,7 +206,7 @@ const booleanSortableRows = defineResource({
       load: loadSortedRows,
     },
   },
-})
+}).bind(createResourceRuntime())
 const loadUnboundedRows = async (_context: CollectionLoadContext<Record<string, unknown>>): Promise<CollectionResult<Row>> => ({ data: [] })
 const unboundedSortRows = defineResource({
   key: 'unbounded-sort-rows',
@@ -214,7 +215,7 @@ const unboundedSortRows = defineResource({
     permission: null,
     table: { schema: rowSchema, columns: { name: { sortable: true } }, load: loadUnboundedRows },
   },
-})
+}).bind(createResourceRuntime())
 type NoSortQuery = { page?: number }
 const loadUnsortedRows = async (_context: CollectionLoadContext<NoSortQuery>): Promise<CollectionResult<Row>> => ({ data: [] })
 const unsortedRows = defineResource({
@@ -224,7 +225,7 @@ const unsortedRows = defineResource({
     permission: null,
     table: { schema: rowSchema, columns: { name: {} }, load: loadUnsortedRows },
   },
-})
+}).bind(createResourceRuntime())
 
 const compactTableWithoutSortable = defineTable({ schema: rowSchema, columns: { name: {} } })
 const compactTableWithLiteralFalse = defineTable({ schema: rowSchema, columns: { name: { sortable: false } } })
@@ -239,7 +240,7 @@ const constructorBoundSortedRows = defineResource({
   key: 'constructor-bound-sorted-rows',
   identity: (record: Row) => record.id,
   list: { permission: null, table: { ...compactTableWithLiteralTrue, load: loadSortedRows } },
-})
+}).bind(createResourceRuntime())
 const constructorBoundSortedRowsList = constructorBoundSortedRows.list()
 type ConstructorBoundQuery = Parameters<typeof constructorBoundSortedRowsList.table.load>[0]['query']
 type ConstructorBoundQueryPreserved = Assert<Equal<ConstructorBoundQuery, ServerSortQuery>>
@@ -249,17 +250,17 @@ const updateOnly = defineResource({
   identity: (record: Row) => record.id,
   update: {
     permission: null,
+    load: async ({ id }) => ({ id: String(id), name: String(id), status: 'new' }),
     form: ({ id }) => ({
       schema: draftSchema,
       fields: { name: { renderer: 'text' } },
-      load: async () => ({ name: id }),
       submit: async (output: Draft) => ({ id, ...output, status: 'updated' }),
     }),
   },
-})
+}).bind(createResourceRuntime())
 
 void rows.update({ id: '1' }).form.id
-void updateOnly.update({ id: '1' }).form.load({ id: '1' })
+void updateOnly.update({ id: '1' }).form.load({ id: '1', searchParameters: {} })
 void rowsList.filters?.label
 void rowsList.export
 void rowsList.createRoute
@@ -272,8 +273,8 @@ void rows.update({ id: '1' }).backTo
 const listLoadResult: Promise<CollectionResult<Row>> = rowsList.table.load({ query: {}, searchParameters: {} })
 const createdResult: Promise<{ id: string; name: string; status: 'new' }> = rowsCreate.form.submit({ name: 'Ada' })
 const detailLoad: Promise<DetailRecord | undefined> = rows.detail({ id: '1' }).detail.load({ id: '1', searchParameters: {} })
-const updateLoad: (context: RecordLoadContext) => Promise<{ name: string }> = rows.update({ id: '1' }).form.load
-const updatedResult: Promise<{ id: string; name: string; status: 'updated' }> = rows.update({ id: '1' }).form.submit({ name: 'Ada' })
+const updateLoad: (context: RecordLoadContext) => Promise<Row | undefined> = rows.update({ id: '1' }).form.load
+const updatedResult: Promise<{ id: string; name: string; status: 'updated' }> = rows.update({ id: '1' }).form.resolve({ id: '1', name: 'Row', status: 'new' }).submit({ name: 'Ada' })
 const updatePage = rows.update({ id: '1' })
 const updateAfterSubmit: NonNullable<typeof updatePage.afterSubmit> = async ({ result }) => {
   const status: 'updated' = result.status
@@ -309,7 +310,7 @@ const compactResource = defineResource({
       schema: privateDraftSchema,
       fields: { name: { renderer: 'text', props: { placeholder: 'Name' } } },
       submitLabel: 'Create row',
-      submit: async (output: Draft) => ({ id: output.name, name: output.name, status: 'new' }),
+      submit: async (output: Draft): Promise<Row> => ({ id: output.name, name: output.name, status: 'new' }),
     },
     afterSubmit: async (context) => {
       void context
@@ -324,7 +325,7 @@ const compactResource = defineResource({
       load: async () => ({ id, name: 'One', status: 'new', summary: 'Summary' }),
     }),
   },
-})
+}).bind(createResourceRuntime())
 
 const compactResourceList = compactResource.list()
 const compactResourceCreate = compactResource.create()
@@ -386,7 +387,7 @@ const listOnly = defineResource({
     permission: null,
     table: { schema: rowSchema, columns: { name: {} }, load: async () => ({ data: [] as Row[] }) },
   },
-})
+}).bind(createResourceRuntime())
 
 // @ts-expect-error absent operations do not appear on the bound resource
 void listOnly.detail
@@ -440,7 +441,7 @@ const completeViewProps = defineResource({
     backTo: false,
     detail: ({ id }) => ({ schema: detailSchema, fields: { name: {} }, load: async () => ({ id, name: 'One', status: 'new', summary: 'Summary' }) }),
   },
-})
+}).bind(createResourceRuntime())
 
 const completeViewPropsList = completeViewProps.list()
 const completeViewPropsCreate = completeViewProps.create()
@@ -482,7 +483,7 @@ const mappedFiltersResource = defineResource({
     },
     filters: mappedFilters,
   },
-})
+}).bind(createResourceRuntime())
 const mappedFiltersResourceList = mappedFiltersResource.list()
 void mappedFiltersResourceList.filters?.fields.term
 type MappedResourceFilterQueryKeys = Assert<Equal<typeof mappedFiltersResourceList.filters.queryKeys, typeof mappedFilters.queryKeys>>
@@ -507,7 +508,7 @@ const typedCreateResource = defineResource({
   key: 'typed-create-view',
   identity: (record: { id: string }) => record.id,
   create: typedCreateDeclaration,
-})
+}).bind(createResourceRuntime())
 const typedCreateResourceCreate = typedCreateResource.create()
 void typedCreateResourceCreate.afterSubmit
 type TypedCreateSchema = Assert<Equal<typeof typedCreateResourceCreate.form.schema, RawSchema<TypedCreateInput, TypedCreateOutput>>>
@@ -543,7 +544,7 @@ const declaredCreateLoadResource = defineResource({
       submit: async (output: TypedCreateOutput) => ({ id: 'declared', ...output }),
     },
   },
-})
+}).bind(createResourceRuntime())
 const declaredCreateBoundLoad: (context: RecordLoadContext) => Promise<{ name: string }> = declaredCreateLoadResource.create().form.load
 void declaredCreateBoundLoad
 
@@ -565,7 +566,7 @@ const contextCreate = defineResource({
       submit: async (output) => ({ id: 'context', ...output }),
     }),
   },
-})
+}).bind(createResourceRuntime())
 contextCreate.create({ context: { project: 'North', category: 'Safety' } })
 
 // @ts-expect-error Create context must satisfy each configured field resolver.
@@ -583,7 +584,7 @@ const draftOnlyCreate = defineResource({
       submit: async (output) => ({ id: 'draft-only', ...output }),
     }),
   },
-})
+}).bind(createResourceRuntime())
 draftOnlyCreate.create()
 
 type AdditionalRecordContext = { organizationId: string }
@@ -612,7 +613,7 @@ const combinedReadContextResource = defineResource({
       load: async () => ({ id, name: 'One', status: 'new', summary: 'Summary' }),
     }),
   },
-})
+}).bind(createResourceRuntime())
 combinedReadContextResource.list({ context: { tenantId: 'north', organizationId: 'west' } })
 combinedReadContextResource.detail({ id: '1', context: { tenantId: 'north', organizationId: 'west' } })
 
@@ -656,12 +657,11 @@ defineResource({ key: 'record-create-visibility', identity: (record: Row) => rec
 const badUpdateOutput = {
   schema: rawSchema<Partial<Draft>, Partial<Draft>>(),
   fields: { name: { renderer: 'text' } },
-  load: async () => ({ name: 'One' }),
   submit: async (output: Partial<Draft> & { confirmation: string }) => ({ id: '1', name: output.name ?? '', status: 'updated' }),
 }
 
 // @ts-expect-error update submit input must accept the schema output
-defineResource({ key: 'bad-update-output', identity: (record: Row) => record.id, update: { permission: null, form: () => badUpdateOutput } })
+defineResource({ key: 'bad-update-output', identity: (record: Row) => record.id, update: { permission: null, load: async () => ({ id: '1', name: 'One', status: 'new' }), form: () => badUpdateOutput } })
 
 const missingDetailDisplayValue = {
   schema: detailSchema,
@@ -693,7 +693,7 @@ defineResource({ key: 'bad-detail-identity', identity: (record: Row) => record.i
 const readAction = async (context: CollectionLoadContext<{ search?: string }>) => ({
   data: [{ id: 'one', caption: context.query.search ?? 'One' }],
 })
-const readResource = defineResource({ key: 'read-only', actions: { dataset: readAction } })
+const readResource = defineResource({ key: 'read-only', actions: { dataset: readAction } }).bind(createResourceRuntime())
 type ReadActionIsExact = Assert<Equal<typeof readResource.actions.dataset, typeof readAction>>
 type ReadResourceKeyIsExact = Assert<Equal<typeof readResource.key, 'read-only'>>
 type NonCollectionActionIsRejected = Assert<Equal<(() => Promise<{ id: string }>) extends ResourceReadAction ? true : false, false>>

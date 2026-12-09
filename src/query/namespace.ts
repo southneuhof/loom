@@ -1,22 +1,6 @@
-/**
- * Namespaced query ownership.
- *
- * Each table owns an independent query stored under a URL namespace, so two
- * tables in one route never fight over `page`. The default namespace derives
- * from the resource key; `namespace` is the public override, required only when
- * one resource appears twice in a single view. A local query object bypasses
- * URL persistence entirely.
- *
- * Core components never import the router: reading and writing the URL happens
- * through the project query adapter.
- */
 import { onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { QueryNamespace, QueryValues } from '../contracts/query'
 import { useFrameworkAdapters } from '../adapters/projectAdapters'
-
-export function namespaceFromResourceKey(key: string): QueryNamespace {
-  return key
-}
 
 function coerceValue(raw: unknown, fallback: unknown): unknown {
   if (raw === undefined || raw === null || raw === '') return fallback
@@ -53,8 +37,6 @@ function serialize(values: QueryValues): string {
 export interface NamespacedQueryOptions {
   namespace: MaybeRefOrGetter<QueryNamespace>
   defaults?: MaybeRefOrGetter<QueryValues>
-  /** Externally controlled query state; when present the URL is not touched. */
-  local?: Ref<QueryValues>
 }
 
 export interface NamespacedQuery {
@@ -68,23 +50,6 @@ export interface NamespacedQuery {
 export function useNamespacedQuery(options: NamespacedQueryOptions): NamespacedQuery {
   const adapters = useFrameworkAdapters()
   const readDefaults = () => ({ ...(toValue(options.defaults) ?? {}) })
-
-  if (options.local) {
-    const local = options.local
-    local.value = coerceQueryValues(local.value, readDefaults())
-    return {
-      values: local,
-      update: (patch) => {
-        local.value = { ...local.value, ...patch }
-      },
-      replace: (values) => {
-        local.value = coerceQueryValues(values, readDefaults())
-      },
-      reset: () => {
-        local.value = readDefaults()
-      },
-    }
-  }
 
   const values = ref<QueryValues>(coerceQueryValues(adapters.query.read(toValue(options.namespace)), readDefaults()))
   let applied = serialize(values.value)

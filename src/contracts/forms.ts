@@ -34,7 +34,7 @@ export interface FormFieldContext<TInput extends object, TContext extends object
   readonly context: TContext
 }
 
-export type FormInputSlotField<_TInput extends object, TKey extends string> = {
+export type FormInputSlotField<TKey extends string> = {
   readonly key: TKey
   readonly renderer: FormRenderer
   readonly label: string
@@ -46,7 +46,7 @@ export type FormInputSlotField<_TInput extends object, TKey extends string> = {
 export interface FormInputSlotProps<TInput extends object, TKey extends string> {
   readonly value: TKey extends keyof TInput ? FormDraftSnapshot<TInput>[TKey] : unknown
   readonly draft: FormDraftSnapshot<TInput>
-  readonly field: FormInputSlotField<TInput, TKey>
+  readonly field: FormInputSlotField<TKey>
   readonly setValue: (value: TKey extends keyof TInput ? FormDraft<TInput>[TKey] : unknown) => void
   readonly setError: (message: string | undefined) => void
   readonly error?: string
@@ -100,7 +100,7 @@ type FormInputBase<TInput extends object, TValue, TRenderer extends FormRenderer
   readonly visible?: boolean
   readonly required?: boolean
   readonly initialValue?: TValue | null | (() => TValue | null | undefined)
-  readonly behavior?: FormBehavior<TInput, TValue, TRenderer, TContext>
+  readonly behavior?: FormBehavior<TInput, TValue, TContext>
 }
 
 type RendererPropsMember<TRenderer extends FormRenderer, TContext extends object> =
@@ -168,7 +168,6 @@ export interface FormBehaviorContext<TInput extends object, TValue, TContext ext
 export interface FormBehavior<
   TInput extends object = Record<string, unknown>,
   TValue = unknown,
-  _TRenderer extends FormRenderer = FormRenderer,
   TContext extends object = Readonly<Record<string, unknown>>,
 > {
   readonly derived?: (context: FormBehaviorContext<TInput, TValue, TContext>) => TValue
@@ -191,8 +190,6 @@ export interface FormValidatorDescriptor<TInput extends object, TOutput extends 
   readonly path?: readonly (string | number)[]
 }
 
-export type FormValidatorEntry<TInput extends object, TOutput extends object, TContext extends object = Readonly<Record<string, unknown>>> = FormValidatorDescriptor<TInput, TOutput, TContext>
-
 export interface FormSection<TKey extends string = string> {
   readonly title: string
   readonly description?: string
@@ -211,6 +208,6 @@ export interface FormDefinition<
   readonly fields: TFields & FormFields<TInput, TKeys, TContext, TFields>
   readonly sections?: readonly FormSection<string>[]
   readonly labels?: LabelDictionary
-  readonly validators?: readonly FormValidatorEntry<TInput, TOutput, TContext>[]
+  readonly validators?: readonly FormValidatorDescriptor<TInput, TOutput, TContext>[]
   readonly submit?: (output: TOutput, scope: FormSubmitContext<TContext>) => MaybePromise<TResult>
 }

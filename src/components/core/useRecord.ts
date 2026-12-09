@@ -1,7 +1,7 @@
 import { computed, type Ref } from 'vue'
 import type { DetailProps, RecordLoadContext, RecordResult, SubmitError } from '../../contracts'
 import { useLoader } from '../../query'
-import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/loaderIdentity'
+import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
 import { recordCacheKey, instanceIdentity, assertSingleDataSource } from './useCoreData'
 
 export interface RecordReader<TRecord extends object> {

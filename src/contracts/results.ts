@@ -29,6 +29,22 @@ export interface SubmitError {
   retryable?: boolean
   postWrite?: boolean
   writeOutcome?: 'uncertain' | 'confirmed'
-  result?: unknown
-  refresh?: () => Promise<void>
+}
+
+export class WriteRefreshError<TResult = unknown> extends Error implements SubmitError {
+  readonly code = 'RESOURCE_POST_WRITE_INVALIDATION_FAILED'
+  readonly retryable = false
+  readonly postWrite = true
+  readonly writeOutcome = 'confirmed'
+
+  constructor(
+    readonly operation: string,
+    resource: string,
+    readonly result: TResult,
+    readonly refresh: () => Promise<void>,
+    cause: unknown,
+  ) {
+    super(`[loom][RESOURCE_POST_WRITE_INVALIDATION_FAILED] The ${operation} write for resource "${resource}" completed, but the data could not be refreshed. Cache invalidation failed after the server accepted the write.`, { cause })
+    this.name = 'WriteRefreshError'
+  }
 }

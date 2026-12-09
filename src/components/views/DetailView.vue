@@ -3,8 +3,8 @@ import { computed, onBeforeUnmount, shallowRef, useSlots, watch } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
 import { isCancelledError } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
-import type { DetailViewControls, DetailViewDeleteState, DetailViewProps, DetailViewReadyProps, RouteTarget, RawSchema, RawSchemaOutput, SubmitError } from '../../contracts'
-import { useFrameworkAdapters } from '../../adapters/projectAdapters'
+import type { DetailViewControls, ListViewDeleteState, DetailViewProps, DetailViewReadyProps, RouteTarget, RawSchema, RawSchemaOutput, SubmitError } from '../../contracts'
+import { normalizeWriteError, useFrameworkAdapters } from '../../adapters/projectAdapters'
 import { useRecord } from '../core/useRecord'
 import Detail from '../core/Detail.vue'
 import {
@@ -28,8 +28,8 @@ import { resolveExportFields } from '../../exports/resolveExportFields'
 import { inheritExportConfiguration } from '../../exports/inheritConfiguration'
 import { createExportSnapshot } from '../../exports/document'
 import { composeSourceGuards } from '../../resources/sourceGuard'
-import { isConfirmedWriteRefreshError, normalizeWriteError } from '../../resources/postWriteOutcome'
-import { stableValue } from '../../query'
+import { WriteRefreshError } from '../../contracts/results'
+import { stableValue } from '../../query/keys'
 import PageHeader from './PageHeader.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { withCurrentQuery } from './routeQuery'
@@ -80,7 +80,7 @@ const canDelete = computed(() => {
 })
 
 async function refreshAfterDelete(error: Readonly<SubmitError>, run: number): Promise<void> {
-  if (!isConfirmedWriteRefreshError(error)) return
+  if (!(error instanceof WriteRefreshError)) return
   const current = deleteOutcome.value
   if (!mounted || run !== deleteRun || current?.error !== error || current.refreshing || current.pending) return
   deleteOutcome.value = { pending: false, refreshing: true, error }
@@ -94,7 +94,7 @@ async function refreshAfterDelete(error: Readonly<SubmitError>, run: number): Pr
   }
 }
 
-const deleteState = computed<DetailViewDeleteState>(() => {
+const deleteState = computed<ListViewDeleteState>(() => {
   const outcome = deleteOutcome.value
   const error = outcome?.error
   const run = deleteRun
@@ -103,7 +103,7 @@ const deleteState = computed<DetailViewDeleteState>(() => {
     pending: Boolean(outcome?.pending),
     ...(error ? { error } : {}),
     ...(outcome?.refreshing ? { refreshing: true } : {}),
-    ...(error && isConfirmedWriteRefreshError(error) ? { refresh: () => refreshAfterDelete(error, run) } : {}),
+    ...(error && error instanceof WriteRefreshError ? { refresh: () => refreshAfterDelete(error, run) } : {}),
   }
 })
 
@@ -145,7 +145,7 @@ async function removeRecord(record: TRecord, close: () => void): Promise<void> {
   } catch (error) {
     if (!mounted || run !== deleteRun) return
     const normalized = normalizeWriteError(error, adapters.data.normalizeError)
-    if (isConfirmedWriteRefreshError(normalized)) {
+    if (normalized instanceof WriteRefreshError) {
       close()
       toast.warning('Changes saved. Could not refresh the data.')
     } else if (!normalized.postWrite) {
@@ -274,7 +274,7 @@ const hasHeaderControls = computed(() =>
 
     <aside v-if="deleteState.error" role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container px-4 py-3 text-sm text-on-error-container">
       <div>
-        <p v-if="isConfirmedWriteRefreshError(deleteState.error)">Changes saved. The record data could not be refreshed.</p>
+        <p v-if="deleteState.error instanceof WriteRefreshError">Changes saved. The record data could not be refreshed.</p>
         <p v-else>The delete may have completed. Check the record before trying again.</p>
         <p>{{ deleteState.error.message }}</p>
       </div>

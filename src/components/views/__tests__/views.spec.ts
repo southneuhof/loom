@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { z } from 'zod'
 import type { CollectionSlotProps, DetailViewControls, DetailViewReadyProps, QueryValues, RecordIdentity } from '../../../contracts'
 import type { ListViewSlotActions } from '../../../contracts/views'
+import { useResourceRuntime } from '../../../adapters/resourceRuntime'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import ListView from '../ListView.vue'
 import DetailView from '../DetailView.vue'
@@ -16,7 +17,6 @@ import { testAssetAdapter } from '../../inputs/__tests__/harness'
 import type { AssetAdapter } from '../../../assets/contracts'
 import { defineResource } from '../../../resources/defineResource'
 import { useFrameworkQueryClient } from '../../../query/client'
-import { resetResourceRuntimeForTests } from '../../../resources/runtime'
 import { toast } from 'vue-sonner'
 
 const tableProps = {
@@ -675,7 +675,6 @@ describe('ListView', () => {
     } finally {
       if (mounted) app.unmount()
       host.remove()
-      resetResourceRuntimeForTests()
     }
   })
 
@@ -1715,7 +1714,6 @@ describe('ListView row delete control', () => {
     } finally {
       if (mounted) app.unmount()
       host.remove()
-      resetResourceRuntimeForTests()
     }
   })
   it('keeps a post-write warning and blocks the default delete after dialog reopen', async () => {
@@ -2104,23 +2102,21 @@ function mountBoundDeleteList(load: (context: { signal: AbortSignal }) => Promis
   })
   const resource = createBoundResource('bound-delete-recovery')
   const replacementResource = createBoundResource('replacement-delete-recovery')
-  const resources = new Map([
-    [resource.key, { list: resource.list!() }],
-    [replacementResource.key, { list: replacementResource.list!() }],
-  ])
   const resourceOwner = ref(resource.key)
   let actions: ListViewSlotActions<DeleteOutcomeRow> | undefined
   let queryClient: ReturnType<typeof useFrameworkQueryClient> | undefined
   const Host = defineComponent({
     setup(_, { expose }) {
-      queryClient = useFrameworkQueryClient()
+      const runtime = useResourceRuntime()
+      queryClient = runtime.queryClient
+      const resources = new Map([resource, replacementResource].map((definition) => [definition.key, definition.bind(runtime).list()]))
       expose({
         setResource: (value: string) => {
           resourceOwner.value = value
         },
       })
       return () => {
-        const props = resources.get(resourceOwner.value)?.list
+        const props = resources.get(resourceOwner.value)
         if (!props) throw new Error(`No bound list resource exists for "${resourceOwner.value}".`)
         const slots = {
           collection: (state: CollectionSlotProps<DeleteOutcomeRow> & { actions?: ListViewSlotActions<DeleteOutcomeRow> }) => {
@@ -2144,7 +2140,6 @@ function mountBoundDeleteList(load: (context: { signal: AbortSignal }) => Promis
     active = false
     view.unmount()
     mountedQueryClient.clear()
-    resetResourceRuntimeForTests()
   }
   boundDeleteListCleanup.add(unmount)
   return {

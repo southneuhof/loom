@@ -62,12 +62,12 @@ describe('query identities', () => {
     expect(first).not.toEqual(resourceOptionsKey({ ...input, query: { page: 2, limit: 5 } }))
     expect(first).not.toEqual(resourceOptionsKey({ ...input, query: { page: 1, limit: 10 } }))
     expect(first).not.toEqual(resourceOptionsKey({ ...input, operation: 'assigned', query: { page: 1, limit: 5 } }))
-    expect(first).toEqual(
-      resourceOptionsKey({
-        ...input,
-        searchParameters: { active: false, page: 2 },
-        query: { active: true, page: 1, limit: 5 },
-      })
+  })
+
+  it.each([collectionKey, resourceOptionsKey])('keeps query values separate from request parameters', (keyFor) => {
+    const input = { resource: 'roles', namespace: 'editor' }
+    expect(keyFor({ ...input, query: { active: true } })).not.toEqual(
+      keyFor({ ...input, searchParameters: { active: true } }),
     )
   })
 

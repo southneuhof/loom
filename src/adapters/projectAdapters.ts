@@ -9,7 +9,7 @@
 import { inject, type InjectionKey } from 'vue'
 import type { AccessAdapter } from '../contracts/access'
 import type { QueryLocationAdapter, QueryNamespace, QueryValues } from '../contracts/query'
-import type { CollectionResult, RecordResult, SubmitError } from '../contracts/results'
+import { WriteRefreshError, type CollectionResult, type RecordResult, type SubmitError } from '../contracts/results'
 import type { SchemaIssue } from '../contracts/schema'
 import type { AssetAdapter } from '../assets/contracts'
 
@@ -45,7 +45,6 @@ export interface ResolvedFrameworkAdapters {
   data: DataAdapter
   query: QueryLocationAdapter
   access: AccessAdapter
-  queryDefaults: Required<QueryRuntimeDefaults>
   ui: UiAdapter
   assets?: AssetAdapter
 }
@@ -81,22 +80,19 @@ function readSchemaIssues(value: unknown): SchemaIssue[] | undefined {
   return issues.length > 0 ? issues : undefined
 }
 
-function isRefreshCallback(value: unknown): value is () => Promise<void> {
-  return typeof value === 'function'
-}
-
-function submitErrorMetadata(error: unknown): Pick<SubmitError, 'code' | 'operation' | 'retryable' | 'postWrite' | 'writeOutcome' | 'result' | 'refresh'> {
+function submitErrorMetadata(error: unknown): Pick<SubmitError, 'code' | 'operation' | 'retryable' | 'postWrite' | 'writeOutcome'> {
   if (!isRecord(error)) return {}
-  const refresh = error.refresh
   return {
     ...(typeof error.code === 'string' ? { code: error.code } : {}),
     ...(typeof error.operation === 'string' ? { operation: error.operation } : {}),
     ...(typeof error.retryable === 'boolean' ? { retryable: error.retryable } : {}),
     ...(typeof error.postWrite === 'boolean' ? { postWrite: error.postWrite } : {}),
-    ...(error.writeOutcome === 'uncertain' || error.writeOutcome === 'confirmed' ? { writeOutcome: error.writeOutcome } : {}),
-    ...(Object.hasOwn(error, 'result') ? { result: error.result } : {}),
-    ...(isRefreshCallback(refresh) ? { refresh } : {}),
+    ...(error.writeOutcome === 'uncertain' ? { writeOutcome: error.writeOutcome } : {}),
   }
+}
+
+export function normalizeWriteError(error: unknown, normalize: DataAdapter['normalizeError']): SubmitError {
+  return error instanceof WriteRefreshError ? error : normalize(error)
 }
 
 export const defaultDataAdapter: DataAdapter = {
@@ -116,10 +112,7 @@ export const defaultDataAdapter: DataAdapter = {
     return payload as TRecord
   },
   normalizeError: (error: unknown): SubmitError => {
-    if (error instanceof Error) {
-      const issues = isRecord(error) ? readSchemaIssues(error.issues) : undefined
-      return { message: error.message, ...submitErrorMetadata(error), ...(issues ? { issues } : {}) }
-    }
+    if (error instanceof WriteRefreshError) return error
     if (isRecord(error) && typeof error.message === 'string') {
       const issues = readSchemaIssues(error.issues)
       return { message: error.message, ...submitErrorMetadata(error), ...(issues ? { issues } : {}) }
@@ -151,12 +144,6 @@ export function createMemoryQueryLocationAdapter(): QueryLocationAdapter {
   }
 }
 
-export const defaultQueryRuntimeDefaults: Required<QueryRuntimeDefaults> = {
-  staleTime: 30_000,
-  retry: 1,
-  refetchOnWindowFocus: false,
-}
-
 /** Permissive by default: the backend, not the UI, is the security boundary. */
 export const defaultAccessAdapter: AccessAdapter = { allows: () => true }
 
@@ -177,7 +164,6 @@ export function resolveFrameworkAdapters(input: FrameworkAdaptersInput = {}): Re
     data: { ...defaultDataAdapter, ...input.data },
     query: input.query ?? createMemoryQueryLocationAdapter(),
     access: input.access ?? defaultAccessAdapter,
-    queryDefaults: { ...defaultQueryRuntimeDefaults, ...input.queryDefaults },
     ui: input.ui ?? defaultUiAdapter,
     ...(input.assets ? { assets: input.assets } : {}),
   }

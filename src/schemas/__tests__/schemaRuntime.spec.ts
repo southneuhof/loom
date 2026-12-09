@@ -1,43 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { z as z3 } from 'zod/v3'
 import { z as z4 } from 'zod/v4'
 import { createSchemaRuntime, schemaOutputKeys, schemaSortByValues } from '../schemaRuntime'
 
 describe('schema runtime', () => {
-  it('discovers ordered input keys and required keys from both Zod dialects', () => {
-    const schema3 = z3.object({
-      requiredName: z3.string(),
-      optionalName: z3.string().optional(),
-      defaultName: z3.string().default('Ada'),
-      caughtName: z3.string().catch('Ada'),
-    })
-    const schema4 = z4.object({
+  it('discovers ordered input keys and required keys', () => {
+    const schema = z4.object({
       requiredAmount: z4.number(),
       optionalAmount: z4.number().optional(),
       defaultAmount: z4.number().default(1),
       prefaultAmount: z4.number().prefault(2),
+      caughtAmount: z4.number().catch(3),
     })
+    const runtime = createSchemaRuntime(schema)
 
-    const runtime3 = createSchemaRuntime(schema3)
-    const runtime4 = createSchemaRuntime(schema4)
-
-    expect(runtime3.inputKeys).toEqual(['requiredName', 'optionalName', 'defaultName', 'caughtName'])
-    expect([...runtime3.requiredKeys]).toEqual(['requiredName'])
-    expect(runtime4.inputKeys).toEqual(['requiredAmount', 'optionalAmount', 'defaultAmount', 'prefaultAmount'])
-    expect([...runtime4.requiredKeys]).toEqual(['requiredAmount'])
+    expect(runtime.inputKeys).toEqual(['requiredAmount', 'optionalAmount', 'defaultAmount', 'prefaultAmount', 'caughtAmount'])
+    expect([...runtime.requiredKeys]).toEqual(['requiredAmount'])
   })
 
-  it('infers optionality through field-level preprocess schemas in Zod v3 and v4', () => {
-    const trimOptional3 = z3.preprocess((value) => (typeof value === 'string' ? value.trim() || null : value), z3.string().max(100).nullable().optional())
-    const trimRequired3 = z3.preprocess((value) => (typeof value === 'string' ? value.trim() : value), z3.string().min(1))
-    const trimOptional4 = z4.preprocess((value) => (typeof value === 'string' ? value.trim() || null : value), z4.string().max(100).nullable().optional())
-    const trimRequired4 = z4.preprocess((value) => (typeof value === 'string' ? value.trim() : value), z4.string().min(1))
+  it('infers optionality through field-level preprocess schemas', () => {
+    const optional = z4.preprocess((value) => (typeof value === 'string' ? value.trim() || null : value), z4.string().max(100).nullable().optional())
+    const required = z4.preprocess((value) => (typeof value === 'string' ? value.trim() : value), z4.string().min(1))
 
-    const runtime3 = createSchemaRuntime(z3.object({ note: trimOptional3, code: trimRequired3 }))
-    const runtime4 = createSchemaRuntime(z4.object({ note: trimOptional4, code: trimRequired4 }))
-
-    expect([...runtime3.requiredKeys]).toEqual(['code'])
-    expect([...runtime4.requiredKeys]).toEqual(['code'])
+    expect([...createSchemaRuntime(z4.object({ note: optional, code: required })).requiredKeys]).toEqual(['code'])
   })
 
   it('does not execute defaults or transforms during inspection', async () => {
@@ -99,35 +83,16 @@ describe('schema runtime', () => {
     })
   })
 
-  it('parses and normalizes issues through a Zod v3 schema', async () => {
-    const runtime = createSchemaRuntime(z3.object({ name: z3.string().min(3, 'Name is too short') }))
-
-    await expect(runtime.parseAsync({ name: 'Ada' })).resolves.toEqual({
-      success: true,
-      data: { name: 'Ada' },
-    })
-    await expect(runtime.parseAsync({ name: 'Al' })).resolves.toEqual({
-      success: false,
-      issues: [{ path: ['name'], message: 'Name is too short' }],
-    })
-  })
-
   it('rejects schemas without finite discoverable object input', () => {
     expect(() => createSchemaRuntime(z4.union([z4.object({ name: z4.string() }), z4.object({ id: z4.string() })]))).toThrow(
       '[loom][FORM_SCHEMA_INPUT_UNSUPPORTED]',
     )
-    expect(() => createSchemaRuntime(z3.preprocess((value) => value, z3.object({ name: z3.string() })))).toThrow(
+    expect(() => createSchemaRuntime(z4.preprocess((value) => value, z4.object({ name: z4.string() })))).toThrow(
       '[loom][FORM_SCHEMA_INPUT_UNSUPPORTED]',
     )
   })
 
-  it('rejects pass-through and catch-all input object dialects', () => {
-    expect(() => createSchemaRuntime(z3.object({ name: z3.string() }).passthrough())).toThrow(
-      '[loom][FORM_SCHEMA_INPUT_UNSUPPORTED]',
-    )
-    expect(() => createSchemaRuntime(z3.object({ name: z3.string() }).catchall(z3.string()))).toThrow(
-      '[loom][FORM_SCHEMA_INPUT_UNSUPPORTED]',
-    )
+  it('rejects pass-through and catch-all input objects', () => {
     expect(() => createSchemaRuntime(z4.object({ name: z4.string() }).loose())).toThrow(
       '[loom][FORM_SCHEMA_INPUT_UNSUPPORTED]',
     )
@@ -136,9 +101,8 @@ describe('schema runtime', () => {
     )
   })
 
-  it('reads finite sort choices from Zod v3 and v4 without running transforms', () => {
+  it('reads finite sort choices without running transforms', () => {
     let transformCalls = 0
-    const schema3 = z3.object({ sort_by: z3.enum(['name', 'createdAt']) })
     const schema4 = z4.object({
       sort_by: z4.enum(['name', 'createdAt']).transform((value) => {
         transformCalls += 1
@@ -146,9 +110,12 @@ describe('schema runtime', () => {
       }),
     })
 
-    expect(schemaSortByValues(schema3)).toEqual(['name', 'createdAt'])
     expect(schemaSortByValues(schema4)).toEqual(['name', 'createdAt'])
     expect(transformCalls).toBe(0)
+  })
+
+  it.each(['1', '-1', '1.5', '1e2', '0x10'])('rejects numeric form keys such as %s', (key) => {
+    expect(() => createSchemaRuntime(z4.object({ [key]: z4.string() }))).toThrow('FORM_SCHEMA_INPUT_UNSUPPORTED')
   })
 
   it('returns no finite sort choices for an unbounded sort field', () => {

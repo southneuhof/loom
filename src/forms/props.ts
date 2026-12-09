@@ -5,6 +5,7 @@ import type { QueryNamespace } from '../contracts/query'
 import type { SubmitError } from '../contracts/results'
 import type { AriaAttributes, ClassValue, StyleValue } from 'vue'
 import { assertFormBehavior } from './behavior'
+import { assertSafeFieldKey } from '../schemas/schemaRuntime'
 
 export type FormNativeAttributes = {
   readonly acceptCharset?: string
@@ -128,7 +129,6 @@ export type DialogFormSlots<TInput extends object, TKeys extends string = Extrac
 }
 
 const formInputMembers = new Set(['label', 'renderer', 'props', 'span', 'visible', 'required', 'initialValue', 'behavior', 'binding'])
-const unsafeKeys = new Set(['__proto__', 'prototype', 'constructor'])
 
 interface FormInputRuntime {
   renderer: string | Component
@@ -148,13 +148,8 @@ function invalidOption(key: string, member: string, expected: string): never {
   throw new Error(`[loom][SURFACE_OPTION_INVALID] Form field "${key}" member "${member}" must be ${expected}.`)
 }
 
-export function assertSafeFieldKey(key: string): void {
-  if (unsafeKeys.has(key) || /^\d+$/.test(key)) {
-    throw new Error(`[loom][SURFACE_OPTION_INVALID] Form field key "${key}" must be a named object property.`)
-  }
-}
-
 export function assertFormInput(key: string, value: unknown): asserts value is FormInputRuntime {
+  assertSafeFieldKey(key)
   if (!isRecord(value)) invalidOption(key, 'field', 'an object')
 
   for (const member of Object.keys(value)) {

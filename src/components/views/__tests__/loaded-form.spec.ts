@@ -1,21 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { RecordLoadContext } from '../../../contracts'
 import { defineResource } from '../../../resources/defineResource'
 import { defineForm } from '../../../forms/defineForm'
-import { resetResourceActionRegistry } from '../../../resources/routeAccess'
-import { resetResourceRuntimeForTests } from '../../../resources/runtime'
 import FormView from '../FormView.vue'
 import { deferred, flush, mountCore } from '../../core/__tests__/harness'
 
-afterEach(() => { resetResourceRuntimeForTests(); resetResourceActionRegistry() })
-
 describe('resource-loaded edit forms', () => {
   it('loads before configuration and pins the immutable original across edits, refresh and write invalidation', async () => {
-    const pending = deferred<{ id: number; name: string; version: number }>()
+    const pending = deferred<{ id: number; displayName: string; version: number }>()
     let firstLoad = true
     const load = vi.fn((_context: RecordLoadContext) => {
-      if (!firstLoad) return Promise.resolve({ id: 1, name: 'Remote changed', version: 8 })
+      if (!firstLoad) return Promise.resolve({ id: 1, displayName: 'Remote changed', version: 8 })
       firstLoad = false
       return pending.promise
     })
@@ -27,6 +23,7 @@ describe('resource-loaded edit forms', () => {
       update: {
         permission: 'update-record',
         load,
+        toDraft: (record) => ({ name: record.displayName }),
         form: ({ record }) => {
           configured(record)
           expect(Object.isFrozen(record)).toBe(true)
@@ -38,12 +35,12 @@ describe('resource-loaded edit forms', () => {
         },
       },
     })
-    const view = mountCore(FormView, { ...resource.update({ id: 1 }), defaultTo: false })
+    const view = mountCore(FormView, (runtime) => ({ ...resource.bind(runtime).update({ id: 1 }), defaultTo: false }))
     await flush()
     expect(configured).not.toHaveBeenCalled()
     expect(view.find('input')).toBeNull()
     expect(view.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
-    pending.resolve({ id: 1, name: 'Original', version: 7 })
+    pending.resolve({ id: 1, displayName: 'Original', version: 7 })
     await flush(20)
     expect(configured).toHaveBeenCalledOnce()
     expect(view.find<HTMLInputElement>('input')?.value).toBe('Original')
@@ -58,7 +55,7 @@ describe('resource-loaded edit forms', () => {
     await refresh()
     await flush()
     expect(view.find<HTMLInputElement>('input')?.value).toBe('Changed')
-    expect(view.exposed().record).toMatchObject({ version: 7, name: 'Original' })
+    expect(view.exposed().record).toMatchObject({ version: 7, displayName: 'Original' })
     view.find('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await flush(20)
     expect(write).toHaveBeenCalledExactlyOnceWith({ id: 1, version: 7, name: 'CHANGED' })
@@ -85,7 +82,7 @@ describe('resource-loaded edit forms', () => {
         },
       },
     })
-    const view = mountCore(FormView, resource.update({ id: 1 }))
+    const view = mountCore(FormView, (runtime) => resource.bind(runtime).update({ id: 1 }))
     await flush(20)
     expect(view.find('[role="alert"]')).not.toBeNull()
     expect(configured).not.toHaveBeenCalled()
@@ -119,7 +116,7 @@ describe('resource-loaded edit forms', () => {
         },
       },
     })
-    const view = mountCore(FormView, resource.update({ id: 1 }), { adapters: { access: { allows: () => grant } } })
+    const view = mountCore(FormView, (runtime) => resource.bind(runtime).update({ id: 1 }), { adapters: { access: { allows: () => grant } } })
     await flush(20)
     expect(load).not.toHaveBeenCalled()
     expect(configured).not.toHaveBeenCalled()
@@ -158,8 +155,8 @@ describe('editor context propagation', () => {
     })
     const left = { label: 'Left editor', seen: [] as string[] }
     const right = { label: 'Right editor', seen: [] as string[] }
-    const first = mountCore(FormView, { ...resource.create({ context: left, initialData: { name: 'Ada' } }), defaultTo: false })
-    const second = mountCore(FormView, { ...resource.create({ context: right, initialData: { name: 'Bea' } }), defaultTo: false })
+    const first = mountCore(FormView, (runtime) => ({ ...resource.bind(runtime).create({ context: left, initialData: { name: 'Ada' } }), defaultTo: false }))
+    const second = mountCore(FormView, (runtime) => ({ ...resource.bind(runtime).create({ context: right, initialData: { name: 'Bea' } }), defaultTo: false }))
     await flush(20)
     expect(first.text()).toContain('Left editor')
     expect(second.text()).toContain('Right editor')
@@ -194,7 +191,7 @@ describe('editor context propagation', () => {
         },
       },
     })
-    const view = mountCore(FormView, { ...resource.update({ id: 7, context }), defaultTo: false })
+    const view = mountCore(FormView, (runtime) => ({ ...resource.bind(runtime).update({ id: 7, context }), defaultTo: false }))
     await flush(20)
     expect(view.text()).toContain('Loaded editor')
     view.find('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -213,7 +210,7 @@ describe('default resource completion', () => {
       list: { permission: null, route: { name: 'test-route', params: { pathMatch: 'destination' } }, table: { schema: z.object({ id: z.number() }), columns: { id: {} }, load: async () => ({ data: [] }) } },
       create: { permission: null, defaultTo: { name: 'explicit-completion' }, form: defineForm({ schema: z.object({ name: z.string() }), fields: { name: { renderer: 'text' } }, submit: write }) },
     })
-    const view = mountCore(FormView, resource.create({ initialData: { name: 'Ada' } }))
+    const view = mountCore(FormView, (runtime) => resource.bind(runtime).create({ initialData: { name: 'Ada' } }))
     await flush(20)
     const navigation = vi.spyOn(view.router, 'replace').mockRejectedValue(new Error('Navigation failed'))
     const submit = view.exposed().submit
@@ -241,7 +238,7 @@ describe('default resource completion', () => {
       create: { permission: 'create-records', form: defineForm({ schema: z.object({ name: z.string() }), fields: { name: { renderer: 'text' } }, submit: write }) },
     })
     const adapters = { access: { allows: ({ permission }: { permission?: string | null }) => permission === 'create-records' || permission === 'view-records' && listAllowed } }
-    const view = mountCore(FormView, resource.create({ initialData: { name: 'Ada' } }), { adapters })
+    const view = mountCore(FormView, (runtime) => resource.bind(runtime).create({ initialData: { name: 'Ada' } }), { adapters })
     const replace = vi.spyOn(view.router, 'replace')
     await flush(20)
     const submit = view.exposed().submit
@@ -252,7 +249,7 @@ describe('default resource completion', () => {
     expect(replace).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'denied-detail' }))
     view.unmount()
     listAllowed = false
-    const denied = mountCore(FormView, resource.create({ initialData: { name: 'Bea' } }), { adapters })
+    const denied = mountCore(FormView, (runtime) => resource.bind(runtime).create({ initialData: { name: 'Bea' } }), { adapters })
     await flush(20)
     const deniedSubmit = denied.exposed().submit
     if (typeof deniedSubmit !== 'function') throw new Error('Missing submit')
@@ -278,7 +275,7 @@ describe('default resource completion', () => {
         form: () => defineForm({ schema: z.object({ name: z.string() }), fields: { name: { renderer: 'text' } }, submit: async () => ({ id: 1 }) }),
       },
     })
-    const view = mountCore(FormView, resource.update({ id: 1 }))
+    const view = mountCore(FormView, (runtime) => resource.bind(runtime).update({ id: 1 }))
     const replace = vi.spyOn(view.router, 'replace')
     await flush(20)
     const submit = view.exposed().submit

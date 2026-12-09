@@ -1,4 +1,4 @@
-import type { FormInput, FormInputSlotField, FormSection, FormValidatorEntry } from '../contracts/forms'
+import type { FormInput, FormInputSlotField, FormSection, FormValidatorDescriptor } from '../contracts/forms'
 import type { LabelDictionary } from '../contracts/labels'
 import type { RawSchema } from '../contracts/schema'
 import type { FormRenderer } from '../renderers/formContracts'
@@ -31,14 +31,14 @@ export type CompactFormDefinition<
   readonly fields: CompactFormFields<TInput, TFields, TContext>
   readonly sections?: readonly FormSection<Extract<keyof TFields, string>>[]
   readonly labels?: LabelDictionary
-  readonly validators?: readonly FormValidatorEntry<TInput, TOutput, TContext>[]
+  readonly validators?: readonly FormValidatorDescriptor<TInput, TOutput, TContext>[]
 }
 
 export type RuntimeFormField<
   TInput extends object,
   TKeys extends string = Extract<keyof TInput, string>,
 > = Omit<FormInput<TInput>, 'label' | 'props' | 'visible'>
-  & Pick<FormInputSlotField<TInput, TKeys>, 'key' | 'label' | 'props' | 'required'>
+  & Pick<FormInputSlotField<TKeys>, 'key' | 'label' | 'props' | 'required'>
   & { readonly visible: boolean }
 
 export type { FormFieldsContext } from '../contracts/forms'

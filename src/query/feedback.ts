@@ -1,9 +1,7 @@
 import type { App } from 'vue'
-import { isCancelledError, type QueryClient } from '@tanstack/vue-query'
+import { isCancelledError, type Query, type QueryCache, type QueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
-import type { RecordIdentity } from '../contracts/load'
 import type { SubmitError } from '../contracts/results'
-import { selectResourceQueries } from './client'
 
 export const readFailureFeedbackMetaKey = 'loomReadFailureFeedback'
 
@@ -14,17 +12,15 @@ export interface ReadFailureFeedbackMeta {
 interface FeedbackOwner {
   appCount: number
   unsubscribe?: () => void
-  suppressedQueries: Map<object, number>
+  suppressedQueries: Map<Query, number>
 }
 
-const owners = new WeakMap<QueryClient, FeedbackOwner>()
+const feedbackKey = Symbol()
+type FeedbackCache = QueryCache & { [feedbackKey]?: FeedbackOwner }
 
 function ownerFor(client: QueryClient): FeedbackOwner {
-  const existing = owners.get(client)
-  if (existing) return existing
-  const owner: FeedbackOwner = { appCount: 0, suppressedQueries: new Map() }
-  owners.set(client, owner)
-  return owner
+  const cache: FeedbackCache = client.getQueryCache()
+  return cache[feedbackKey] ??= { appCount: 0, suppressedQueries: new Map() }
 }
 
 function readFeedbackMeta(value: unknown): ReadFailureFeedbackMeta | undefined {
@@ -56,19 +52,16 @@ export function installReadFailureFeedback(app: App, client: QueryClient): void 
     owner.appCount -= 1
     if (owner.appCount !== 0) return
     owner.unsubscribe?.()
-    owners.delete(client)
+    owner.unsubscribe = undefined
   })
 }
 
 export async function withWriteRefreshFeedbackSuppressed<TResult>(
   client: QueryClient,
-  resource: string,
-  id: RecordIdentity | undefined,
+  queries: readonly Query[],
   operation: () => Promise<TResult>,
 ): Promise<TResult> {
   const owner = ownerFor(client)
-  const queries = selectResourceQueries(client, resource, id).queries
-    .filter((query) => query.isActive() && !query.isStatic())
   for (const query of queries) owner.suppressedQueries.set(query, (owner.suppressedQueries.get(query) ?? 0) + 1)
   try {
     return await operation()

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, ref } from 'vue'
 import { z } from 'zod'
-import { z as z3 } from 'zod/v3'
 import { z as z4 } from 'zod/v4'
 import TableComponent from '../Table.vue'
 import { createMemoryQueryLocationAdapter } from '../../../adapters/projectAdapters'
@@ -88,7 +87,7 @@ describe('Table core', () => {
       schema: recordSchema,
       columns,
       data,
-      querySchema: z3.object({ sort_by: z3.enum(['createdAt']) }),
+      querySchema: z4.object({ sort_by: z4.enum(['createdAt']) }),
     })
     await flush()
     expect(accepted.all('th').map((cell) => cell.textContent)).toEqual(['Created at'])

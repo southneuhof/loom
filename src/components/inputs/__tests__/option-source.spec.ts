@@ -5,7 +5,7 @@ import CheckboxGroupInput from '../CheckboxGroupInput.vue'
 import RadioGroupInput from '../RadioGroupInput.vue'
 import SelectInput from '../SelectInput.vue'
 import type { SelectModelValue } from '../selectInput.types'
-import { defineResource, type CollectionLoadContext, type CollectionResult } from '../../..'
+import { createResourceRuntime, defineResource, type CollectionLoadContext, type CollectionResult } from '../../..'
 import { mountInput } from './harness'
 import { createFrameworkQueryClient } from '../../../query'
 
@@ -55,7 +55,7 @@ describe('explicit option sources', () => {
         },
       },
     })
-    const list = resource.list()
+    const list = resource.bind(createResourceRuntime()).list()
     const searchParameters = { active: true }
     const mounted = mountInput(CheckboxGroupInput, {
       model: [],
@@ -296,10 +296,11 @@ describe('explicit option sources', () => {
       },
     })
     const queryClient = createFrameworkQueryClient({ retry: 0, staleTime: Infinity })
+    const runtime = createResourceRuntime({ queryClient })
     const rolesInput = mountInput(SelectInput, {
       model: 'selected',
       props: {
-        load: roles.list().table.load,
+        load: roles.bind(runtime).list().table.load,
         searchable: false,
       },
       queryClient,
@@ -307,7 +308,7 @@ describe('explicit option sources', () => {
     const teamsInput = mountInput(SelectInput, {
       model: 'team',
       props: {
-        load: teams.list().table.load,
+        load: teams.bind(runtime).list().table.load,
         searchable: false,
       },
       queryClient,
@@ -333,7 +334,7 @@ describe('explicit option sources', () => {
     })
 
     roleOptions = [{ id: 'selected', name: 'Administrator' }]
-    await roles.invalidate()
+    await roles.bind(runtime).invalidate()
     await vi.waitFor(() => expect(rolesLoad).toHaveBeenCalledTimes(2))
     await rolesInput.flush()
 
@@ -348,12 +349,12 @@ describe('explicit option sources', () => {
 
     rolesInput.cleanup()
     roleOptions = [{ id: 'selected', name: 'Senior administrator' }]
-    await roles.invalidate({ id: 'selected' })
+    await roles.bind(runtime).invalidate({ id: 'selected' })
 
     const remountedRolesInput = mountInput(SelectInput, {
       model: 'selected',
       props: {
-        load: roles.list().table.load,
+        load: roles.bind(runtime).list().table.load,
         searchable: false,
       },
       queryClient,

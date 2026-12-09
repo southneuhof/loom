@@ -4,10 +4,9 @@ import { computed, getCurrentInstance, onBeforeUnmount, ref, shallowRef, watch }
 import type { CollectionLoadContext } from '../../../contracts/load'
 import type { QueryValues } from '../../../contracts/query'
 import type { CollectionResult } from '../../../contracts/results'
-import { resourceOptionsKey, stableValue } from '../../../query/keys'
-import { normalizeQueryFilters } from '../../../query/filters'
+import { normalizeQueryFilters, resourceOptionsKey, stableValue } from '../../../query/keys'
 import { useLoader } from '../../../query/loader'
-import { resourceLoaderIdentity, resourceLoaderParameters } from '../../../resources/loaderIdentity'
+import { resourceLoaderIdentity, resourceLoaderParameters } from '../../../resources/sourceMetadata'
 import type { LookupInputProps, LookupModelValue } from './lookupInput.types'
 import BaseInput from '../../inputs/BaseInput.vue'
 import {
@@ -188,7 +187,7 @@ const source = useLoader<CollectionLoadContext, CollectionResult<TRecord>>({
           query: query.value,
           searchParameters: parameters,
         })
-      : ['lookup-options', owner, props.namespace ?? null, sourceRevision.value, stableValue(normalizeQueryFilters({ ...parameters, ...query.value }))]
+      : ['lookup-options', owner, props.namespace ?? null, sourceRevision.value, stableValue(normalizeQueryFilters(query.value)), stableValue(normalizeQueryFilters(parameters))]
   }),
   context: computed(() => ({
     query: { ...query.value },

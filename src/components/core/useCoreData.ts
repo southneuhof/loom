@@ -1,8 +1,8 @@
 import { getCurrentInstance } from 'vue'
 import type { RecordIdentity } from '../../contracts/load'
 import type { QueryKey, QueryNamespace, QueryValues } from '../../contracts/query'
-import { recordKey, stableValue } from '../../query/keys'
-import { resourceLoaderParameters, resourceLoaderIdentity } from '../../resources/loaderIdentity'
+import { recordKey, stableValue, type RecordKeyInput } from '../../query/keys'
+import { resourceLoaderParameters, resourceLoaderIdentity } from '../../resources/sourceMetadata'
 
 export function assertSingleDataSource(component: string, data: unknown, load: unknown, dataShape: 'collection' | 'record' = 'collection', supplied?: object): void {
   const hasData = data !== undefined || (supplied !== undefined && Object.hasOwn(supplied, 'data'))
@@ -26,7 +26,7 @@ export function instanceIdentity(fallback: string): string {
   return instance ? `${fallback}-${instance.uid}` : fallback
 }
 
-export function recordCacheKey(resource: string, id: RecordIdentity | undefined, variant: 'display' | 'form', namespace: QueryNamespace | undefined, searchParameters: QueryValues, load?: unknown): QueryKey {
+export function recordCacheKey(resource: string, id: RecordIdentity | undefined, variant: RecordKeyInput['variant'], namespace: QueryNamespace | undefined, searchParameters: QueryValues, load?: unknown): QueryKey {
   const identity = resourceLoaderIdentity(load)
   if (identity?.id !== undefined && id !== undefined && JSON.stringify(stableValue(identity.id)) !== JSON.stringify(stableValue(id))) {
     throw new Error('[loom][RESOURCE_LOADER_IDENTITY_CONFLICT] Bound loader has a different record identity.')

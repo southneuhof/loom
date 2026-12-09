@@ -16,7 +16,7 @@ import { useFrameworkAdapters } from '../adapters/projectAdapters'
 import { useFrameworkQueryClient } from './client'
 import { readFailureFeedbackMetaKey } from './feedback'
 import { isSameKey } from './keys'
-import { registerPageLoader } from './readiness'
+import { usePageReadiness } from './readiness'
 
 export interface LoaderOptions<TContext extends LoadSignalContext, TResult> {
   key: MaybeRefOrGetter<QueryKey>
@@ -80,7 +80,7 @@ export function useLoader<TContext extends LoadSignalContext, TResult>(
     enabled.value && query.error.value ? adapters.data.normalizeError(query.error.value) : undefined,
   ) as Ref<SubmitError | undefined>
   const loading = computed(() => enabled.value && query.isPending.value) as Ref<boolean>
-  registerPageLoader(loading, error)
+  usePageReadiness()?.track(loading, error)
 
   return {
     data,

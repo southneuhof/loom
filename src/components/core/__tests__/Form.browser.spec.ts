@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { createApp, defineComponent, h, nextTick, ref, type App, type VNodeChild } from 'vue'
 import { z } from 'zod/v4'
+import { useResourceRuntime } from '../../../adapters/resourceRuntime'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
 import type { FormFieldContext, FormInputSlotProps } from '../../../contracts/forms'
@@ -22,10 +23,13 @@ async function settle() {
   await nextTick()
 }
 
-function mountFormBrowser(render: () => VNodeChild) {
+function mountFormBrowser(render: (runtime: ReturnType<typeof useResourceRuntime>) => VNodeChild) {
   const host = document.createElement('div')
   document.body.append(host)
-  const app = createApp(defineComponent({ setup: () => render }))
+  const app = createApp(defineComponent({ setup() {
+    const runtime = useResourceRuntime()
+    return () => render(runtime)
+  } }))
   app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
   app.mount(host)
   apps.push(app)
@@ -111,12 +115,11 @@ describe('Form control contracts in the browser', () => {
         }),
       },
     })
-    const bound = resource.create({
+    const host = mountFormBrowser((runtime) => h(Form, resource.bind(runtime).create({
       context: { workspaceId: 'Workspace North' },
       searchParameters: { invitation: 'from invitation' },
       load,
-    })
-    const host = mountFormBrowser(() => h(Form, { ...bound.form }))
+    }).form))
 
     await vi.waitFor(async () => {
       await settle()

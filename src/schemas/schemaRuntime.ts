@@ -13,18 +13,13 @@ interface RuntimeSchema extends SchemaRecord {
 
 interface SchemaDefinition extends SchemaRecord {
   type?: unknown
-  typeName?: unknown
   innerType?: unknown
-  schema?: unknown
   in?: unknown
   out?: unknown
   values?: unknown
   entries?: unknown
   options?: unknown
-  effect?: unknown
-  value?: unknown
   catchall?: unknown
-  unknownKeys?: unknown
 }
 
 export interface SchemaRuntime<TOutput extends object> {
@@ -49,66 +44,34 @@ function definitionOf(schema: RuntimeSchema): SchemaDefinition | undefined {
 }
 
 function typeTag(schema: RuntimeSchema): string {
-  const definition = definitionOf(schema)
-  if (!definition) return ''
-  if (typeof definition.type === 'string') return definition.type
-  if (typeof definition.typeName === 'string') return definition.typeName.replace(/^Zod/, '').toLowerCase()
-  return ''
+  const type = definitionOf(schema)?.type
+  return typeof type === 'string' ? type : ''
 }
 
-function innerSchema(schema: RuntimeSchema, tag: string): RuntimeSchema | undefined {
+function innerSchema(schema: RuntimeSchema, side: 'in' | 'out' | 'required' = 'in'): RuntimeSchema | undefined {
+  const tag = typeTag(schema)
   const definition = definitionOf(schema)
   if (!definition) return undefined
-  if (tag === 'pipe') return schemaRecord(definition.in)
-  if (tag === 'effects') {
-    const effect = isRecord(definition.effect) ? definition.effect : undefined
-    if (effect?.type === 'preprocess') return undefined
-    return schemaRecord(definition.schema)
+  if (tag === 'pipe') {
+    const input = schemaRecord(definition.in)
+    return side === 'out' || (side === 'required' && input && typeTag(input) === 'transform')
+      ? schemaRecord(definition.out)
+      : input
   }
-  if (['optional', 'nullable', 'default', 'catch', 'prefault', 'nonoptional', 'readonly', 'branded'].includes(tag)) {
+  if (['optional', 'nullable', 'default', 'catch', 'prefault', 'nonoptional', 'readonly'].includes(tag)) {
     return schemaRecord(definition.innerType)
   }
   return undefined
 }
 
-function discoverInputObject(schema: RuntimeSchema): { schema: RuntimeSchema; shape: Record<string, unknown> } | undefined {
+function discoverObject(schema: RuntimeSchema, side: 'in' | 'out' = 'in'): { schema: RuntimeSchema; shape: Record<string, unknown> } | undefined {
   const seen = new Set<RuntimeSchema>()
   let current: RuntimeSchema | undefined = schema
 
   while (current && !seen.has(current)) {
     seen.add(current)
     if (isRecord(current.shape)) return { schema: current, shape: current.shape }
-    const tag = typeTag(current)
-    current = innerSchema(current, tag)
-  }
-
-  return undefined
-}
-
-function discoverOutputObject(schema: RuntimeSchema): { shape: Record<string, unknown> } | undefined {
-  const seen = new Set<RuntimeSchema>()
-  let current: RuntimeSchema | undefined = schema
-
-  while (current && !seen.has(current)) {
-    seen.add(current)
-    if (isRecord(current.shape)) return { shape: current.shape }
-    const tag = typeTag(current)
-    const definition = definitionOf(current)
-    if (tag === 'pipe') {
-      current = schemaRecord(definition?.out)
-      continue
-    }
-    if (tag === 'effects') {
-      const effect = isRecord(definition?.effect) ? definition.effect : undefined
-      if (effect?.type === 'transform' || effect?.type === 'preprocess') return undefined
-      current = schemaRecord(definition?.schema)
-      continue
-    }
-    if (['optional', 'nullable', 'default', 'catch', 'prefault', 'nonoptional', 'readonly', 'branded'].includes(tag)) {
-      current = schemaRecord(definition?.innerType)
-      continue
-    }
-    return undefined
+    current = innerSchema(current, side)
   }
 
   return undefined
@@ -120,28 +83,12 @@ function unwrapInputSchema(schema: RuntimeSchema): RuntimeSchema {
 
   while (!seen.has(current)) {
     seen.add(current)
-    const next = innerSchema(current, typeTag(current))
+    const next = innerSchema(current)
     if (!next) return current
     current = next
   }
 
   return current
-}
-
-function nextRequiredSchema(schema: RuntimeSchema, tag: string): RuntimeSchema | undefined {
-  const definition = definitionOf(schema)
-  if (!definition) return undefined
-  if (tag === 'pipe') {
-    const input = schemaRecord(definition.in)
-    if (input && typeTag(input) === 'transform') return schemaRecord(definition.out)
-    return input
-  }
-  if (tag === 'effects') {
-    const effect = isRecord(definition.effect) ? definition.effect : undefined
-    if (effect?.type === 'preprocess') return schemaRecord(definition.schema)
-    return schemaRecord(definition.schema)
-  }
-  return innerSchema(schema, tag)
 }
 
 function isRequiredInput(schema: RuntimeSchema): boolean {
@@ -152,7 +99,7 @@ function isRequiredInput(schema: RuntimeSchema): boolean {
     seen.add(current)
     const tag = typeTag(current)
     if (tag === 'optional' || tag === 'default' || tag === 'catch' || tag === 'prefault') return false
-    const next = nextRequiredSchema(current, tag)
+    const next = innerSchema(current, 'required')
     if (!next) return true
     current = next
   }
@@ -164,10 +111,9 @@ function stringOptions(schema: RuntimeSchema): string[] | undefined {
   const tag = typeTag(schema)
   const definition = definitionOf(schema)
 
-  if (tag === 'literal' || tag === 'literalstring') {
+  if (tag === 'literal') {
     const values = definition?.values
     if (Array.isArray(values) && values.every((value) => typeof value === 'string')) return [...new Set(values)]
-    if (typeof definition?.value === 'string') return [definition.value]
     return undefined
   }
 
@@ -182,12 +128,7 @@ function stringOptions(schema: RuntimeSchema): string[] | undefined {
     return [...new Set(result.flatMap((option) => option ?? []))]
   }
 
-  if (tag === 'enum' || tag === 'nativeenum') {
-    const values = definition?.values
-    if (Array.isArray(values)) {
-      const strings = values.filter((value): value is string => typeof value === 'string')
-      return strings.length > 0 ? [...new Set(strings)] : undefined
-    }
+  if (tag === 'enum') {
     const entries = definition?.entries
     if (isRecord(entries)) {
       const strings = Object.values(entries).filter((value): value is string => typeof value === 'string')
@@ -198,9 +139,9 @@ function stringOptions(schema: RuntimeSchema): string[] | undefined {
   return undefined
 }
 
-function assertSchemaKey(key: string): void {
-  if (unsafeKeys.has(key) || /^\d+$/.test(key)) {
-    throw new Error(`[loom][FORM_SCHEMA_INPUT_UNSUPPORTED] Form schema input key "${key}" is unsafe. Expected a named object property.`)
+export function assertSafeFieldKey(key: PropertyKey, code = 'SURFACE_OPTION_INVALID'): void {
+  if (typeof key !== 'string' || unsafeKeys.has(key) || (key.length > 0 && Number.isFinite(Number(key)))) {
+    throw new Error(`[loom][${code}] Form field key "${String(key)}" must be a named object property.`)
   }
 }
 
@@ -222,25 +163,21 @@ function normalizeIssues(value: unknown): SchemaIssue[] | undefined {
 }
 
 function assertFiniteObjectInput(schema: RuntimeSchema): Record<string, unknown> {
-  const objectInput = discoverInputObject(schema)
+  const objectInput = discoverObject(schema)
   if (!objectInput) {
     throw new Error('[loom][FORM_SCHEMA_INPUT_UNSUPPORTED] Form schema input must be a discoverable finite object.')
   }
 
   const definition = definitionOf(objectInput.schema)
   const catchall = schemaRecord(definition?.catchall)
-  if (definition?.unknownKeys === 'passthrough' || definition?.unknownKeys === 'loose' ||
-      (catchall && typeTag(catchall) !== 'never')) {
+  if (catchall && typeTag(catchall) !== 'never') {
     throw new Error('[loom][FORM_SCHEMA_INPUT_UNSUPPORTED] Form schema input must reject unknown object keys.')
   }
 
   const shape = objectInput.shape
 
   for (const key of Reflect.ownKeys(shape)) {
-    if (typeof key !== 'string') {
-      throw new Error('[loom][FORM_SCHEMA_INPUT_UNSUPPORTED] Form schema input keys must be strings.')
-    }
-    assertSchemaKey(key)
+    assertSafeFieldKey(key, 'FORM_SCHEMA_INPUT_UNSUPPORTED')
   }
 
   return shape
@@ -292,7 +229,7 @@ export function createSchemaRuntime<TSchema extends RawSchema<object, object>>(
 
 export function schemaSortByValues(schema: RawSchema): readonly string[] | undefined {
   const runtime = schemaRecord(schema)
-  const objectInput = runtime ? discoverInputObject(runtime) : undefined
+  const objectInput = runtime ? discoverObject(runtime) : undefined
   if (!objectInput) return undefined
   const sortBy = schemaRecord(objectInput.shape.sort_by)
   return sortBy ? stringOptions(unwrapInputSchema(sortBy)) : undefined
@@ -300,7 +237,7 @@ export function schemaSortByValues(schema: RawSchema): readonly string[] | undef
 
 export function schemaOutputKeys(schema: RawSchema): readonly string[] | undefined {
   const runtime = schemaRecord(schema)
-  const output = runtime ? discoverOutputObject(runtime) : undefined
+  const output = runtime ? discoverObject(runtime, 'out') : undefined
   if (!output) return undefined
   const keys = Reflect.ownKeys(output.shape)
   const stringKeys: string[] = []

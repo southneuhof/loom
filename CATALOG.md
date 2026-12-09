@@ -55,9 +55,14 @@ See each declaration for constraints on combinations of props.
 - Props (`DetailViewProps<TRecord, TContext> & { detail: { schema: TSchema } }`) `detail: DetailProps<TRecord, TContext>`, `exportAccess?: (record?: TRecord) => boolean`, `export?: DetailExportConfiguration<TRecord, TContext> | boolean`, `title?: string`, `description?: string`, `actionLabels?: Partial<Record<'edit' | 'delete', string>>`, `backTo?: RouteTarget | false`, `updateRoute?: ((record: TRecord) => RouteTarget | undefined) | false`, `can?: (operation: ResourceOperation, record?: TRecord) => boolean`, `deleteRecord?: (record: TRecord) => Promise<unknown>`, `recordIdentity?: (record: TRecord) => RecordIdentity`, `afterDeleteTo?: RouteTarget | false`, `detail: { schema: TSchema }`
 - Slots `header: { record, loading, error, refresh, exportControls, updateTarget, can, deleteRecord, deleteState }`, `title: { record, loading, error, refresh, exportControls, updateTarget, can, deleteRecord, deleteState }`, `description: { record, loading, error, refresh, exportControls, updateTarget, can, deleteRecord, deleteState }`, `export-action: { exportControls }`, `edit-action: { record, can, target }`, `delete-action: { record, can, deleteRecord, deleteState }`, `controls: { record, loading, error, refresh, exportControls, updateTarget, can, deleteRecord, deleteState }`, `loading`, `error: { error, refresh }`, `empty`, `read-error: { error, refresh }`, `body: { record, exportControls, detail }`, `[dynamic]: { ...slotProps ?? {} }`
 
+### [FormView](src/components/views/FormView.vue)
+
+- Props (`FormViewProps<TInput, TOutput, TResult, TKeys, TContext, TFields>`) `form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> | RecordFormSource<FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>`, `title?: string`, `description?: string`, `backTo?: RouteTarget | false`, `defaultTo?: RouteTarget | ((result: TResult) => RouteTarget | undefined) | false`, `completion?: FormCompletion<TResult>`, `afterSubmit?: (context: AfterSubmitContext<TResult>) => MaybePromise<void>`, `successMessage?: string | false`
+- Slots `input:${TKey}: FormInputSlotProps<TInput, TKey> { value, draft, field, setValue, setError, error, controlBindings, touched, disabled, validating, formValidating }`, `loading`, `load-error: { readonly error: SubmitError; readonly refresh: () => Promise<void> }`, `actions: FormActionSlotProps<TInput, TOutput, TResult, TContext> { submit, reset, refresh, submitting, submitPending, postWriteError, validating, dirty, inputPending }`, `saved: { readonly result: TResult; readonly values: Readonly<Record<string, unknown>>; readonly retryNavigation: () => Promise<void> }`, `header`, `controls`, `body: { readonly form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> }`, `footer: { readonly draft: FormDraftSnapshot<TInput> | undefined }`
+
 ### [Form](src/components/core/Form.vue)
 
-- Props (`FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>`) `schema: RawSchema<TInput, TOutput>`, `fields: TFields & FormFields<TInput, TKeys, TContext, TFields>`, `sections?: readonly FormSection<string>[]`, `labels?: LabelDictionary`, `validators?: readonly FormValidatorEntry<TInput, TOutput, TContext>[]`, `modelValue?: FormDraft<TInput> | undefined`, `initialData?: FormDraft<TInput>`, `load?: (context: RecordLoadContext) => MaybePromise<FormDraft<TInput> | undefined>`, `id?: RecordIdentity`, `resource?: string`, `namespace?: QueryNamespace`, `searchParameters?: Record<string, unknown>`, `context?: TContext`, `normalizeError?: (error: unknown) => SubmitError`, `completeOnSubmit?: boolean`, `disabled?: boolean`, `submitLabel?: string`, `submittingLabel?: string`, `submit: FormSubmit<TOutput, TResult, TContext>`, `submit?: never`, `modelValue: FormDraft<TInput> | undefined`, `name?: string`, `target?: string`
+- Props (`FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>`) `schema: RawSchema<TInput, TOutput>`, `fields: TFields & FormFields<TInput, TKeys, TContext, TFields>`, `sections?: readonly FormSection<string>[]`, `labels?: LabelDictionary`, `validators?: readonly FormValidatorDescriptor<TInput, TOutput, TContext>[]`, `modelValue?: FormDraft<TInput> | undefined`, `initialData?: FormDraft<TInput>`, `load?: (context: RecordLoadContext) => MaybePromise<FormDraft<TInput> | undefined>`, `id?: RecordIdentity`, `resource?: string`, `namespace?: QueryNamespace`, `searchParameters?: Record<string, unknown>`, `context?: TContext`, `normalizeError?: (error: unknown) => SubmitError`, `completeOnSubmit?: boolean`, `disabled?: boolean`, `submitLabel?: string`, `submittingLabel?: string`, `submit: FormSubmit<TOutput, TResult, TContext>`, `submit?: never`, `modelValue: FormDraft<TInput> | undefined`, `name?: string`, `target?: string`
 - Slots `input:${TKey}: FormInputSlotProps<TInput, TKey> { value, draft, field, setValue, setError, error, controlBindings, touched, disabled, validating, formValidating }`, `loading`, `load-error: { readonly error: SubmitError; readonly refresh: () => Promise<void> }`, `actions: FormActionSlotProps<TInput, TOutput, TResult, TContext> { submit, reset, refresh, submitting, submitPending, postWriteError, validating, dirty, inputPending }`
 
 ### [TableInput](src/components/composites/form-inputs/TableInput.vue)
@@ -168,7 +173,7 @@ Register `mediaRenderers` for `color`, `canvas`, `icon-select`.
 | `defineForm` | `defineForm<TSchema, TFields>(definition: { schema, fields, sections, labels, validators, submit })` | `packages/loom/src/forms/defineForm.ts` |
 | `defineTable` | `defineTable<TSchema, TColumns, TLabels?>(definition: TableArgument<TSchema, TColumns> & { readonly labels?: TLabels })` | `packages/loom/src/tables/defineTable.ts` |
 | `defineDetail` | `defineDetail<TSchema, TFields, TLabels?>(definition: DetailArgument<TSchema, TFields> & { readonly labels?: TLabels })` | `packages/loom/src/details/defineDetail.ts` |
-| `defineResource` | `defineResource<TIdentityFunction, TDefinition>(definition: TDefinition | LoadedResourceDefinition<TIdentityFunction, ResourceRec...)` | `packages/loom/src/resources/defineResource.ts` |
+| `defineResource` | `defineResource(definition)` | `packages/loom/src/resources/defineResource.ts` |
 | `useCollection` | `useCollection<TRecord, TQuery>(sourceGetter: () => CollectionProps<TRecord, TQuery>, options?: UseCollectionOptions)` | `packages/loom/src/components/core/useCollection.ts` |
 | `useRecord` | `useRecord<TRecord, TContext?>(sourceGetter: () => DetailProps<TRecord, TContext>)` | `packages/loom/src/components/core/useRecord.ts` |
 | `useLoader` | `useLoader<TContext, TResult>(options: LoaderOptions<TContext, TResult>)` | `packages/loom/src/query/loader.ts` |
@@ -179,6 +184,8 @@ Register `mediaRenderers` for `color`, `canvas`, `icon-select`.
 
 ## Resource custom commands and exports
 
+- Create one runtime with `createResourceRuntime({ adapters, queryClient })` and pass it to `FrameworkPlugin`. In setup, call `definition.bind(useResourceRuntime())` and keep that binding for the page callbacks.
+- Pass the route definitions to `createResourceRouteAccess(resources)` before navigation. Each definition supplies its own `routeAccess` metadata.
 - In `defineResource`, declare writes as command objects (`{ permission, run }`) and read-only loaders as functions in `actions`.
 - Command options `run`, `permission`, `routePermission`, `visible`, `route`, `invalidates`. Use the bound command at `resource.actions.name`.
 - Bound command members `can`, `run`, `route`, `withContext`. Call `withContext({ record })` for record access checks. Pass the same operation arguments to `can(...args)` and `run(...args)`. `run` checks access and invalidates queries after success.
@@ -186,9 +193,10 @@ Register `mediaRenderers` for `color`, `canvas`, `icon-select`.
 
 ## Resource and web transport helpers
 
-- `@southneuhof/loom` resource API: `defineResource(definition)`
+- `@southneuhof/loom` resource API: `defineResource(definition)`, `createResourceRouteAccess(resources)`, `createResourceRuntime(options?)`, `useResourceRuntime()`
   - `defineResource` keys: `key`, `identity`, `list`, `create`, `detail`, `update`, `delete`, `exports`, `actions`
   - `create` / `update` / `delete` write options include: `successMessage`, `backTo`, `defaultTo`, `permission`, `route`, `visible`, `invalidates`
+  - `update` options: `title`, `description`, `completion`, `afterSubmit`, `successMessage`, `backTo`, `defaultTo`, `visible`, `permission`, `route`, `invalidates`, `load`, `form`, `toDraft`. Load a record by ID, then use `toDraft` when the form input shape differs.
 - `@/framework/hono`: `runHonoMutation(operation, request)`, `createHonoResourceActions(route, options?)`, `parseHonoResponse(response)`
 - `defineResource.delete.run` receives a record. `createHonoResourceActions(...).delete` takes an ID. Use `run: (record) => api.delete(record.id)`.
 - `@/framework/schema`: `checkedHonoRecordSchema(_route, schema)`, `checkedHonoResponseRecordSchema(_endpoint, schema)`, `checkedHonoCreateSchema(_route, schema)`, `checkedHonoUpdateSchema(_route, schema)`

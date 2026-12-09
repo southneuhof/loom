@@ -3,7 +3,7 @@ import type { CollectionLoadContext, CollectionMeta, CollectionProps, Collection
 import { coerceQueryValues, useLoader, useNamespacedQuery } from '../../query'
 import { collectionKey } from '../../query/keys'
 import { instanceIdentity } from './useCoreData'
-import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/loaderIdentity'
+import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
 import { createSchemaRuntime } from '../../schemas/schemaRuntime'
 import { assertSingleDataSource } from './useCoreData'
 

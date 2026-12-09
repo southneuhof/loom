@@ -1,5 +1,5 @@
 export { defineResource } from './defineResource'
-export { isStandardRowOperation } from './operations'
+export { isStandardRowOperation } from '../contracts/access'
 export type {
   BoundResource,
   ResourceBinding,
@@ -20,10 +20,9 @@ export type {
   ResourceUpdateDeclaration,
   ResourceVisibility,
 } from './operations'
-export { evaluateResourceRouteAccess, resetResourceActionRegistry } from './routeAccess'
-export type { RegisteredResourceRouteRequirement } from './routeAccess'
-
-export { registerResourceRuntime, resetResourceRuntimeForTests, useResourceRuntime } from './runtime'
-export type { ResourceRuntime } from './runtime'
+export { createResourceRouteAccess } from './access'
+export type { ResourceRouteRequirement } from './access'
+export { createResourceRuntime, useResourceRuntime } from '../adapters/resourceRuntime'
+export type { ResourceRuntime } from '../adapters/resourceRuntime'
 export { composeSourceGuards } from './sourceGuard'
 export type { SourceGuard } from './sourceGuard'

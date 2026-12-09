@@ -14,8 +14,10 @@ import type {
   ResourceOperation,
   TableProps,
 } from '../contracts'
-import type { DetailViewActions, DetailViewProps, FormViewProps, LoadedFormSource, ListFilters, ListViewActions, ListViewProps } from '../contracts/views'
+import type { DetailViewActions, DetailViewProps, FormViewProps, RecordFormSource, ListFilters, ListViewActions, ListViewProps } from '../contracts/views'
 import type { RawSchema, RawSchemaOutput } from '../contracts/schema'
+import type { ResourceRuntime } from '../adapters/resourceRuntime'
+import type { ResourceRouteRequirement } from './access'
 import type { RouteLocationRaw, RouteMap } from 'vue-router'
 import type { CompactFormDefinition, FormDefinitionError } from '../forms/definitionTypes'
 import type { FormFieldsContext } from '../forms/definitionTypes'
@@ -129,7 +131,7 @@ export type ResourceCustomHandle<
   withContext: (context: ResourceCustomContext<TRecord>) => ResourceCustomHandle<TRun, TIdentity, TRecord, TRoute>
 }
 
-type TableRecord<TTable> = TTable extends { schema: RawSchema<unknown, infer TRecord> } ? (TRecord extends object ? TRecord : never) : never
+type SchemaRecord<TSurface> = TSurface extends { schema: RawSchema<unknown, infer TRecord extends object> } ? TRecord : never
 
 type ListTableShape = {
   sourceGuard?: SourceGuard<object, CollectionLoadContext<object>>
@@ -158,9 +160,7 @@ export type FormBagShape = {
   searchParameters?: Record<string, unknown>
 }
 
-type UpdateFormBagShape = FormBagShape & {
-  load: (context: RecordLoadContext) => unknown
-}
+export type UpdateFormBag = FormBagShape & { load?: never }
 
 type DetailBagShape = {
   sourceGuard?: SourceGuard<object, RecordLoadContext>
@@ -276,34 +276,21 @@ export type ResourceDetailDeclaration<
     updateRoute?: ((record: TIdentityRecord) => RouteLocationRaw | undefined) | false
   }
 
-type ResourceUpdateViewProps<TFactory extends (binding: never) => UpdateFormBagShape> = ResourceFormViewProps<ResourceFormResult<ReturnType<TFactory>>>
+type ResourceRecordLoad<TIdentity extends RecordIdentity, TRecord extends object> =
+  (context: RecordLoadContext<TIdentity> & { id: TIdentity }) => MaybePromise<TRecord | undefined>
 
 export type ResourceUpdateDeclaration<
   TIdentity extends RecordIdentity,
-  TIdentityRecord extends object,
-  TFactory extends (binding: ResourceBinding<TIdentity, TIdentityRecord>) => UpdateFormBagShape = (binding: ResourceBinding<TIdentity, TIdentityRecord>) => UpdateFormBagShape,
-> = ResourceUpdateViewProps<TFactory> &
-  ResourceVisibility<TIdentityRecord> & {
-    permission: string | null
-    route?: ResourceRoute<TIdentity>
-    invalidates?: readonly string[]
-    form: TFactory
-  }
-
-export type ResourceRecordLoad = (context: RecordLoadContext) => MaybePromise<object | undefined>
-export type LoadedResourceRecord<TLoad extends ResourceRecordLoad> = Exclude<Awaited<ReturnType<TLoad>>, undefined>
-export type LoadedUpdateBinding<TLoad extends ResourceRecordLoad, TIdentity extends RecordIdentity, TContext extends object = {}> = {
-  readonly id: TIdentity
-  readonly context: TContext
-  readonly record: Readonly<LoadedResourceRecord<TLoad>>
-}
-export type ResourceLoadedUpdateDeclaration<TLoad extends ResourceRecordLoad, TIdentity extends RecordIdentity, TForm extends FormBagShape, TContext extends object = {}> = ResourceFormViewProps<ResourceFormResult<TForm>> & {
+  TRecord extends object,
+  TForm extends UpdateFormBag = UpdateFormBag,
+  TContext extends object = {},
+> = ResourceFormViewProps<ResourceFormResult<TForm>> & ResourceVisibility<TRecord> & {
   permission: string | null
   route?: ResourceRoute<TIdentity>
-  visible?: (context: { record?: LoadedResourceRecord<TLoad>; access: AccessAdapter }) => boolean
   invalidates?: readonly string[]
-  load: TLoad
-  form: (binding: LoadedUpdateBinding<TLoad, TIdentity, TContext>) => TForm
+  load: ResourceRecordLoad<TIdentity, TRecord>
+  form: (binding: { id: TIdentity; record: Readonly<NoInfer<TRecord>>; context: TContext }) => TForm
+  toDraft?: (record: Readonly<NoInfer<TRecord>>) => FormDraft<FormInputOf<NoInfer<TForm>>>
 }
 
 export type ResourceDeleteDeclaration<TIdentity extends RecordIdentity, TIdentityRecord extends object> = ResourceVisibility<TIdentityRecord> & {
@@ -328,9 +315,9 @@ export type ResourceDefinitionInput<TIdentityFunction extends ResourceIdentityFu
   actions?: Record<string, ResourceReadAction | ResourceCustomCommand<(...args: never[]) => unknown, ResourceIdentityValue<TIdentityFunction>, TIdentityRecord>>
 }
 
-type ExportDetailRecord<TFactory extends (...args: never[]) => DetailBagShape, TIdentityFunction extends ResourceIdentityFunction> = [DetailSchemaRecord<ReturnType<TFactory>>] extends [never]
+type ExportDetailRecord<TFactory extends (...args: never[]) => DetailBagShape, TIdentityFunction extends ResourceIdentityFunction> = [SchemaRecord<ReturnType<TFactory>>] extends [never]
   ? IdentityRecord<TIdentityFunction>
-  : DetailSchemaRecord<ReturnType<TFactory>>
+  : SchemaRecord<ReturnType<TFactory>>
 
 type ExportTableContext<TTable> = TTable extends { context: infer TContext extends object }
   ? TContext & ContextWithDefault<TableContext<TTable>>
@@ -350,7 +337,7 @@ export type ResourceExportSource<TTable extends ListTableShape, TIdentityFunctio
   list?: { table: TTable }
   detail?: { detail: TDetailFactory }
   exports?: {
-    list?: boolean | ListExportConfiguration<TableRecord<NoInfer<TTable>>, TableQuery<NoInfer<TTable>>, ExportTableContext<NoInfer<TTable>>>
+    list?: boolean | ListExportConfiguration<SchemaRecord<NoInfer<TTable>>, TableQuery<NoInfer<TTable>>, ExportTableContext<NoInfer<TTable>>>
     detail?: boolean | ResourceDetailExportConfiguration<TIdentityFunction, NoInfer<TDetailFactory>>
   }
 }
@@ -371,9 +358,7 @@ type ResourceFormResult<TForm> = unknown extends FormSubmitResult<TForm> ? never
 
 export type FormOutputOf<TForm> = TForm extends { schema: { readonly _output: infer TOutput } } ? (TOutput extends object ? TOutput : never) : never
 
-export type BoundCollectionLoad<TLoad> = TLoad extends (context: infer TContext) => infer TResult ? (context: TContext) => Promise<Awaited<TResult>> : never
-
-export type BoundRecordLoad<TLoad> = TLoad extends (context: infer TContext) => infer TResult ? (context: TContext) => Promise<Awaited<TResult>> : never
+export type BoundLoad<TLoad> = TLoad extends (context: infer TContext) => infer TResult ? (context: TContext) => Promise<Awaited<TResult>> : never
 
 type TablePageOptionKeys = Exclude<keyof TableProps, 'schema' | 'columns' | 'querySchema' | 'load' | 'data' | 'resource' | 'namespace' | 'labels'>
 type TablePageOptions<TTable> = Pick<TTable, Extract<keyof TTable, TablePageOptionKeys>>
@@ -385,7 +370,7 @@ type BoundTable<TRecord extends object, TQuery extends object, TColumns extends 
   schema: RawSchema<object, TRecord>
   querySchema?: RawSchema<object, TQuery>
   columns: TColumns
-  load: BoundCollectionLoad<TLoad>
+  load: BoundLoad<TLoad>
   data?: never
   resource: string
   namespace: string
@@ -394,10 +379,10 @@ type BoundTable<TRecord extends object, TQuery extends object, TColumns extends 
 type ResourceFormOptionKeys<TForm> = Exclude<keyof TForm, 'schema' | 'fields' | 'sections' | 'labels' | 'validators' | 'submit' | 'load' | 'modelValue' | 'id' | 'resource' | 'namespace' | 'context' | 'initialData' | 'searchParameters'>
 type ResourceFormOptions<TForm> = Pick<TForm, ResourceFormOptionKeys<TForm>>
 type ResourceFormLoad<TForm, TInput extends object> = TForm extends { load: infer TLoad }
-  ? { load: BoundRecordLoad<TLoad> }
-  : { load?: BoundRecordLoad<(context: RecordLoadContext) => MaybePromise<FormDraft<TInput> | undefined>> }
+  ? { load: BoundLoad<TLoad> }
+  : { load?: BoundLoad<(context: RecordLoadContext) => MaybePromise<FormDraft<TInput> | undefined>> }
 type EffectiveFormContext<TFields extends object> = ContextWithDefault<FormFieldsContext<TFields>>
-type ContextBinding<TContext> = [TContext] extends [never] ? { context?: never } : { context: TContext }
+export type ContextBinding<TContext> = [TContext] extends [never] ? { context?: never } : { context: TContext }
 
 type ResourceFormContract<
   TInput extends object,
@@ -437,7 +422,7 @@ type BoundDetail<TRecord extends object, TFields extends object, TOptions extend
   schema: RawSchema<object, TRecord>
   fields: TFields
   labels?: LabelDictionary
-  load: BoundRecordLoad<TLoad>
+  load: BoundLoad<TLoad>
   data?: never
   resource: string
   namespace: string
@@ -447,20 +432,14 @@ type BoundDetail<TRecord extends object, TFields extends object, TOptions extend
 
 type TableContext<TTable> = TTable extends { columns: infer TColumns extends object } ? TableColumnsContext<TColumns> : never
 type DetailContext<TDetail> = TDetail extends { fields: infer TFields extends object } ? DetailFieldsContext<TFields> : never
-type BoundTableContract<TTable extends ListTableShape, TContext extends object> = BoundTable<TableRecord<TTable>, TableQuery<TTable>, TTable['columns'], TablePageOptions<TTable>, TTable['load'], TContext>
-type BoundDetailContract<TDetail extends DetailBagShape, TIdentity extends RecordIdentity> = BoundDetail<DetailSchemaRecord<TDetail>, TDetail['fields'], DetailPageOptions<TDetail>, TDetail['load'], TIdentity, ContextWithDefault<DetailContext<TDetail>>>
+type BoundTableContract<TTable extends ListTableShape, TContext extends object> = BoundTable<SchemaRecord<TTable>, TableQuery<TTable>, TTable['columns'], TablePageOptions<TTable>, TTable['load'], TContext>
+type BoundDetailContract<TDetail extends DetailBagShape, TIdentity extends RecordIdentity> = BoundDetail<SchemaRecord<TDetail>, TDetail['fields'], DetailPageOptions<TDetail>, TDetail['load'], TIdentity, ContextWithDefault<DetailContext<TDetail>>>
 type RecordBindingOptions<TIdentity extends RecordIdentity, TRecord extends object, TContext, TExtra extends object> = {
   id: TIdentity
   record?: TRecord
 } & TExtra & ContextBinding<TContext>
 type DetailBindingExtra = { searchParameters?: Record<string, unknown> }
-type UpdateInput<TForm> = TForm extends { schema: RawSchema<infer TInput extends object, object> } ? TInput : object
-type UpdateContext<TForm> = TForm extends { fields: infer TFields extends object } ? FormFieldsContext<TFields> : never
-type UpdateBindingExtra<TForm> = {
-  initialData?: FormDraft<UpdateInput<TForm>>
-  load?: TForm extends { load: infer TLoad } ? TLoad : never
-  searchParameters?: Record<string, unknown>
-}
+export type FormInputOf<TForm> = TForm extends { schema: RawSchema<infer TInput extends object, object> } ? TInput : object
 
 type CustomName<TActions> = Extract<keyof TActions, string>
 
@@ -479,7 +458,7 @@ export type BoundCustomActions<TActions, TIdentity extends RecordIdentity, TReco
 }
 
 export type ResourcePermissions<TDefinition> = {
-  [TKey in Extract<keyof TDefinition, 'list' | 'create' | 'detail' | 'update' | 'delete'>]: TDefinition[TKey] extends { permission: infer TPermission } ? TPermission : never
+  [TKey in Extract<keyof TDefinition, ResourceOperation>]: TDefinition[TKey] extends { permission: infer TPermission } ? TPermission : never
 }
 
 type ResultRecord<TValue> = [Awaited<TValue>] extends [object] ? Awaited<TValue> : never
@@ -493,8 +472,6 @@ type DetailRecord<TDetail> = TDetail extends { load: infer TLoad }
     : never
   : never
 
-type DetailSchemaRecord<TDetail> = TDetail extends { schema: RawSchema<unknown, infer TRecord> } ? (TRecord extends object ? TRecord : never) : never
-
 type FormSubmitInput<TForm> = TForm extends { submit: (...args: infer TArgs) => unknown } ? (TArgs[0] extends object ? TArgs[0] : never) : never
 
 type FormOutputGuard<TForm> = [FormOutputOf<TForm>] extends [never]
@@ -507,14 +484,10 @@ type FormOutputGuard<TForm> = [FormOutputOf<TForm>] extends [never]
 
 type IdentityRecordGuard<TRecord, TIdentityRecord extends object> = [TRecord] extends [never] ? never : [TRecord] extends [object] ? ([TRecord] extends [TIdentityRecord] ? unknown : never) : never
 
-type SubmitFunctionResult<TForm> = TForm extends { submit: infer TSubmit } ? (TSubmit extends (...args: never[]) => infer TResult ? ResultRecord<TResult> : never) : never
-
-type IdentityResultGuard<TResult, TIdentityRecord extends object> = [TResult] extends [never] ? never : [TResult] extends [object] ? ([TResult] extends [TIdentityRecord] ? unknown : never) : never
-
 type OperationRecordGuard<TDefinition, TIdentityRecord extends object> = TDefinition extends { list: { table: infer TTable } }
-  ? IdentityRecordGuard<TableRecord<TTable>, TIdentityRecord> &
+  ? IdentityRecordGuard<SchemaRecord<TTable>, TIdentityRecord> &
       IdentityRecordGuard<CollectionRecord<TTable extends { load: infer TLoad } ? TLoad : never>, TIdentityRecord> &
-      ([CollectionRecord<TTable extends { load: infer TLoad } ? TLoad : never>] extends [TableRecord<TTable>] ? unknown : never)
+      ([CollectionRecord<TTable extends { load: infer TLoad } ? TLoad : never>] extends [SchemaRecord<TTable>] ? unknown : never)
   : unknown
 
 type KeysOfUnion<TValue> = TValue extends unknown ? keyof TValue : never
@@ -545,45 +518,14 @@ type PermissionValueMemberValid<TPermission> = TPermission extends null
 
 type PermissionValueValid<TPermission> = EveryTrue<PermissionValueMemberValid<TPermission>>
 
-type PermissionResultMemberValid<TResult> = TResult extends null
-  ? true
-  : TResult extends string
-    ? TResult extends ''
-      ? false
-      : true
-    : TResult extends readonly [string, ...string[]]
-      ? '' extends TResult[number]
-        ? false
-        : true
-      : TResult extends readonly []
-        ? false
-        : TResult extends readonly string[]
-          ? true
-          : false
-
-type PermissionResultValid<TResult> = EveryTrue<PermissionResultMemberValid<TResult>>
 type EveryTrue<TValue> = [TValue] extends [true] ? true : false
-
-type RoutePermissionValueMemberValid<TPermission> = TPermission extends null
-  ? true
-  : TPermission extends string
-    ? TPermission extends ''
-      ? false
-      : true
-    : TPermission extends readonly [string, ...string[]]
-      ? '' extends TPermission[number]
-        ? false
-        : true
-      : false
-
-type RoutePermissionValueValid<TPermission> = EveryTrue<RoutePermissionValueMemberValid<TPermission>>
 
 type CustomPermissionMemberValid<TRun, TPermission> = [TPermission] extends [(...args: never[]) => unknown]
   ? TPermission extends (...args: infer TArgs) => infer TResult
     ? TRun extends (...args: never[]) => unknown
       ? SameType<TArgs, Parameters<TRun>> extends true
         ? [TResult] extends [string | readonly string[] | null]
-          ? PermissionResultValid<TResult>
+          ? PermissionValueValid<TResult>
           : false
         : false
       : false
@@ -597,9 +539,7 @@ type CustomRoutePermissionMemberValid<TAction> = TAction extends unknown
     ? [TPermission] extends [(...args: never[]) => unknown]
       ? TAction extends { route: unknown }
         ? TAction extends { routePermission: infer TRoutePermission }
-          ? [RoutePermissionValueValid<TRoutePermission>] extends [true]
-            ? true
-            : false
+          ? [TRoutePermission] extends [ResourceRoutePermission] ? PermissionValueValid<TRoutePermission> : false
           : false
         : TAction extends { routePermission: unknown }
           ? false
@@ -626,10 +566,9 @@ type CustomActionMemberValid<TAction> = TAction extends unknown
 
 type ActionValue<TActions, TKey extends PropertyKey> = TActions extends unknown ? (TKey extends keyof TActions ? TActions[TKey] : never) : never
 
-type ReservedAction = 'list' | 'create' | 'detail' | 'update' | 'delete'
 type ActionKeys<TActions> = KeysOfUnion<TActions>
 type InvalidCustomActionKeys<TActions> = {
-  [TKey in ActionKeys<TActions>]-?: TKey extends string ? (ActionValue<TActions, TKey> extends ResourceReadAction ? never : TKey extends ReservedAction ? TKey : [EveryTrue<CustomActionMemberValid<ActionValue<TActions, TKey>>>] extends [true] ? never : TKey) : TKey
+  [TKey in ActionKeys<TActions>]-?: TKey extends string ? (ActionValue<TActions, TKey> extends ResourceReadAction ? never : TKey extends ResourceOperation ? TKey : [EveryTrue<CustomActionMemberValid<ActionValue<TActions, TKey>>>] extends [true] ? never : TKey) : TKey
 }[ActionKeys<TActions>]
 
 type ResourceCustomActionPermissionDiagnostic = {
@@ -664,7 +603,7 @@ type CustomActionDiagnostic<TAction, TKey extends string> = [NoExtraKeys<TAction
 
 type ResourceActionEntriesDiagnostic<TActions> = {
   [TKey in InvalidCustomActionKeys<TActions>]-?: TKey extends string
-    ? TKey extends ReservedAction
+    ? TKey extends ResourceOperation
       ? never
       : CustomActionDiagnostic<ActionValue<TActions, TKey>, TKey>
     : never
@@ -678,107 +617,57 @@ type ResourceActionsDiagnostic<TActions> = [TActions] extends [object]
       : ResourceActionEntriesDiagnostic<TActions>
   : ResourceCustomActionMapDiagnostic
 
-type CreateSubmitInputDiagnostic = {
-  readonly __createSubmitInputMustAcceptSchemaOutput: never
-}
+type SubmitContractDiagnostic<TForm, TIdentityRecord extends object> = TForm extends { submit: FormDefinitionError } ? {} :
+  ([FormOutputGuard<TForm>] extends [never] ? { submit: { readonly __submitInputMustAcceptSchemaOutput: never } } : {}) &
+  ([IdentityRecordGuard<ResultRecord<FormSubmitResult<TForm>>, TIdentityRecord>] extends [never] ? { submit: { readonly __submitResultMustIncludeResourceIdentity: never } } : {})
 
-type CreateSubmitIdentityDiagnostic = {
-  readonly __createSubmitResultMustIncludeResourceIdentity: never
-}
-
-type UpdateSubmitInputDiagnostic = {
-  readonly __updateSubmitInputMustAcceptSchemaOutput: never
-}
-
-type UpdateSubmitIdentityDiagnostic = {
-  readonly __updateSubmitResultMustIncludeResourceIdentity: never
-}
-
-type CreateSubmitContractDiagnostic<TForm, TIdentityRecord extends object> = TForm extends { submit: FormDefinitionError } ? {} :
-  ([FormOutputGuard<TForm>] extends [never] ? { submit: CreateSubmitInputDiagnostic } : {}) &
-  ([IdentityResultGuard<SubmitFunctionResult<TForm>, TIdentityRecord>] extends [never] ? { submit: CreateSubmitIdentityDiagnostic } : {})
-
-type UpdateSubmitContractDiagnostic<TForm, TIdentityRecord extends object> = TForm extends { submit: FormDefinitionError } ? {} :
-  ([FormOutputGuard<TForm>] extends [never] ? { submit: UpdateSubmitInputDiagnostic } : {}) &
-  ([IdentityResultGuard<SubmitFunctionResult<TForm>, TIdentityRecord>] extends [never] ? { submit: UpdateSubmitIdentityDiagnostic } : {})
-
-type FactoryResultDiagnostic<TFactory, TDiagnostic> = TFactory extends (...args: infer TArgs) => unknown
+type FactoryDiagnostic<TFactory, TDiagnostic> = TFactory extends (...args: infer TArgs) => unknown
   ? (...args: TArgs) => TDiagnostic
   : never
 
-type FactoryResult<TFactory> = TFactory extends (...args: never[]) => infer TResult ? TResult : never
+type InvalidMember<TKey extends string, TDiagnostic> = keyof TDiagnostic extends never ? {} : { [K in TKey]: TDiagnostic }
 
-type ResourceListBagDiagnostic<TList> = TList extends { table: infer TTable }
-  ? keyof (ExtraMemberDiagnostic<TTable, ResourceListTable> & ResourceSortColumnsDiagnostic<TTable, TTable extends { columns: infer TColumns } ? TColumns : object>) extends never
-    ? {}
-    : { table: ExtraMemberDiagnostic<TTable, ResourceListTable> & ResourceSortColumnsDiagnostic<TTable, TTable extends { columns: infer TColumns } ? TColumns : object> }
-  : {}
-
-type ResourceListDiagnostic<TList> = ExtraMemberDiagnostic<TList, ResourceListDeclaration> & ResourceListBagDiagnostic<TList>
-
-type ResourceCreateFormDiagnostic<TForm, TIdentityRecord extends object> = ExtraMemberDiagnostic<TForm, ResourceFormBag> &
-  CreateSubmitContractDiagnostic<TForm, TIdentityRecord>
-
-type ResourceCreateDiagnostic<TCreate, TIdentityRecord extends object> = ExtraMemberDiagnostic<TCreate, ResourceCreateDeclaration> &
-  (TCreate extends { form: infer TForm }
-    ? keyof ResourceCreateFormDiagnostic<TForm, TIdentityRecord> extends never
-      ? {}
-      : { form: ResourceCreateFormDiagnostic<TForm, TIdentityRecord> }
+type ResourceListDiagnostic<TList> = ExtraMemberDiagnostic<TList, ResourceListDeclaration> &
+  (TList extends { table: infer TTable extends ListTableShape }
+    ? InvalidMember<'table', ExtraMemberDiagnostic<TTable, ResourceListTable> & ResourceSortColumnsDiagnostic<TTable, TTable['columns']>>
     : {})
 
-type ResourceDetailFactoryResultDiagnostic<TFactory> = ExtraMemberDiagnostic<FactoryResult<TFactory>, ResourceDetailBag>
-type ResourceDetailFactoryDiagnostic<TFactory> = keyof ResourceDetailFactoryResultDiagnostic<TFactory> extends never
-  ? {}
-  : { detail: FactoryResultDiagnostic<TFactory, ResourceDetailFactoryResultDiagnostic<TFactory>> }
+type FormDiagnostic<TForm, TRecord extends object> = ExtraMemberDiagnostic<TForm, ResourceFormBag> & SubmitContractDiagnostic<TForm, TRecord>
+
+type ResourceCreateDiagnostic<TCreate, TRecord extends object> = ExtraMemberDiagnostic<TCreate, ResourceCreateDeclaration> &
+  (TCreate extends { form: infer TForm } ? InvalidMember<'form', FormDiagnostic<TForm, TRecord>> : {})
 
 type ResourceDetailDiagnostic<TDetail> = ExtraMemberDiagnostic<TDetail, ResourceDetailDeclaration<RecordIdentity, object>> &
-  (TDetail extends { detail: infer TFactory } ? ResourceDetailFactoryDiagnostic<TFactory> : {})
-
-type UpdateSubmitOutputContractDiagnostic<TFactory, TIdentityRecord extends object> = ExtraMemberDiagnostic<FactoryResult<TFactory>, ResourceFormBag> &
-  UpdateSubmitContractDiagnostic<FactoryResult<TFactory>, TIdentityRecord>
-
-type ResourceUpdateFactoryDiagnostic<TFactory, TIdentityRecord extends object> = keyof UpdateSubmitOutputContractDiagnostic<TFactory, TIdentityRecord> extends never
-  ? {}
-  : { form: FactoryResultDiagnostic<TFactory, UpdateSubmitOutputContractDiagnostic<TFactory, TIdentityRecord>> }
-
-type ResourceUpdateDiagnostic<TUpdate, TIdentityRecord extends object> = ExtraMemberDiagnostic<TUpdate, ResourceUpdateDeclaration<RecordIdentity, TIdentityRecord> & { load?: ResourceRecordLoad }> &
-  (TUpdate extends { form: infer TFactory } ? ResourceUpdateFactoryDiagnostic<TFactory, TIdentityRecord> : {})
-
-type ResourceDefinitionDiagnostic<TDefinition, TIdentityRecord extends object> = ExtraMemberDiagnostic<TDefinition, ResourceDefinitionInput<ResourceIdentityFunction>> &
-  (TDefinition extends { list: infer TList }
-    ? keyof ResourceListDiagnostic<TList> extends never
-      ? {}
-      : { list: ResourceListDiagnostic<TList> }
-    : {}) &
-  (TDefinition extends { create: infer TCreate }
-    ? keyof ResourceCreateDiagnostic<TCreate, TIdentityRecord> extends never
-      ? {}
-      : { create: ResourceCreateDiagnostic<TCreate, TIdentityRecord> }
-    : {}) &
-  (TDefinition extends { detail: infer TDetail }
-    ? keyof ResourceDetailDiagnostic<TDetail> extends never
-      ? {}
-      : { detail: ResourceDetailDiagnostic<TDetail> }
-    : {}) &
-  (TDefinition extends { update: infer TUpdate }
-    ? keyof ResourceUpdateDiagnostic<TUpdate, TIdentityRecord> extends never
-      ? {}
-      : { update: ResourceUpdateDiagnostic<TUpdate, TIdentityRecord> }
-    : {}) &
-  (TDefinition extends { delete: infer TDelete }
-    ? keyof ExtraMemberDiagnostic<TDelete, ResourceDeleteDeclaration<RecordIdentity, TIdentityRecord>> extends never
-      ? {}
-      : { delete: ExtraMemberDiagnostic<TDelete, ResourceDeleteDeclaration<RecordIdentity, TIdentityRecord>> }
-    : {}) &
-  (TDefinition extends { actions: infer TActions }
-    ? keyof ResourceActionsDiagnostic<TActions> extends never
-      ? {}
-      : { actions: ResourceActionsDiagnostic<TActions> }
+  (TDetail extends { detail: infer TFactory extends (...args: never[]) => unknown }
+    ? keyof ExtraMemberDiagnostic<ReturnType<TFactory>, ResourceDetailBag> extends never ? {}
+      : { detail: FactoryDiagnostic<TFactory, ExtraMemberDiagnostic<ReturnType<TFactory>, ResourceDetailBag>> }
     : {})
+
+type ResourceUpdateDiagnostic<TUpdate, TRecord extends object> = ExtraMemberDiagnostic<TUpdate, ResourceUpdateDeclaration<RecordIdentity, TRecord>> &
+  (TUpdate extends { form: infer TFactory extends (...args: never[]) => unknown }
+    ? keyof FormDiagnostic<ReturnType<TFactory>, TRecord> extends never ? {}
+      : { form: FactoryDiagnostic<TFactory, FormDiagnostic<ReturnType<TFactory>, TRecord>> }
+    : {})
+
+type DeclaredOperationDiagnostic<TDefinition, TRecord extends object> = {
+  list: ResourceListDiagnostic<TDefinition extends { list: infer TList } ? TList : never>
+  create: ResourceCreateDiagnostic<TDefinition extends { create: infer TCreate } ? TCreate : never, TRecord>
+  detail: ResourceDetailDiagnostic<TDefinition extends { detail: infer TDetail } ? TDetail : never>
+  update: ResourceUpdateDiagnostic<TDefinition extends { update: infer TUpdate } ? TUpdate : never, TRecord>
+  delete: ExtraMemberDiagnostic<TDefinition extends { delete: infer TDelete } ? TDelete : never, ResourceDeleteDeclaration<RecordIdentity, TRecord>>
+  actions: ResourceActionsDiagnostic<TDefinition extends { actions: infer TActions } ? TActions : never>
+}
+
+type ResourceDefinitionDiagnostic<TDefinition, TRecord extends object, TDiagnostics = DeclaredOperationDiagnostic<TDefinition, TRecord>> =
+  ExtraMemberDiagnostic<TDefinition, ResourceDefinitionInput<ResourceIdentityFunction>> & {
+    [TKey in keyof TDiagnostics & keyof TDefinition as TDefinition extends Record<TKey, unknown>
+      ? keyof TDiagnostics[TKey] extends never ? never : TKey
+      : never]: TDiagnostics[TKey]
+  }
 
 type ResourceShapeGuard<TDefinition, TIdentityRecord extends object> =
   (TDefinition extends { detail: { detail: (...args: never[]) => infer TDetail } }
-    ? IdentityRecordGuard<DetailRecord<TDetail>, TIdentityRecord> & IdentityRecordGuard<DetailRecord<TDetail>, DetailSchemaRecord<TDetail>>
+    ? IdentityRecordGuard<DetailRecord<TDetail>, TIdentityRecord> & IdentityRecordGuard<DetailRecord<TDetail>, SchemaRecord<TDetail>>
     : unknown)
 
 type ExportFieldConfiguration<TEntry> = TEntry extends (...args: never[]) => infer TResult ? TResult : TEntry
@@ -790,10 +679,10 @@ type ExportFieldDiagnostics<TRecord extends object, TFields> = {
 }
 type ResourceExportDiagnostic<TDefinition> =
   (TDefinition extends { list: { table: infer TTable }; exports: { list: { table: { columns: infer TColumns } } } }
-    ? keyof ExportFieldDiagnostics<TableRecord<TTable>, TColumns> extends never ? {} : { exports: { list: { table: { columns: ExportFieldDiagnostics<TableRecord<TTable>, TColumns> } } } }
+    ? keyof ExportFieldDiagnostics<SchemaRecord<TTable>, TColumns> extends never ? {} : { exports: { list: { table: { columns: ExportFieldDiagnostics<SchemaRecord<TTable>, TColumns> } } } }
     : {}) &
   (TDefinition extends { detail: { detail: (...args: never[]) => infer TDetail }; exports: { detail: { detail: (...args: never[]) => { fields: infer TFields } } } }
-    ? keyof ExportFieldDiagnostics<DetailSchemaRecord<TDetail>, TFields> extends never ? {} : { exports: { detail: { detail: (...args: never[]) => { fields: ExportFieldDiagnostics<DetailSchemaRecord<TDetail>, TFields> } } } }
+    ? keyof ExportFieldDiagnostics<SchemaRecord<TDetail>, TFields> extends never ? {} : { exports: { detail: { detail: (...args: never[]) => { fields: ExportFieldDiagnostics<SchemaRecord<TDetail>, TFields> } } } }
     : {})
 
 export type ResourceDefinitionGuard<TDefinition, TIdentityFunction extends ResourceIdentityFunction> = IdentityFunctionGuard<TIdentityFunction> &
@@ -813,10 +702,9 @@ type BoundFactory<TContext, TExtra extends object, TResult> = [TContext] extends
   : (options: TExtra & { context: TContext }) => TResult
 type CreateForm<TCreate> = TCreate extends { form: infer TForm extends FormBagShape } ? TForm : never
 type CreateContext<TCreate> = CreateForm<TCreate> extends { fields: infer TFields extends object } ? FormFieldsContext<TFields> : never
-type CreateInput<TCreate> = CreateForm<TCreate> extends { schema: RawSchema<infer TInput extends object, object> } ? TInput : object
 type CreateBindingExtra<TCreate> = {
-  initialData?: FormDraft<CreateInput<TCreate>>
-  load?: (context: RecordLoadContext) => MaybePromise<FormDraft<CreateInput<TCreate>> | undefined>
+  initialData?: FormDraft<FormInputOf<CreateForm<TCreate>>>
+  load?: (context: RecordLoadContext) => MaybePromise<FormDraft<FormInputOf<CreateForm<TCreate>>> | undefined>
   searchParameters?: Record<string, unknown>
 }
 type ResourceListFilterOptions<TFilters> = Pick<TFilters, Extract<keyof TFilters, 'defaults' | 'label' | 'resetLabel' | 'queryKeys' | 'toDraft'>>
@@ -828,7 +716,7 @@ type ResourceListContext<TList> = TList extends { table: infer TTable }
     >
   : never
 type EffectiveResourceListContext<TList> = ContextWithDefault<ResourceListContext<TList>>
-type ResourceListFilterContract<TFilters, TQuery extends object, TContext extends object> = TFilters extends {
+type ResourceListFilterContract<TFilters, TContext extends object> = TFilters extends {
   schema: RawSchema<infer TInput extends object, infer TOutput extends object>
   fields: infer TFields extends object
 }
@@ -837,15 +725,13 @@ type ResourceListFilterContract<TFilters, TQuery extends object, TContext extend
     } & ResourceListFilterOptions<TFilters>
   : never
 type ResourceListFilterProp<TList, TQuery extends object, TFilterInput extends object, TContext extends object> = TList extends { filters: infer TFilters }
-  ? { filters: ResourceListFilterContract<Exclude<TFilters, undefined>, TQuery, TContext> }
+  ? { filters: ResourceListFilterContract<Exclude<TFilters, undefined>, TContext> }
   : 'filters' extends keyof TList
-    ? { filters?: ResourceListFilterContract<Exclude<TList['filters'], undefined>, TQuery, TContext> }
+    ? { filters?: ResourceListFilterContract<Exclude<TList['filters'], undefined>, TContext> }
     : { filters?: ListFilters<TQuery, TFilterInput, TContext> }
-type ResourceFormPageStaticPropKeys = 'title' | 'description' | 'backTo' | 'successMessage'
-type ResourceFormPageStaticProps<TDeclaration> = Pick<TDeclaration, Extract<keyof TDeclaration, ResourceFormPageStaticPropKeys>>
 type PageCallback = (...args: never[]) => unknown
 type ReplacePageCallback<TSource, TNormalized> = Exclude<TSource, PageCallback> | ([Extract<TSource, PageCallback>] extends [never] ? never : Extract<TNormalized, PageCallback>)
-type ResourceFormPageProps<TDeclaration, TResult> = ResourceFormPageStaticProps<TDeclaration> &
+type ResourceFormPageProps<TDeclaration, TResult> = Pick<TDeclaration, Extract<keyof TDeclaration, 'title' | 'description' | 'backTo' | 'successMessage'>> &
   {
     [TKey in Extract<keyof TDeclaration, 'defaultTo' | 'afterSubmit'>]: TKey extends 'defaultTo'
       ? ReplacePageCallback<TDeclaration[TKey], ResourceFormViewProps<TResult>['defaultTo']>
@@ -875,7 +761,7 @@ export type ResourceListPage<
       recordIdentity?: never
     })
 
-export type ResourceCreatePage<TForm extends object, TResult, TPageProps extends object> = TPageProps & Partial<ResourceFormViewProps<TResult>> & {
+export type ResourceFormPage<TForm extends object, TResult, TPageProps extends object> = TPageProps & Omit<Partial<ResourceFormViewProps<TResult>>, keyof TPageProps> & {
   form: TForm
 }
 
@@ -900,14 +786,7 @@ export type ResourceDetailPage<
         recordIdentity?: never
       })
 
-export type ResourceUpdatePage<TForm extends object, TResult, TPageProps extends object> = TPageProps & Partial<ResourceFormViewProps<TResult>> & {
-  form: TForm
-}
-
-type DetailFactory<TDetail> = TDetail extends { detail: infer TFactory } ? TFactory : never
-type DetailBag<TDetail> = DetailFactory<TDetail> extends (...args: never[]) => infer TBag ? TBag : never
-type UpdateFactory<TUpdate> = TUpdate extends { form: infer TFactory } ? TFactory : never
-type UpdateForm<TUpdate> = UpdateFactory<TUpdate> extends (...args: never[]) => infer TForm ? TForm : never
+type DetailBag<TDetail> = TDetail extends { detail: (...args: never[]) => infer TBag } ? TBag : never
 
 type DeleteResult<TDelete> = TDelete extends { run: (...args: never[]) => infer TResult } ? Awaited<TResult> : never
 type DeleteRoute<TDelete, TIdentity extends RecordIdentity> = 'route' extends keyof TDelete
@@ -927,7 +806,7 @@ export type ResourceBoundOperations<TDefinition, TIdentityFunction extends Resou
     ? TList extends { table: infer TTable extends ListTableShape }
       ? {
           list: BoundFactory<ResourceListContext<TList>, ResourceListBindingExtra<TList>, ResourceListPage<
-            TableRecord<TTable>,
+            SchemaRecord<TTable>,
             TableQuery<TTable>,
             ListFilterInput<TList, TableQuery<TTable>>,
             BoundTableContract<TTable, EffectiveResourceListContext<TList>>,
@@ -940,7 +819,7 @@ export type ResourceBoundOperations<TDefinition, TIdentityFunction extends Resou
     : {}) &
   (TDefinition extends { create: infer TCreate }
     ? TCreate extends { form: infer TForm extends FormBagShape }
-      ? { create: BoundFactory<CreateContext<TCreate>, CreateBindingExtra<TCreate>, ResourceCreatePage<BoundForm<TForm>, ResourceFormResult<TForm>, ResourceFormPageProps<TCreate, ResourceFormResult<TForm>>>> }
+      ? { create: BoundFactory<CreateContext<TCreate>, CreateBindingExtra<TCreate>, ResourceFormPage<BoundForm<TForm>, ResourceFormResult<TForm>, ResourceFormPageProps<TCreate, ResourceFormResult<TForm>>>> }
       : never
     : {}) &
   (TDefinition extends { detail: infer TDetail }
@@ -951,17 +830,6 @@ export type ResourceBoundOperations<TDefinition, TIdentityFunction extends Resou
             BoundDetailContract<TBag, ResourceIdentityValue<TIdentityFunction>>,
             ResourceDetailPageProps<TDetail>,
             TDefinition extends { delete: unknown } ? true : false
-          >
-        }
-      : never
-    : {}) &
-  (TDefinition extends { update: infer TUpdate }
-    ? UpdateForm<TUpdate> extends infer TForm extends FormBagShape
-      ? {
-          update: (binding: RecordBindingOptions<ResourceIdentityValue<TIdentityFunction>, IdentityRecord<TIdentityFunction>, UpdateContext<TForm>, UpdateBindingExtra<TForm>>) => ResourceUpdatePage<
-            BoundUpdateForm<TForm, ResourceIdentityValue<TIdentityFunction>>,
-            ResourceFormResult<TForm>,
-            ResourceFormPageProps<TUpdate, ResourceFormResult<TForm>>
           >
         }
       : never
@@ -985,18 +853,22 @@ export type BoundResource<
   TOperations extends object,
 > = {
   key: TKey
+  routeAccess: readonly ResourceRouteRequirement[]
   permissions: TPermissions
   invalidate: (args?: { id?: TIdentity }) => Promise<void>
   actions: TActions
 } & TOperations
 
-export function isStandardRowOperation(operation: string): operation is Extract<ResourceOperation, 'detail' | 'update' | 'delete'> {
-  return operation === 'detail' || operation === 'update' || operation === 'delete'
+export type ResourceUpdatePage<TForm extends UpdateFormBag, TIdentity extends RecordIdentity, TRecord extends object> =
+  ResourceFormPage<RecordFormSource<BoundUpdateForm<TForm, TIdentity>, TRecord>, ResourceFormResult<TForm>, object>
+
+export type ResourceReads<TActions> = {
+  [TKey in keyof TActions as TActions[TKey] extends ResourceReadAction ? TKey : never]: TActions[TKey]
 }
 
-export type LoadedResourceDefinition<TIdentityFunction extends ResourceIdentityFunction, TLoad extends ResourceRecordLoad, TForm extends FormBagShape> = Omit<ResourceDefinitionInput<TIdentityFunction>, 'update'> & {
-  update: ResourceLoadedUpdateDeclaration<TLoad, ResourceIdentityValue<TIdentityFunction>, TForm>
-}
-export type LoadedResourceUpdatePage<TForm extends FormBagShape, TIdentity extends RecordIdentity> = Partial<ResourceFormViewProps<ResourceFormResult<TForm>>> & {
-  form: LoadedFormSource<BoundUpdateForm<TForm, TIdentity>>
+export type DefinedResource<TKey extends string, TActions extends object, TBound extends object> = {
+  readonly key: TKey
+  readonly routeAccess: readonly ResourceRouteRequirement[]
+  readonly actions: ResourceReads<TActions>
+  bind(runtime: ResourceRuntime): TBound
 }

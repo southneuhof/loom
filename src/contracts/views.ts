@@ -22,8 +22,8 @@ export interface AfterSubmitContext<TResult> {
   preventDefaultNavigation: () => void
 }
 
-export interface LoadedFormSource<TForm extends object> {
-  readonly load: (context: RecordLoadContext) => MaybePromise<object | undefined>
+export interface RecordFormSource<TForm extends object, TRecord extends object = object> {
+  readonly load: (context: RecordLoadContext) => Promise<TRecord | undefined>
   readonly resolve: (record: object) => TForm
   readonly id: RecordIdentity
   readonly resource: string
@@ -40,7 +40,7 @@ export type FormViewProps<
   TContext extends object = Readonly<Record<string, unknown>>,
   TFields extends object = {},
 > = {
-  form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> | LoadedFormSource<FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>
+  form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> | RecordFormSource<FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>
   title?: string
   description?: string
   backTo?: RouteTarget | false
@@ -154,8 +154,6 @@ export interface DetailViewActions<TRecord extends object = Record<string, unkno
   afterDeleteTo?: RouteTarget | false
 }
 
-export type DetailViewDeleteState = ListViewDeleteState
-
 export type DetailViewReadyProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = {
   record: TRecord
   exportControls?: ExportControls
@@ -171,7 +169,7 @@ export type DetailViewControls<TRecord extends object = Record<string, unknown>>
   updateTarget?: RouteTarget
   can?: DetailViewActions<TRecord>['can']
   deleteRecord?: (record: TRecord) => Promise<unknown>
-  deleteState?: DetailViewDeleteState
+  deleteState?: ListViewDeleteState
 }
 
 export type DetailViewProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = {

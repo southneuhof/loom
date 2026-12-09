@@ -1,5 +1,4 @@
 import { defineComponent } from 'vue'
-import { z as z3 } from 'zod/v3'
 import { z as z4 } from 'zod/v4'
 import { defineDetail } from '../../details/defineDetail'
 import { defineForm } from '../../forms/defineForm'
@@ -43,7 +42,7 @@ const readonlyDraftShape: DraftSnapshotsAreDeeplyReadonly = true
 type FormArgument<TSchema extends RawSchema<object, object>, TFields extends object> = Parameters<typeof defineForm<TSchema, TFields>>[0]
 type TableArgument<TSchema extends RawSchema<object, object>, TColumns extends Record<string, TableColumn<RawSchemaOutput<TSchema>>>> = Parameters<typeof defineTable<TSchema, TColumns>>[0]
 type DetailArgument<TSchema extends RawSchema<object, object>, TFields extends Record<string, DetailField<RawSchemaOutput<TSchema>>>> = Parameters<typeof defineDetail<TSchema, TFields>>[0]
-const schema3 = z3.object({ name: z3.string() }).transform(({ name }) => ({ length: name.length }))
+const schema3 = z4.object({ name: z4.string() }).transform(({ name }) => ({ length: name.length }))
 const input3: RawSchemaInput<typeof schema3> = { name: 'Ada' }
 const output3: RawSchemaOutput<typeof schema3> = { length: 3 }
 const form3Definition = {

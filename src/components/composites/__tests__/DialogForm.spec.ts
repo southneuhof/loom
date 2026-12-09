@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { FormFields } from '../../../contracts/forms'
 import type { DialogFormCloseContext, DialogFormCloseReason } from '../../../forms/props'
 import { defineForm } from '../../../forms/defineForm'
+import { useResourceRuntime } from '../../../adapters/resourceRuntime'
 import { defineResource } from '../../../resources/defineResource'
 import DialogForm from '../DialogForm.vue'
 import Table from '../../core/Table.vue'
@@ -121,7 +122,7 @@ describe('DialogForm', () => {
     })
     const result = { id: 'two', name: 'Saved' }
     const submit = vi.fn(async () => result)
-    const resource = defineResource({
+    const definition = defineResource({
       key: 'dialog-confirmed-completion',
       identity: (record: RecordRow) => record.id,
       list: { permission: null, table: { schema: rowSchema, columns: { name: {} }, load } },
@@ -137,6 +138,7 @@ describe('DialogForm', () => {
     const toastWarning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
     const Host = defineComponent({
       setup(_, { expose }) {
+        const resource = definition.bind(useResourceRuntime())
         const dialog = ref<Record<string, unknown> | null>(null)
         expose({ submit: () => {
           const method = dialog.value?.submit

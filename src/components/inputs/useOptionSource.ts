@@ -2,10 +2,9 @@ import { computed, getCurrentInstance, toRef, watch } from 'vue'
 import type { OptionLoad, OptionLoadContext } from '../../contracts/load'
 import type { QueryNamespace } from '../../contracts/query'
 import type { CollectionResult } from '../../contracts/results'
-import { normalizeQueryFilters } from '../../query/filters'
 import { useLoader } from '../../query/loader'
-import { resourceOptionsKey, stableValue } from '../../query/keys'
-import { resourceLoaderIdentity, resourceLoaderOwner, resourceLoaderParameters } from '../../resources/loaderIdentity'
+import { normalizeQueryFilters, resourceOptionsKey, stableValue } from '../../query/keys'
+import { resourceLoaderIdentity, resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
 
 export interface OptionSourceProps<TOption extends object> {
   data?: readonly TOption[]

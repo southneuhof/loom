@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, shallowRef, type ComponentPropsOptions, type VNodeChild } from 'vue'
 import { z } from 'zod/v4'
 import type { CollectionProps, CollectionResult, DetailProps } from '../../../contracts'
+import { createResourceRuntime } from '../../../adapters/resourceRuntime'
 import { defineResource } from '../../../resources/defineResource'
 import { mountCore, flush, deferred } from './harness'
 import { useCollection, type CollectionReader } from '../useCollection'
@@ -97,7 +98,7 @@ describe('shared resource readers', () => {
       },
     })
     const source: DetailProps<{ id: typeof boundId; name: string }> = {
-      ...resource.detail({ id: boundId }).detail,
+      ...resource.bind(createResourceRuntime()).detail({ id: boundId }).detail,
       id: { right: 2, left: 1 },
     }
     const view = mountReader(() => {

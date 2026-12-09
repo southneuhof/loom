@@ -7,6 +7,7 @@ import type { CollectionLoadContext, CollectionMeta, CollectionResult, Load, Rec
 import { deferred } from '../../core/__tests__/harness'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
+import { createResourceRuntime } from '../../../adapters/resourceRuntime'
 import { defineResource } from '../../../resources/defineResource'
 
 vi.mock('../../core/Table.vue', async () => {
@@ -145,7 +146,7 @@ describe('LookupInput selection labels', () => {
 
     name = 'After'
     definition.key = 'changed-owner'
-    await resource.invalidate()
+    await resource.bind(createResourceRuntime({ queryClient })).invalidate()
     await vi.waitFor(() => {
       expect(first.row(0).textContent).toBe('After')
       expect(second.row(0).textContent).toBe('After')

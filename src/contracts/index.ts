@@ -31,7 +31,6 @@ export type {
   FormDefinitionValidatorContext,
   FormDefinitionValidatorResult,
   FormValidatorDescriptor,
-  FormValidatorEntry,
   FormValidationTrigger,
   FormSection,
   FormDefinition,
@@ -50,7 +49,7 @@ export type {
 
 export type { RawSchema, RawSchemaInput, RawSchemaOutput, SchemaIssue, SchemaParseResult } from './schema'
 
-export type { ResourceOperation, StandardRowOperation, AccessRequest, AccessAdapter, AccessPolicy } from './access'
+export type { ResourceOperation, StandardRowOperation, AccessRequest, AccessAdapter } from './access'
 
 export type { QueryNamespace, QueryValues, QueryLocationAdapter, QueryKey } from './query'
 
@@ -59,7 +58,6 @@ export type {
   AfterSubmitContext,
   DetailViewActions,
   DetailViewControls,
-  DetailViewDeleteState,
   DetailViewProps,
   DetailViewReadyProps,
   FormViewProps,

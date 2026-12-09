@@ -1,6 +1,8 @@
 export type * from './contracts'
+export { WriteRefreshError } from './contracts/results'
 export * from './assets'
 export * from './query'
+export { defaultQueryRuntimeDefaults } from './query/client'
 export { defineForm } from './forms/defineForm'
 export { defineFormOutput } from './forms/outputs'
 export type { FormOutput, FormOutputs, FormPublisher } from './forms/outputs'
@@ -43,7 +45,6 @@ export {
   useFrameworkUi,
   defaultDataAdapter,
   defaultAccessAdapter,
-  defaultQueryRuntimeDefaults,
   defaultUiAdapter,
   createMemoryQueryLocationAdapter,
 } from './adapters/projectAdapters'

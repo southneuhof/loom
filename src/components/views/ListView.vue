@@ -18,9 +18,10 @@ import type {
 import type { FormDraftSnapshot } from "../../contracts/forms";
 import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "../../contracts/views";
 import { useRouter, type RouteLocationRaw } from "vue-router";
-import { useFrameworkAdapters } from "../../adapters/projectAdapters";
+import { normalizeWriteError, useFrameworkAdapters } from "../../adapters/projectAdapters";
 import { resolveDisplayFields } from "../../display/resolveDisplay";
-import { coerceQueryValues, stableValue } from "../../query";
+import { coerceQueryValues } from "../../query";
+import { stableValue } from "../../query/keys";
 import { checkIdentityValue } from "../../resources/identity";
 import Table from "../core/Table.vue";
 import FormRendering from "../core/FormRendering.vue";
@@ -58,7 +59,7 @@ import { createExportSnapshot } from '../../exports/document';
 import type { ExportControls } from '../../exports/contracts';
 import ExportPreview from '../../exports/ExportPreview.vue';
 import { useTablePreferences } from "../core/useTablePreferences";
-import { isConfirmedWriteRefreshError, normalizeWriteError } from "../../resources/postWriteOutcome";
+import { WriteRefreshError } from "../../contracts/results";
 import PageHeader from "./PageHeader.vue";
 import { useFrameworkUiDefaults } from "../../defaults/uiDefaults";
 import { withCurrentQuery } from "./routeQuery";
@@ -121,8 +122,8 @@ type DeleteBinding = {
 type DeleteOutcome = { pending: boolean; refreshing?: boolean; error?: Readonly<SubmitError> };
 
 const staleDeleteCompletionKey = Symbol();
-const identityOwnerTokens = new WeakMap<NonNullable<ListViewActions<TRecord>["recordIdentity"]>, number>();
-let nextIdentityOwnerToken = 0;
+const identityOwnerToken = ref(0);
+watch(() => props.recordIdentity, () => { identityOwnerToken.value += 1; }, { flush: "sync" });
 
 type ListViewSurface = {
   table: TableProps<TRecord, TQuery, TContext>;
@@ -435,12 +436,7 @@ function deleteDialogKey(record: TRecord): string {
   const binding = deleteBinding(record);
   if (!binding) return "delete-unavailable";
   if (typeof binding.owner === "string") return JSON.stringify(["resource", binding.owner, binding.key]);
-  let token = identityOwnerTokens.get(binding.owner);
-  if (token === undefined) {
-    token = ++nextIdentityOwnerToken;
-    identityOwnerTokens.set(binding.owner, token);
-  }
-  return JSON.stringify(["identity", token, binding.key]);
+  return JSON.stringify(["identity", identityOwnerToken.value, binding.key]);
 }
 
 function setDeleteOutcome(binding: DeleteBinding, outcome: DeleteOutcome | undefined) {
@@ -469,7 +465,7 @@ function getDeleteState(record: TRecord): ListViewDeleteState {
     pending: Boolean(outcome?.pending),
     ...(error ? { error } : {}),
     ...(outcome?.refreshing ? { refreshing: true } : {}),
-    ...(binding && error && isConfirmedWriteRefreshError(error) ? { refresh: () => refreshDelete(binding, error) } : {}),
+    ...(binding && error && error instanceof WriteRefreshError ? { refresh: () => refreshDelete(binding, error) } : {}),
   };
 }
 
@@ -483,7 +479,7 @@ function deleteRecoveryIsCurrent(binding: DeleteBinding, error: Readonly<SubmitE
 }
 
 async function refreshDelete(binding: DeleteBinding, error: Readonly<SubmitError>): Promise<void> {
-  if (!isConfirmedWriteRefreshError(error)) return;
+  if (!(error instanceof WriteRefreshError)) return;
   const outcome = deleteOutcome(binding);
   if (!deleteRecoveryIsCurrent(binding, error) || outcome?.refreshing || outcome?.pending) return;
   setDeleteOutcome(binding, { pending: false, refreshing: true, error });
@@ -573,7 +569,7 @@ async function remove(record: TRecord, close: () => void) {
   } catch (error) {
     if (isStaleDeleteCompletion(error) || !deleteBindingIsCurrent(binding)) return;
     const normalized = normalizeWriteError(error, adapters.data.normalizeError);
-    if (isConfirmedWriteRefreshError(normalized)) {
+    if (normalized instanceof WriteRefreshError) {
       close();
       toast.warning("Changes saved. Could not refresh the data.");
     } else if (!normalized.postWrite) toast.error(normalized.message);
@@ -700,7 +696,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
             v-bind="{ record, can: surface.can, deleteRecord: customActions.deleteRecord, deleteState: getDeleteState(record) }"
           >
             <div v-if="getDeleteState(record).error" role="alert" class="max-w-64 whitespace-normal text-xs text-error">
-              <p v-if="isConfirmedWriteRefreshError(getDeleteState(record).error)">Changes saved. The record list could not be refreshed.</p>
+              <p v-if="getDeleteState(record).error instanceof WriteRefreshError">Changes saved. The record list could not be refreshed.</p>
               <p v-else>The delete may have completed. Check the record before trying again.</p>
               <p>{{ getDeleteState(record).error?.message }}</p>
               <Button

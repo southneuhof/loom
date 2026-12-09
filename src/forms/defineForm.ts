@@ -1,5 +1,5 @@
 import { markRaw, toRaw } from 'vue'
-import type { BoundFormInput, BoundFormInputResolver, FormSection, FormSubmitContext, FormDefinition, FormDraftSnapshot, FormFieldContext, FormInput, FormValidatorEntry } from '../contracts/forms'
+import type { BoundFormInput, BoundFormInputResolver, FormSection, FormSubmitContext, FormDefinition, FormDraftSnapshot, FormFieldContext, FormInput, FormValidatorDescriptor } from '../contracts/forms'
 import type { LabelDictionary } from '../contracts/labels'
 import type { MaybePromise } from '../contracts/load'
 import type { RawSchema, RawSchemaInput, RawSchemaOutput } from '../contracts/schema'
@@ -264,10 +264,10 @@ function snapshotInput(value: unknown): unknown {
 }
 
 function snapshotValidators<TInput extends object, TOutput extends object, TContext extends object>(
-  validators: readonly FormValidatorEntry<TInput, TOutput, TContext>[]
-): FormValidatorEntry<TInput, TOutput, TContext>[] {
+  validators: readonly FormValidatorDescriptor<TInput, TOutput, TContext>[]
+): FormValidatorDescriptor<TInput, TOutput, TContext>[] {
   return validators.map((validator) => {
-    const result: FormValidatorEntry<TInput, TOutput, TContext> = { ...validator }
+    const result: FormValidatorDescriptor<TInput, TOutput, TContext> = { ...validator }
     const triggers = Reflect.get(validator, 'triggers')
     const path = Reflect.get(validator, 'path')
     if (Array.isArray(triggers)) Object.assign(result, { triggers: [...triggers] })
@@ -293,7 +293,7 @@ type FormArgument<TSchema extends RawSchema<object, object>, TFields extends obj
   fields: TFields & FormFieldArgument<RawSchemaInput<TSchema>> & BoundFieldArgument<RawSchemaInput<TSchema>, TFields> & NoInfer<FormFieldsGuard<RawSchemaInput<TSchema>, TFields>>
   sections?: readonly FormSection<Extract<keyof TFields, string>>[]
   labels?: LabelDictionary
-  validators?: readonly FormValidatorEntry<RawSchemaInput<TSchema>, RawSchemaOutput<TSchema>, EffectiveFormContext<TFields>>[]
+  validators?: readonly FormValidatorDescriptor<RawSchemaInput<TSchema>, RawSchemaOutput<TSchema>, EffectiveFormContext<TFields>>[]
 }
 
 export function defineForm<TSchema extends RawSchema<object, object>, const TFields extends object, TSubmit extends SubmitFunction<NoInfer<RawSchemaOutput<TSchema>>, EffectiveFormContext<TFields>>>(
@@ -307,7 +307,7 @@ export function defineForm<TSchema extends RawSchema<object, object>, const TFie
   fields: TFields
   sections?: readonly FormSection<Extract<keyof TFields, string>>[]
   labels?: LabelDictionary
-  validators?: readonly FormValidatorEntry<RawSchemaInput<TSchema>, RawSchemaOutput<TSchema>, EffectiveFormContext<TFields>>[]
+  validators?: readonly FormValidatorDescriptor<RawSchemaInput<TSchema>, RawSchemaOutput<TSchema>, EffectiveFormContext<TFields>>[]
   submit?: SubmitFunction<RawSchemaOutput<TSchema>>
 }): unknown {
   assertFormDefinition<RawSchemaInput<TSchema>, RawSchemaOutput<TSchema>, unknown, Extract<keyof RawSchemaInput<TSchema>, string>, Readonly<Record<string, unknown>>>(

@@ -6,6 +6,7 @@ import Form from '../../components/core/Form.vue'
 import Table from '../../components/core/Table.vue'
 import Detail from '../../components/core/Detail.vue'
 import { deferred, flush, mountCore } from '../../components/core/__tests__/harness'
+import { useResourceRuntime } from '../../adapters/resourceRuntime'
 import { defineResource } from '../../resources/defineResource'
 import { useFrameworkQueryClient } from '../../query/client'
 
@@ -168,7 +169,7 @@ describe('useFormSession loading and identity', () => {
     })
     const serverWrite = deferred<RecordRow>()
     const submit = vi.fn((_input: { name: string }) => serverWrite.promise)
-    const resource = defineResource({
+    const definition = defineResource({
       key: 'confirmed-form-recovery',
       identity: (record: RecordRow) => record.id,
       list: {
@@ -184,6 +185,7 @@ describe('useFormSession loading and identity', () => {
     const submitted: Array<[unknown, unknown?]> = []
     const Host = defineComponent({
       setup(_, { expose }) {
+        const resource = definition.bind(useResourceRuntime())
         const form = ref<Record<string, unknown> | null>(null)
         expose({ form })
         return () => h('div', [
@@ -247,7 +249,7 @@ describe('useFormSession loading and identity', () => {
         ? recoveryRead.promise
         : Promise.reject(new Error('The collection could not be refreshed.'))
     })
-    const resource = defineResource({
+    const definition = defineResource({
       key: 'confirmed-form-cancel',
       identity: (record: RecordRow) => record.id,
       list: { permission: null, table: { schema: rowSchema, columns: { name: {} }, load: read } },
@@ -260,6 +262,7 @@ describe('useFormSession loading and identity', () => {
     let queryClient: ReturnType<typeof useFrameworkQueryClient> | undefined
     const Host = defineComponent({
       setup(_, { expose }) {
+        const resource = definition.bind(useResourceRuntime())
         const form = ref<Record<string, unknown> | null>(null)
         queryClient = useFrameworkQueryClient()
         expose({ form })
@@ -306,7 +309,7 @@ describe('useFormSession loading and identity', () => {
       return id === 'one' ? oldRecovery.promise : newRecovery.promise
     })
     const writes: Array<{ id: string; name: string }> = []
-    const resource = defineResource({
+    const definition = defineResource({
       key: 'targeted-form-recovery',
       identity: (record: RecordRow) => record.id,
       detail: {
@@ -315,10 +318,10 @@ describe('useFormSession loading and identity', () => {
       },
       update: {
         permission: null,
+        load: async ({ id }) => ({ id: String(id), name: `Row ${id}`, status: 'new' }),
         form: ({ id }) => ({
           schema: draftSchema,
           fields: { name: { renderer: 'text' } },
-          load: async () => ({ name: `Row ${id}` }),
           submit: async (input: { name: string }) => {
             writes.push({ id, ...input })
             return { id, ...input }
@@ -328,13 +331,14 @@ describe('useFormSession loading and identity', () => {
     })
     const Host = defineComponent({
       setup(_, { expose }) {
+        const resource = definition.bind(useResourceRuntime())
         const target = ref('one')
         const form = ref<Record<string, unknown> | null>(null)
         expose({ setTarget: (id: string) => { target.value = id }, form })
         return () => h('div', [
           h(Detail as Component, resource.detail({ id: 'one' }).detail),
           h(Detail as Component, resource.detail({ id: 'two' }).detail),
-          h(Form, { ...resource.update({ id: target.value }).form, ref: form }),
+          h(Form, { ...resource.update({ id: target.value }).form.resolve({ id: target.value, name: `Row ${target.value}` }), ref: form }),
         ])
       },
     })
