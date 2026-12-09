@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
 import { getOutsideInteractionSelectors } from "../../utilities/outside-interaction";
-import { callWithAsyncErrorHandling, ErrorCodes, getCurrentInstance, computed, h, nextTick, onBeforeUnmount, reactive, ref, toRaw, useSlots, watch, type FunctionalComponent } from "vue";
+import { computed, h, nextTick, onBeforeUnmount, reactive, ref, toRaw, useSlots, watch, type FunctionalComponent } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
 import { isCancelledError } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
@@ -15,7 +15,7 @@ import type {
   SubmitError,
   TableProps,
 } from "../../contracts";
-import type { FormDraftSnapshot } from "../../contracts/forms";
+import type { FormDefinition, FormDraftSnapshot } from "../../contracts/forms";
 import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "../../contracts/views";
 import { useRouter, type RouteLocationRaw } from "vue-router";
 import { normalizeWriteError, useFrameworkAdapters } from "../../adapters/projectAdapters";
@@ -25,8 +25,8 @@ import { stableValue } from "../../query/keys";
 import { checkIdentityValue } from "../../resources/identity";
 import Table from "../core/Table.vue";
 import FormRendering from "../core/FormRendering.vue";
-import { useFormSession } from "../../forms/useFormSession";
-import type { FormProps } from "../../forms/props";
+import { useFormDraft } from "../../forms/useFormDraft";
+import { equalValue, snapshotDraft } from "../../forms/draftValues";
 import {
   Button,
   Card,
@@ -66,7 +66,6 @@ import { withCurrentQuery } from "./routeQuery";
 
 const props = defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext>>();
 const router = useRouter();
-const instance = getCurrentInstance();
 const adapters = useFrameworkAdapters();
 const uiDefaults = useFrameworkUiDefaults();
 const emit = defineEmits<{
@@ -176,18 +175,17 @@ const contextSlotProps = computed<ListViewContextSlotProps>(() => ({
   ...filterSlotProps.value,
 }));
 declaredFilterQueryKeys();
-const filterDraftState = ref<FormDraft<TFilterInput>>(filterDraftFromQuery(currentQuery.value));
-const filterConfiguration = computed<FormProps<TFilterInput, Partial<TQuery>, never, Extract<keyof TFilterInput, string>, TContext>>(() => ({
-  ...props.filters!,
-  context: surface.value.table.context,
-  modelValue: filterDraftState.value,
-}));
-const filterSession = props.filters ? useFormSession(new Proxy(filterConfiguration.value, {
-  get: (_target, key) => Reflect.get(filterConfiguration.value, key),
-}), {
-  updateModel: (next) => { callWithAsyncErrorHandling(updateFilters, instance, ErrorCodes.COMPONENT_EVENT_HANDLER, [next]); },
-  submitted: () => {}, error: () => {}, reset: () => {},
-}, { modelValuePresent: true }) : undefined;
+const initialFilters = props.filters;
+const filterSession = initialFilters ? useFormDraft({
+  definition: (): FormDefinition<TFilterInput, Partial<TQuery>, unknown, Extract<keyof TFilterInput, string>, TContext> => {
+    const { schema, fields, sections, labels, validators } = props.filters ?? initialFilters;
+    return { schema, fields, sections, labels, validators };
+  },
+  initial: () => [filterDraftFromQuery(currentQuery.value)],
+  context: () => surface.value.table.context ?? {} as TContext,
+  disabled: () => false,
+}) : undefined;
+
 function normalizeFilterOptions(data: unknown): readonly ListFilterFieldOption[] {
   if (!Array.isArray(data)) return [];
   const items: ListFilterFieldOption[] = [];
@@ -210,7 +208,7 @@ function filterField<K extends Extract<keyof TFilterInput, string>>(key: K): Lis
   const runtimeField = filterSession?.fieldFor(key);
   const label = runtimeField?.label ?? key;
   const fieldProps = runtimeField?.props ?? {};
-  const value = (filterSession ? filterSession.controlValue(key) : Reflect.get(filterDraftState.value, key)) as TFilterInput[K] | undefined;
+  const value = filterSession?.controlValue(key) as TFilterInput[K] | undefined;
   const setValue = (next: TFilterInput[K] | undefined) => {
     filterSession?.setValue(key, next);
   };
@@ -241,8 +239,9 @@ const hasFilterFields = computed(() => Boolean(props.filters && Object.keys(prop
 const showFilterPopover = computed(() => Boolean(props.filters && filterQueryReady.value && props.filterControls !== "slot" && hasFilterFields.value));
 const hasCreateAction = computed(() => Boolean(surface.value.createRoute && (surface.value.can?.("create") ?? true)));
 
+const emptyDraft = snapshotDraft<TFilterInput>({});
 const filterSlotProps = computed<FilterSlotProps>(() => ({
-  draft: filterSession?.draft.value ?? filterDraftState.value,
+  draft: filterSession?.draft.value ?? emptyDraft,
   issues: filterSession?.issues.value ?? [],
   validating: filterSession?.validating.value ?? false,
   setValue: (key, value) => filterSession?.setValue(key, value),
@@ -268,36 +267,20 @@ function onTableQuery(values: QueryValues) {
   emit("update:query", values);
 }
 
-function sameQuery(left: QueryValues, right: QueryValues): boolean {
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length
-    && keys.every((key) => Object.hasOwn(right, key) && Object.is(left[key], right[key]));
-}
-
-function sameDraftValue(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
-  if (left instanceof Date && right instanceof Date) return left.getTime() === right.getTime();
-  if (Array.isArray(left) && Array.isArray(right)) {
-    return left.length === right.length && left.every((value, index) => sameDraftValue(value, right[index]));
-  }
-  if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) return false;
-  const leftPrototype = Object.getPrototypeOf(left);
-  const rightPrototype = Object.getPrototypeOf(right);
-  if (leftPrototype !== rightPrototype || (leftPrototype !== Object.prototype && leftPrototype !== null)) return false;
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length
-    && keys.every((key) => Object.hasOwn(right, key) && sameDraftValue(Reflect.get(left, key), Reflect.get(right, key)));
-}
-
 watch(currentQuery, (values) => {
   filterValidation += 1;
-  if (pendingFilterQuery && sameQuery(values, pendingFilterQuery)) {
-    pendingFilterQuery = undefined;
-    return;
-  }
+  const echo = pendingFilterQuery && equalValue(values, pendingFilterQuery);
   pendingFilterQuery = undefined;
-  filterDraftState.value = filterDraftFromQuery(values);
+  if (!echo) filterSession?.replaceBaseline([filterDraftFromQuery(values)]);
 }, { deep: true });
+
+watch(() => props.filters, (definition) => {
+  filterValidation += 1;
+  if (definition) {
+    declaredFilterQueryKeys();
+    filterSession?.replaceBaseline([filterDraftFromQuery(currentQuery.value)], "initialize");
+  }
+});
 
 function filterDraftFromQuery(query: Readonly<QueryValues>): FormDraft<TFilterInput> {
   return { ...(props.filters?.defaults ?? {}), ...(props.filters?.toDraft(query) ?? {}) };
@@ -315,16 +298,12 @@ function rowReorder(payload: RowReorderPayload<TRecord>) {
   emit("row-reorder", payload);
 }
 
-async function updateFilters(next: FormDraftSnapshot<TFilterInput>) {
-  if (sameDraftValue(filterDraftState.value, next)) return;
-  filterDraftState.value = { ...next };
-  await validateAndCommitFilters();
-}
-
 async function validateAndCommitFilters() {
+  if (!props.filters) return;
   const validation = ++filterValidation;
   await nextTick();
   if (validation !== filterValidation) return;
+  filterSession?.settle();
   const result = await filterSession?.validate();
   if (!result?.success || validation !== filterValidation) return;
 
@@ -347,8 +326,13 @@ async function validateAndCommitFilters() {
 async function resetFilters() {
   if (!filterSession) return;
   filterSession.reset();
-  filterDraftState.value = { ...filterSession.draft.value };
+  filterSession.settle();
   await validateAndCommitFilters();
+}
+
+if (filterSession) {
+  watch(filterSession.editVersion, validateAndCommitFilters, { flush: "sync" });
+  filterSession.start();
 }
 
 const passthroughSlots = computed(() =>
@@ -768,11 +752,9 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
             </IconButton>
           </PopoverTrigger>
           <PopoverContent align="start" :side-offset="4" :preserve-outside-interaction="getOutsideInteractionSelectors()">
-            <FormRendering
-              v-if="filterSession"
-              :configuration="filterConfiguration"
-              :session="filterSession"
-            />
+            <div v-if="filterSession" class="flex flex-col gap-5">
+              <FormRendering :session="filterSession" :sections="filters?.sections" :context="surface.table.context" />
+            </div>
             <Button
               type="button"
               variant="text"

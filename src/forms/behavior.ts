@@ -1,23 +1,8 @@
-import { computed, watch, type WatchStopHandle } from 'vue'
+import { computed, watch } from 'vue'
 import type { FormBehaviorContext, FormDraftSnapshot } from '../contracts/forms'
-import { fieldKeys, formFieldValue } from './fieldBinding'
-import { snapshotEditable } from './draftValues'
+import { fieldKeys, fieldPatch, formFieldValue } from './fieldBinding'
+import { equalValue, snapshotEditable } from './draftValues'
 import type { RuntimeFormField } from './definitionTypes'
-
-export interface DerivedRuntimeOptions<
-  TInput extends object,
-  TKeys extends string = Extract<keyof TInput, string>,
-> {
-  fields: () => readonly RuntimeFormField<TInput, TKeys>[]
-  draft: object
-  context: () => Readonly<Record<string, unknown>>
-  write: (key: string, value: unknown) => boolean
-}
-
-export interface DerivedRuntime {
-  settle: () => void
-  stop: () => void
-}
 
 function invalidBehavior(key: string, member: string): never {
   throw new Error(`[loom][SURFACE_OPTION_INVALID] Form field "${key}" member "${member}" must be a function.`)
@@ -35,14 +20,14 @@ export function assertFormBehavior(value: unknown, key: string): void {
 function callbackResult<TInput extends object, TKeys extends string>(
   field: RuntimeFormField<TInput, TKeys>,
   draft: object,
-  context: Readonly<Record<string, unknown>>,
-  dependencies: Set<string>,
+  context: object,
+  read: (key: string) => void,
 ): unknown {
   const callback = field.behavior?.derived
   if (typeof callback !== 'function') return undefined
   const readonlyDraft = new Proxy(draft, {
     get(target, property, receiver) {
-      if (typeof property === 'string') dependencies.add(property)
+      if (typeof property === 'string') read(property)
       return snapshotEditable(Reflect.get(target, property, receiver))
     },
     set(_target, property) {
@@ -63,78 +48,67 @@ function callbackResult<TInput extends object, TKeys extends string>(
   const behaviorContext: FormBehaviorContext<TInput, unknown> = {
     draft: readonlyDraft as FormDraftSnapshot<TInput>,
     value: formFieldValue(field.key, field, draft),
-    context,
+    context: context as Readonly<Record<string, unknown>>,
   }
   return callback(behaviorContext)
 }
 
-function cycleIn(edges: ReadonlyMap<string, readonly string[]>): string[] | undefined {
-  const visiting = new Set<string>()
-  const visited = new Set<string>()
-  const visit = (key: string, path: string[]): string[] | undefined => {
-    if (visiting.has(key)) return [...path.slice(path.indexOf(key)), key]
-    if (visited.has(key)) return undefined
-    visiting.add(key)
-    for (const dependency of edges.get(key) ?? []) {
-      const found = visit(dependency, [...path, key])
-      if (found) return found
-    }
-    visiting.delete(key)
-    visited.add(key)
-    return undefined
-  }
-  for (const key of edges.keys()) {
-    const found = visit(key, [])
-    if (found) return found
-  }
-  return undefined
-}
+export function createDerivedRuntime<TInput extends object, TKeys extends string>(options: {
+  fields: () => readonly RuntimeFormField<TInput, TKeys>[]
+  draft: () => Readonly<Record<string, unknown>>
+  context: () => object
+  write: (patch: Record<string, unknown>) => void
+}) {
+  const plan = computed(() => {
+    const fields = options.fields().filter((field) => field.behavior?.derived)
+    if (!fields.length) return {}
+    const writers = new Map(fields.flatMap((field) => fieldKeys(field.key, field).map((key) => [key, field] as const)))
+    const draft = options.draft()
+    const working = { ...draft }
+    const patch: Record<string, unknown> = {}
+    const context = options.context()
 
-export function createDerivedRuntime<TInput extends object, TKeys extends string>(
-  options: DerivedRuntimeOptions<TInput, TKeys>,
-): DerivedRuntime {
-  const results = computed<ReadonlyMap<string, unknown>>(() => {
-    const fields = options.fields().filter((field) => typeof field.behavior?.derived === 'function')
-    const writers = new Map<string, string>()
-    for (const field of fields) {
-      for (const key of fieldKeys(field.key, field)) writers.set(key, field.key)
-    }
-    const dependenciesByKey = new Map<string, readonly string[]>()
-    const derived = new Map<string, unknown>()
-    for (const field of fields) {
-      const dependencies = new Set<string>()
-      const value = callbackResult(field, options.draft, options.context(), dependencies)
-      const fieldDependencies = new Set<string>()
-      for (const dependency of dependencies) {
-        const writer = writers.get(dependency)
-        if (writer !== undefined) fieldDependencies.add(writer)
+    for (let pass = 0; pass < 32; pass += 1) {
+      const active = new Set<RuntimeFormField<TInput, TKeys>>()
+      const settled = new Set<RuntimeFormField<TInput, TKeys>>()
+      let changed = false
+      function execute(field: RuntimeFormField<TInput, TKeys>): void {
+        if (settled.has(field)) return
+        if (active.has(field)) {
+          const cycle = [...active].map(({ key }) => key)
+          throw new Error(`[loom][SURFACE_OPTION_INVALID] Form behavior value-effect cycle: ${[...cycle.slice(cycle.indexOf(field.key)), field.key].join(' -> ')}.`)
+        }
+        active.add(field)
+        const value = callbackResult(field, working, context, (key) => {
+          const writer = writers.get(key)
+          if (writer) execute(writer)
+        })
+        if (!equalValue(formFieldValue(field.key, field, working), value)) {
+          const updates = fieldPatch(field.key, field, value)
+          for (const [key, next] of Object.entries(updates)) {
+            if (equalValue(working[key], next)) continue
+            working[key] = next
+            patch[key] = next
+            changed = true
+          }
+        }
+        active.delete(field)
+        settled.add(field)
       }
-      dependenciesByKey.set(field.key, [...fieldDependencies])
-      derived.set(field.key, value)
+      fields.forEach(execute)
+      if (!changed) return Object.fromEntries(Object.entries(patch).filter(([key, value]) => !equalValue(draft[key], value)))
     }
-    const cycle = cycleIn(dependenciesByKey)
-    if (cycle) throw new Error(`[loom][SURFACE_OPTION_INVALID] Form behavior value-effect cycle: ${cycle.join(' -> ')}.`)
-    return derived
+    throw new Error('[loom][SURFACE_OPTION_INVALID] Form behavior did not converge after 32 passes.')
   })
 
-  const settle = () => {
-    let changed: boolean
-    do {
-      changed = false
-      for (const key of options.fields().map((field) => field.key)) {
-        const field = options.fields().find((candidate) => candidate.key === key)
-        if (!field || typeof field.behavior?.derived !== 'function') continue
-        const current = results.value
-        if (!current.has(key)) continue
-        const value = current.get(key)
-        if (Object.is(formFieldValue(key, field, options.draft), value)) continue
-        const wrote = options.write(key, value)
-        changed = wrote || changed
-      }
-    } while (changed)
+  function settle(): void {
+    for (let pass = 0; pass < 32; pass += 1) {
+      const patch = plan.value
+      if (!Object.keys(patch).length) return
+      options.write(patch)
+    }
+    throw new Error('[loom][SURFACE_OPTION_INVALID] Form behavior field resolvers did not converge after 32 passes.')
   }
 
-  const stop: WatchStopHandle = watch(results, settle, { immediate: true })
-
-  return { settle, stop }
+  return { settle, start: () => watch(plan, settle, { immediate: true }) }
 }

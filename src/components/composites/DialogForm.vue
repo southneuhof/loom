@@ -12,7 +12,7 @@
 >
 import { getOutsideInteractionSelectors } from '../../utilities/outside-interaction'
 import { computed, getCurrentInstance, onBeforeUnmount, onBeforeUpdate, ref, useAttrs, useSlots, watch } from 'vue'
-import type { FormDraftSnapshot, FormExposed } from '../../contracts/forms'
+import type { FormDraftSnapshot, FormExposed, FormSubmission } from '../../contracts/forms'
 import type { SchemaParseResult } from '../../contracts/schema'
 import type { SubmitError } from '../../contracts/results'
 import type { DialogFormCloseContext, DialogFormCloseReason, DialogFormProps, DialogFormSlots, FormProps } from '../../forms/props'
@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<DialogFormProps<TInput, TOutput, TResult,
 defineSlots<DialogFormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
 const emit = defineEmits<{
   (event: 'update:modelValue', value: FormDraftSnapshot<TInput>): void
-  (event: 'submitted', result: TResult, refreshError?: SubmitError): void
+  (event: 'submitted', submission: FormSubmission<TOutput, TResult>): void
   (event: 'error', error: SubmitError): void
   (event: 'reset'): void
   (event: 'update:open', value: boolean): void
@@ -197,10 +197,9 @@ function handleDialogModel(value: boolean): void {
   if (value !== open.value) setOpen(value)
 }
 
-function handleSubmitted(result: TResult, refreshError: SubmitError | undefined, generation: number): void {
+function handleSubmitted(submission: FormSubmission<TOutput, TResult>, generation: number): void {
   if (generation !== dialogGeneration.value || !open.value) return
-  if (refreshError === undefined) emit('submitted', result)
-  else emit('submitted', result, refreshError)
+  emit('submitted', submission)
   if (props.closeOnSubmitted !== false) open.value = false
 }
 
@@ -271,7 +270,7 @@ defineExpose({
           v-bind="forwardedFormProps"
           @submit.capture="noteSubmit"
           @update:model-value="emit('update:modelValue', $event)"
-          @submitted="(result, refreshError) => handleSubmitted(result, refreshError, dialogGeneration)"
+          @submitted="(submission) => handleSubmitted(submission, dialogGeneration)"
           @error="emit('error', $event)"
           @reset="emit('reset')"
         >

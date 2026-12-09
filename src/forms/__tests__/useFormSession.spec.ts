@@ -82,10 +82,19 @@ describe('useFormSession loading and identity', () => {
   })
 
   it('recomputes derived fields from the current draft before submission', async () => {
-    const submitResult = vi.fn(async (value: { name: string; slug: string }) => value)
+    const submitResult = vi.fn(async (value: { name: string; slug: string; url: string }) => value)
     const view = mount(Form, {
-      schema: z.object({ name: z.string(), slug: z.string() }),
+      schema: z.object({ name: z.string(), slug: z.string(), url: z.string() }),
       fields: {
+        url: {
+          renderer: 'text',
+          behavior: {
+            derived: ({ draft }: { draft: { slug?: string; name?: string } }) => {
+              if (draft.slug !== draft.name?.trim().toLowerCase()) throw new Error('The URL read a stale slug.')
+              return `/users/${draft.slug}`
+            },
+          },
+        },
         name: { renderer: 'text' },
         slug: { renderer: 'text', behavior: { derived: ({ draft }: { draft: { name?: string | null } }) => draft.name?.trim().toLowerCase() ?? '' } },
       },
@@ -101,7 +110,23 @@ describe('useFormSession loading and identity', () => {
     await callExposed(view, 'submit')
 
     expect(fieldInput(view, 'slug').value).toBe('grace')
-    expect(submitResult).toHaveBeenCalledWith({ name: ' Grace ', slug: 'grace' }, expect.objectContaining({ context: {} }))
+    expect(submitResult).toHaveBeenCalledWith({ name: ' Grace ', slug: 'grace', url: '/users/grace' }, expect.objectContaining({ context: {} }))
+  })
+
+  it('reports a derived value that cannot settle', () => {
+    const update = vi.fn()
+    expect(() => mount(Form, {
+      schema: z.object({ counter: z.number() }),
+      modelValue: { counter: 0 },
+      fields: {
+        counter: {
+          renderer: 'number',
+          behavior: { derived: ({ value }: { value: number }) => value + 1 },
+        },
+      },
+      'onUpdate:modelValue': update,
+    })).toThrow('Form behavior did not converge')
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('blocks every submit entry after an uncertain post-write failure', async () => {
@@ -193,7 +218,7 @@ describe('useFormSession loading and identity', () => {
           h(Form, {
             ...resource.create().form,
             ref: form,
-            onSubmitted: (result: unknown, refreshError?: unknown) => submitted.push([result, refreshError]),
+            onSubmitted: ({ result, refreshError }: { result: unknown; refreshError?: unknown }) => submitted.push([result, refreshError]),
           }),
         ])
       },
@@ -473,7 +498,7 @@ describe('useFormSession loading and identity', () => {
     await callExposed(view, 'submit')
 
     expect(submit).toHaveBeenCalledTimes(2)
-    expect(submitted).toHaveBeenCalledWith('saved')
+    expect(submitted).toHaveBeenCalledWith({ result: 'saved', values: { name: 'Ada' } })
   })
 
   it('ignores a late post-write error from the earlier target', async () => {
@@ -518,7 +543,7 @@ describe('useFormSession loading and identity', () => {
 
     expect(submit).toHaveBeenCalledTimes(2)
     expect(errors).toHaveLength(0)
-    expect(submitted).toHaveBeenCalledWith('saved')
+    expect(submitted).toHaveBeenCalledWith({ result: 'saved', values: { name: 'Ada' } })
     expect(exposedForm(view).postWriteError).toBeUndefined()
   })
 

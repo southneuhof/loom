@@ -61,7 +61,7 @@ function mountDialogForm(options: DialogMountOptions = {}) {
           submit: async () => 'saved',
           ...options.definition,
           ...options.props,
-          onSubmitted: (result: unknown) => events.submitted.push(result),
+          onSubmitted: ({ result }: { result: unknown }) => events.submitted.push(result),
           onError: (error: unknown) => events.errors.push(error),
         }
         props.open = open.value
@@ -152,7 +152,7 @@ describe('DialogForm', () => {
             ref: dialog,
             open: open.value,
             'onUpdate:open': (value: boolean) => { openUpdates.push(value); open.value = value },
-            onSubmitted: (writeResult: unknown, refreshError?: unknown) => submitted.push([writeResult, refreshError]),
+            onSubmitted: ({ result, refreshError }: { result: unknown; refreshError?: unknown }) => submitted.push([result, refreshError]),
             onError: (error: unknown) => errors.push(error),
           }),
         ])

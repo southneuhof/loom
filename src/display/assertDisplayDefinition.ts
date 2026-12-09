@@ -1,3 +1,4 @@
+import { assertSections } from '../contracts/sections'
 type DisplaySurface = 'table' | 'detail'
 
 type InvalidDisplayOption = (surface: DisplaySurface, key: string, member: string, expected: string) => never
@@ -23,40 +24,6 @@ const reservedProps = new Set([
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function assertDetailSections(
-  sections: unknown,
-  entryKeys: ReadonlySet<string>,
-  invalidOption: (member: string, expected: string) => never,
-): void {
-  if (sections === undefined) return
-  if (!Array.isArray(sections)) invalidOption('sections', 'an array of section descriptors')
-  const seen = new Set<string>()
-  for (const [index, section] of sections.entries()) {
-    if (!isRecord(section)) invalidOption(`sections[${index}]`, 'a section object')
-    for (const member of Object.keys(section)) {
-      if (!['title', 'description', 'fields'].includes(member)) {
-        invalidOption(`sections[${index}].${member}`, 'a DetailSection member')
-      }
-    }
-    if (typeof section.title !== 'string' || section.title.trim().length === 0) {
-      invalidOption(`sections[${index}].title`, 'a nonempty string')
-    }
-    if (section.description !== undefined && typeof section.description !== 'string') {
-      invalidOption(`sections[${index}].description`, 'a string')
-    }
-    if (!Array.isArray(section.fields)) invalidOption(`sections[${index}].fields`, 'an array of field keys')
-    for (const fieldKey of section.fields) {
-      if (typeof fieldKey !== 'string' || !entryKeys.has(fieldKey)) {
-        invalidOption(`sections[${index}].fields`, `declared detail field keys (unknown key "${String(fieldKey)}")`)
-      }
-      if (seen.has(fieldKey)) {
-        invalidOption(`sections[${index}].fields`, `unique field keys (duplicate key "${fieldKey}")`)
-      }
-      seen.add(fieldKey)
-    }
-  }
 }
 
 export function assertDisplayDefinition(surface: DisplaySurface, definition: unknown): void {
@@ -91,7 +58,7 @@ export function assertDisplayDefinition(surface: DisplaySurface, definition: unk
       })
     }
   }
-  if (surface === 'detail') assertDetailSections(definition.sections, entryKeys, invalidOption)
+  if (surface === 'detail') assertSections(definition.sections, entryKeys, 'Detail', invalidOption)
 }
 
 export function snapshotDisplayEntries<TEntries extends object>(entries: TEntries): TEntries {

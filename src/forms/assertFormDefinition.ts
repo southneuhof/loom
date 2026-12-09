@@ -1,3 +1,4 @@
+import { assertSections } from '../contracts/sections'
 import { bindingFor, fieldKeys } from './fieldBinding'
 import type { FormDefinition } from '../contracts/forms'
 import { assertSafeFieldKey, createSchemaRuntime, type SchemaRuntime } from '../schemas/schemaRuntime'
@@ -44,36 +45,6 @@ function assertValidators(value: unknown): void {
   }
 }
 
-function assertSections(value: unknown, fieldKeysSet: ReadonlySet<string>): void {
-  if (value === undefined) return
-  if (!Array.isArray(value)) invalidOption('sections', 'an array of section descriptors')
-  const seen = new Set<string>()
-  for (const [index, section] of value.entries()) {
-    if (!isRecord(section)) invalidOption(`sections[${index}]`, 'a section object')
-    for (const member of Object.keys(section)) {
-      if (!['title', 'description', 'fields'].includes(member)) {
-        invalidOption(`sections[${index}].${member}`, 'a FormSection member')
-      }
-    }
-    if (typeof section.title !== 'string' || section.title.trim().length === 0) {
-      invalidOption(`sections[${index}].title`, 'a nonempty string')
-    }
-    if (section.description !== undefined && typeof section.description !== 'string') {
-      invalidOption(`sections[${index}].description`, 'a string')
-    }
-    if (!Array.isArray(section.fields)) invalidOption(`sections[${index}].fields`, 'an array of field keys')
-    for (const fieldKey of section.fields) {
-      if (typeof fieldKey !== 'string' || !fieldKeysSet.has(fieldKey)) {
-        invalidOption(`sections[${index}].fields`, `declared form field keys (unknown key "${String(fieldKey)}")`)
-      }
-      if (seen.has(fieldKey)) {
-        invalidOption(`sections[${index}].fields`, `unique field keys (duplicate key "${fieldKey}")`)
-      }
-      seen.add(fieldKey)
-    }
-  }
-}
-
 export function assertFormDefinition<TInput extends object, TOutput extends object, TResult, TKeys extends string, TContext extends object, TFields extends object = {}>(
   definition: FormDefinition<TInput, TOutput, TResult, TKeys, TContext, TFields>,
   schemaRuntime?: SchemaRuntime<TOutput>
@@ -93,42 +64,43 @@ export function assertFormDefinition<TInput extends object, TOutput extends obje
   assertValidators(definition.validators)
 
   assertFormFields(definition.fields, runtime.inputKeys)
-  assertSections(definition.sections, new Set(Object.keys(definition.fields)))
+  assertSections(definition.sections, new Set(Object.keys(definition.fields)), 'Form', invalidOption)
 }
 
-export function assertFormFields(fields: unknown, inputKeys: readonly string[]): void {
+export function assertFormFields(fields: unknown, inputKeys: readonly string[], resolvedKeys?: ReadonlySet<string>): void {
   if (!isRecord(fields)) invalidOption('fields', 'an ordered field map')
   const owners = new Map<string, string>()
   for (const key of Reflect.ownKeys(fields)) {
     if (typeof key !== 'string') {
       throw new Error('[loom][SURFACE_OPTION_INVALID] Form field keys must be strings.')
     }
-    assertSafeFieldKey(key)
+    if (!resolvedKeys) assertSafeFieldKey(key)
     const input: unknown = Reflect.get(fields, key)
-    if (typeof input === 'function') continue
+    if (typeof input === 'function' && !resolvedKeys) continue
     if (!isFormInputRecord(input)) invalidOption(`fields.${key}`, 'a FormInput object')
-    const binding = bindingFor(input)
-    if (binding !== undefined) {
-      if (
+    const requiresValidation = !resolvedKeys || resolvedKeys.has(key)
+    if (requiresValidation) {
+      const binding = bindingFor(input)
+      if (binding !== undefined && (
         !isRecord(binding) ||
         Object.keys(binding).some((member) => !['keys', 'read', 'write'].includes(member)) ||
         !Array.isArray(binding.keys) ||
         binding.keys.length === 0 ||
         typeof binding.read !== 'function' ||
         typeof binding.write !== 'function'
-      ) {
+      )) {
         invalidOption(`fields.${key}.binding`, 'an object with nonempty keys, read, and write')
       }
     }
     for (const name of fieldKeys(key, input)) {
-      if (typeof name !== 'string' || !inputKeys.includes(name)) {
+      if (requiresValidation && (typeof name !== 'string' || !inputKeys.includes(name))) {
         throw new Error(`[loom][FORM_FIELD_UNKNOWN] Form field "${key}" targets "${String(name)}", which is not in the schema input.`)
       }
-      assertSafeFieldKey(name)
+      if (requiresValidation) assertSafeFieldKey(name)
       const owner = owners.get(name)
       if (owner !== undefined) throw new Error(`[loom][FORM_BINDING_OVERLAP] Form fields "${owner}" and "${key}" both write "${name}".`)
       owners.set(name, key)
     }
-    assertFormInput(key, input)
+    if (requiresValidation) assertFormInput(key, input)
   }
 }

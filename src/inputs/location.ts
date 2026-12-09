@@ -10,7 +10,7 @@ export const locationRenderers = { location: LocationInput, 'multi-location': Mu
 
 declare module '../renderers/formContracts' {
   interface FormRendererComponents {
-    location: typeof import('../components/composites/form-inputs/LocationInput.vue').default
-    'multi-location': typeof import('../components/composites/form-inputs/MultiLocationInput.vue').default
+    location: typeof LocationInput
+    'multi-location': typeof MultiLocationInput
   }
 }

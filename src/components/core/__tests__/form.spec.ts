@@ -201,27 +201,32 @@ describe('Form session', () => {
   it('captures the first attempt values and keeps hidden fields omitted', async () => {
     const waiting = deferred<void>()
     const seen: unknown[] = []
+    const onSubmitted = vi.fn()
+    const resolveSecret = vi.fn(({ draft }: FormFieldContext<{ intent: string }>) => ({ renderer: 'text', visible: draft.intent === 'complete' }))
     const write = vi.fn(async (value: object) => {
       seen.push(value)
       await waiting.promise
-      return value
+      return 'saved'
     })
     const validator = vi.fn((_context: unknown) => undefined)
     const view = mount({
       schema: z.object({ name: z.string(), secret: z.string().optional(), intent: z.string() }),
-      fields: { name: { renderer: 'text' }, secret: { renderer: 'text', visible: false } },
+      fields: { name: { renderer: 'text' }, secret: resolveSecret },
       initialData: { name: 'Ada', secret: 'saved', intent: 'complete' },
       validators: [{ validate: validator }],
       submit: write,
+      onSubmitted,
     })
     await flush()
     const run = view.exposed().submit
     if (typeof run !== 'function') throw new Error('Missing submit')
+    resolveSecret.mockClear()
     const values = { intent: 'pending', secret: 'injected' }
     const first = run({ values })
     values.intent = 'changed'
     const second = run({ values: { intent: 'complete' } })
     await flush()
+    expect(resolveSecret).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ draft: expect.objectContaining({ intent: 'pending' }) }))
     expect(seen).toEqual([{ name: 'Ada', intent: 'pending' }])
     expect(validator.mock.calls[0]?.[0]).toMatchObject({ draft: { intent: 'pending' }, data: { intent: 'pending' } })
     expect(view.exposed().dirty).toBe(false)
@@ -229,6 +234,10 @@ describe('Form session', () => {
     waiting.resolve()
     await Promise.all([first, second])
     expect(write).toHaveBeenCalledOnce()
+    expect(onSubmitted).toHaveBeenCalledExactlyOnceWith({
+      result: 'saved',
+      values: { name: 'Ada', intent: 'pending' },
+    })
   })
 
 
@@ -688,7 +697,7 @@ describe('Form session', () => {
         id: id.value,
         initialData: { name: id.value },
         submit: submitResult,
-        onSubmitted: (result: string) => submitted.push(result),
+        onSubmitted: ({ result }: { result: string }) => submitted.push(result),
         onError: (error: unknown) => errors.push(error),
       }),
     })

@@ -80,8 +80,13 @@ export interface FormActionSlotProps<TInput extends object = Record<string, unkn
   readonly inputPending: boolean
 }
 
+export interface FormSubmission<TOutput extends object, TResult> {
+  readonly result: TResult
+  readonly values: Readonly<TOutput>
+  readonly refreshError?: SubmitError
+}
+
 export interface FormExposed<TInput extends object, TOutput extends object, TResult = unknown, TContext extends object = Readonly<Record<string, unknown>>> extends FormActionSlotProps<TInput, TOutput, TResult, TContext> {
-  readonly submittedValues?: Readonly<TOutput>
   readonly draft: FormDraftSnapshot<TInput>
   readonly validate: () => Promise<SchemaParseResult<TOutput>>
 }

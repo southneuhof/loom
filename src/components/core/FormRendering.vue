@@ -1,87 +1,26 @@
-<script
-  setup
-  lang="ts"
-  generic="
-    TInput extends object,
-    TOutput extends object,
-    TResult,
-    TKeys extends string = Extract<keyof TInput, string>,
-    TContext extends object = Readonly<Record<string, unknown>>,
-    TFields extends object = {}
-  "
->
-import { computed, onBeforeUpdate, ref, provide, useAttrs, type WritableComputedRef } from 'vue'
-import type { FormInputSlotProps, FormSlots } from '../../contracts/forms'
-import type { FormProps } from '../../forms/props'
-import { WriteRefreshError } from '../../contracts/results'
-import { formNativeAttributeNames } from '../../forms/props'
+<script setup lang="ts" generic="TInput extends object, TKeys extends string">
+import { computed, provide } from 'vue'
+import type { FormInputSlotProps, FormSection } from '../../contracts/forms'
+import { groupSections } from '../../contracts/sections'
 import type { RuntimeFormField } from '../../forms/definitionTypes'
 import { formArrayContextKey } from '../../forms/arrayField'
-import type { FormSession } from '../../forms/useFormSession'
+import type { useFormDraft } from '../../forms/useFormDraft'
 import { useRendererRegistry } from '../../renderers/registry'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@southneuhof/loom-m3-vue'
 import BaseInput from '../inputs/BaseInput.vue'
-import LoadingState from '../base/LoadingState.vue'
 import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
-import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
-
-defineOptions({ inheritAttrs: false })
 
 const rendering = defineProps<{
-  configuration: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>
-  session: FormSession<TInput, TOutput, TResult, TKeys, TContext>
+  sections?: readonly FormSection<TKeys>[]
+  context?: object
+  session: Pick<ReturnType<typeof useFormDraft<TInput, object, unknown, TKeys, object, object>>,
+    'arrayFields' | 'draft' | 'visibleKeys' | 'visibleFields' | 'issues' | 'validating' |
+    'controlGeneration' | 'controlValue' | 'setValue' | 'issueFor' | 'touch' | 'setControlError' |
+    'validatingField' | 'touchedField'>
 }>()
-const props = new Proxy(rendering.configuration, {
-  get: (_target, key) => Reflect.get(rendering.configuration, key),
-})
-const session = rendering.session
-defineSlots<FormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
-const attrs = useAttrs()
-const attrsRevision = ref(0)
-const fieldModels = new Map<string, WritableComputedRef<unknown>>()
-const confirmation = session.confirmation
-provide(formArrayContextKey, session.arrayFields)
-const inputPending = session.inputPending
-const renderers = useRendererRegistry('form')
-const { submitLabel: defaultSubmitLabel } = useFrameworkUiDefaults()
-const visibleFields = session.visibleFields
-const draft = session.draft
-const loading = session.loading
-const loadError = session.loadError
-const dirty = session.dirty
-const submitting = session.submitting
-const submitPending = session.submitPending
-const postWriteError = session.postWriteError
-const validating = session.validating
-const issues = session.issues
-const hasSubmit = session.hasSubmit
-const submitLabel = computed(() => props.submitLabel ?? defaultSubmitLabel)
-const nativeFormBindings = computed<Record<string, unknown>>(() => {
-  attrsRevision.value
-  const declared: Record<string, unknown> = {}
-  for (const name of [...formNativeAttributeNames, ...Object.keys(rendering.configuration).filter((name) => name.startsWith('aria'))]) {
-    const prop = name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase())
-    const attribute = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
-    const value = Reflect.get(props, prop)
-    if (value !== undefined) declared[attribute] = value
-  }
-  for (const [name, value] of Object.entries(attrs)) {
-    if (name === 'class' || name === 'style' || name.startsWith('data-')) declared[name] = value
-  }
-  return declared
-})
 
-onBeforeUpdate(() => {
-  attrsRevision.value += 1
-})
+const session = rendering.session
+provide(formArrayContextKey, session.arrayFields)
+const renderers = useRendererRegistry('form')
 
 function fieldComponentKey(field: RuntimeFormField<TInput, TKeys>): string {
   return `${typeof field.renderer === 'string' ? field.renderer : field.key}:${session.controlGeneration(field.key)}`
@@ -95,36 +34,21 @@ function fieldValue<TKey extends TKeys>(key: TKey): FormInputSlotProps<TInput, T
   return session.controlValue(key) as FormInputSlotProps<TInput, TKey>['value']
 }
 
-function fieldModel(key: string): WritableComputedRef<unknown> {
-  const existing = fieldModels.get(key)
-  if (existing) return existing
-  const model = computed({
-    get: () => session.controlValue(key),
-    set: (value: unknown) => session.setControlValue(key, value),
-  })
-  fieldModels.set(key, model)
-  return model
-}
-
-function issueFor(key: string): string | undefined {
-  return session.issueFor(key)
-}
-
 function fieldId(field: RuntimeFormField<TInput, TKeys>): string {
   const configured = field.props.id
-  return typeof configured === 'string' ? configured : `${session.formId}-field-${field.key}`
+  return typeof configured === 'string' ? configured : session.arrayFields.id([field.key])
 }
 
 function fieldDisabled(field: RuntimeFormField<TInput, TKeys>): boolean {
-  return props.disabled === true || submitting.value || submitPending.value || typeof field.behavior?.derived === 'function' || field.props.disabled === true
+  return session.arrayFields.disabled.value || typeof field.behavior?.derived === 'function' || field.props.disabled === true
 }
 
 function rendererProps(field: RuntimeFormField<TInput, TKeys>): Readonly<Record<string, unknown>> {
   const base = { ...field.props, label: field.label }
-  if (field.renderer === 'table') return { ...base, field: field.key, context: field.props.context ?? props.context }
+  if (field.renderer === 'table') return { ...base, field: field.key, context: field.props.context ?? rendering.context }
   if (field.renderer !== 'lookup') return base
-  if (Object.hasOwn(field.props, 'context') || props.context === undefined) return base
-  return { ...base, context: props.context }
+  if (Object.hasOwn(field.props, 'context') || rendering.context === undefined) return base
+  return { ...base, context: rendering.context }
 }
 
 function helperMessageFor(field: RuntimeFormField<TInput, TKeys>): string | undefined {
@@ -142,7 +66,7 @@ function authoredAriaAttribute(field: RuntimeFormField<TInput, TKeys>, attribute
 function inputSlotProps<TKey extends TKeys>(field: RuntimeFormField<TInput, TKey>, controlBindings: BaseInputControlBindings): FormInputSlotProps<TInput, TKey> {
   return {
     value: fieldValue(field.key),
-    draft: draft.value,
+    draft: session.draft.value,
     field: {
       key: field.key,
       renderer: field.renderer,
@@ -151,168 +75,80 @@ function inputSlotProps<TKey extends TKeys>(field: RuntimeFormField<TInput, TKey
       props: { ...field.props },
       span: field.span,
     },
-    setValue: (value) => session.setControlValue(field.key, value),
+    setValue: (value) => session.setValue(field.key, value),
     setError: (message) => session.setControlError(field.key, message),
-    error: issueFor(field.key),
+    error: session.issueFor(field.key),
     controlBindings,
     touched: session.touchedField(field.key),
     disabled: fieldDisabled(field),
     validating: session.validatingField(field.key),
-    formValidating: validating.value,
+    formValidating: session.validating.value,
   }
 }
 
 const formIssues = computed(() =>
-  issues.value.filter((issue) => {
+  session.issues.value.filter((issue) => {
     const key = issue.path[0]
-    return issue.path.length === 0 || typeof key !== 'string' || !session.visibleKeys.value.includes(key)
+    return issue.path.length === 0 || typeof key !== 'string' || !session.visibleKeys.value.has(key)
   })
 )
 
-const fieldGroups = computed(() => {
-  const all = visibleFields.value
-  const sections = props.sections
-  if (!sections || sections.length === 0) {
-    return [{ key: 'default', title: undefined as string | undefined, description: undefined as string | undefined, fields: all }]
-  }
-  const byKey = new Map<string, RuntimeFormField<TInput, TKeys>>(all.map((field) => [field.key, field]))
-  const used = new Set<string>()
-  const groups: Array<{ key: string; title?: string; description?: string; fields: typeof all }> = []
-  for (const [index, section] of sections.entries()) {
-    const groupFields: RuntimeFormField<TInput, TKeys>[] = []
-    for (const fieldKey of section.fields) {
-      const matched = byKey.get(fieldKey)
-      if (matched && !used.has(fieldKey)) {
-        used.add(fieldKey)
-        groupFields.push(matched)
-      }
-    }
-    if (groupFields.length > 0) {
-      groups.push({ key: `section-${index}`, title: section.title, description: section.description, fields: groupFields })
-    }
-  }
-  const remaining = all.filter((field) => !used.has(field.key))
-  if (remaining.length > 0) {
-    groups.push({ key: 'section-remaining', fields: remaining })
-  }
-  return groups
-})
-
-async function submit(options?: Parameters<typeof session.submit>[0]): Promise<void> {
-  await session.submit(options)
-}
-
-function reset(): void {
-  session.reset()
-}
+const fieldGroups = computed(() => groupSections(session.visibleFields.value, (field) => field.key, rendering.sections))
 </script>
 
 <template>
-  <form v-bind="nativeFormBindings" :id="session.formId" :novalidate="props.novalidate === '' ? true : (props.novalidate ?? true)" class="flex flex-col gap-5" @submit.prevent="submit()">
-    <div v-if="postWriteError" role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container px-4 py-3 text-sm leading-5 text-on-error-container">
-      <p v-if="postWriteError instanceof WriteRefreshError">Changes saved. The data could not be refreshed.</p>
-      <p v-else>The save may have completed. Check the record before starting another save.</p>
-      <Button v-if="postWriteError instanceof WriteRefreshError" type="button" variant="text" class="min-w-0 px-4" @click="session.refresh">Retry refresh</Button>
+  <BaseInput v-if="formIssues.length > 0" class="rounded-lg bg-error-container px-4 py-3" :error="formIssues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')" />
+
+  <component
+    :is="group.title ? 'fieldset' : 'div'"
+    v-for="(group, groupIndex) in fieldGroups"
+    :key="group.key"
+    :class="
+      group.title
+        ? ['is-form-section flex min-w-0 flex-col gap-4', groupIndex > 0 ? 'border-t border-outline-variant pt-5' : '']
+        : groupIndex > 0
+          ? 'border-t border-outline-variant pt-5'
+          : 'contents'
+    "
+  >
+    <legend v-if="group.title" class="w-full text-sm font-semibold leading-5 text-on-surface">{{ group.title }}</legend>
+    <p v-if="group.title && group.description" class="-mt-2 text-sm leading-5 text-on-surface-variant">{{ group.description }}</p>
+
+    <div class="grid grid-cols-12 gap-x-4 gap-y-5">
+      <div v-for="field in group.entries" :key="field.key" class="is-form-field min-w-0" :style="{ gridColumn: `span ${fieldSpan(field)} / span ${fieldSpan(field)}` }">
+        <BaseInput
+          v-if="$slots[`input:${field.key}`]"
+          :key="fieldComponentKey(field)"
+          :id="fieldId(field)"
+          :label="field.label"
+          :helper-message="helperMessageFor(field)"
+          :error="session.issueFor(field.key)"
+          :required="field.required"
+          :disabled="fieldDisabled(field)"
+          :ariaInvalid="authoredAriaAttribute(field, 'aria-invalid')"
+          :ariaRequired="authoredAriaAttribute(field, 'aria-required')"
+          :ariaDescribedby="authoredAriaAttribute(field, 'aria-describedby')"
+          v-slot="{ controlBindings }"
+          @validation:touch="session.touch(field.key)"
+        >
+          <slot :name="`input:${field.key}`" v-bind="inputSlotProps(field, controlBindings)" />
+        </BaseInput>
+
+        <component
+          v-else
+          :is="typeof field.renderer === 'string' ? renderers.require(field.renderer) : field.renderer"
+          :key="fieldComponentKey(field)"
+          v-bind="rendererProps(field)"
+          :model-value="session.controlValue(field.key)"
+          @update:model-value="session.setValue(field.key, $event)"
+          :id="fieldId(field)"
+          :error="session.issueFor(field.key)"
+          :required="field.required"
+          :disabled="fieldDisabled(field)"
+          @validation:touch="session.touch(field.key)"
+          @validation:error="session.setControlError(field.key, $event)"
+        />
+      </div>
     </div>
-
-    <slot v-if="loading" name="loading">
-      <LoadingState class="rounded-lg bg-surface-container px-4 py-3" />
-    </slot>
-
-    <template v-else-if="loadError">
-      <slot name="load-error" :error="loadError" :refresh="session.refresh">
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container px-4 py-3 text-on-error-container">
-          <p role="alert" class="text-sm leading-5">{{ loadError.message }}</p>
-          <Button type="button" variant="text" class="min-w-0 px-4" @click="session.refresh">Retry</Button>
-        </div>
-      </slot>
-    </template>
-
-    <template v-else>
-      <BaseInput v-if="formIssues.length > 0" class="rounded-lg bg-error-container px-4 py-3" :error="formIssues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')" />
-
-      <component
-        :is="group.title ? 'fieldset' : 'div'"
-        v-for="(group, groupIndex) in fieldGroups"
-        :key="group.key"
-        :class="
-          group.title
-            ? ['is-form-section flex min-w-0 flex-col gap-4', groupIndex > 0 ? 'border-t border-outline-variant pt-5' : '']
-            : groupIndex > 0
-              ? 'border-t border-outline-variant pt-5'
-              : 'contents'
-        "
-      >
-        <legend v-if="group.title" class="w-full text-sm font-semibold leading-5 text-on-surface">{{ group.title }}</legend>
-        <p v-if="group.title && group.description" class="-mt-2 text-sm leading-5 text-on-surface-variant">{{ group.description }}</p>
-
-        <div class="grid grid-cols-12 gap-x-4 gap-y-5">
-          <div v-for="field in group.fields" :key="field.key" class="is-form-field min-w-0" :style="{ gridColumn: `span ${fieldSpan(field)} / span ${fieldSpan(field)}` }">
-            <BaseInput
-              v-if="$slots[`input:${field.key}`]"
-              :key="fieldComponentKey(field)"
-              :id="fieldId(field)"
-              :label="field.label"
-              :helper-message="helperMessageFor(field)"
-              :error="issueFor(field.key)"
-              :required="field.required"
-              :disabled="fieldDisabled(field)"
-              :ariaInvalid="authoredAriaAttribute(field, 'aria-invalid')"
-              :ariaRequired="authoredAriaAttribute(field, 'aria-required')"
-              :ariaDescribedby="authoredAriaAttribute(field, 'aria-describedby')"
-              v-slot="{ controlBindings }"
-              @validation:touch="session.touch(field.key)"
-            >
-              <slot :name="`input:${field.key}`" v-bind="inputSlotProps(field, controlBindings)" />
-            </BaseInput>
-
-            <component
-              v-else
-              :is="typeof field.renderer === 'string' ? renderers.require(field.renderer) : field.renderer"
-              :key="fieldComponentKey(field)"
-              v-bind="rendererProps(field)"
-              v-model="fieldModel(field.key).value"
-              :id="fieldId(field)"
-              :error="issueFor(field.key)"
-              :required="field.required"
-              :disabled="fieldDisabled(field)"
-              @validation:touch="session.touch(field.key)"
-              @validation:error="session.setControlError(field.key, $event)"
-            />
-          </div>
-        </div>
-      </component>
-
-      <slot
-        name="actions"
-        :submit="submit"
-        :reset="reset"
-        :refresh="session.refresh"
-        :submitting="submitting"
-        :submit-pending="submitPending"
-        :post-write-error="postWriteError"
-        :validating="validating"
-        :dirty="dirty"
-        :input-pending="inputPending"
-      >
-        <div v-if="hasSubmit" class="flex justify-end">
-          <Button type="submit" :disabled="props.disabled === true || loading || submitPending || submitting || inputPending || postWriteError !== undefined" @mousedown.left.prevent>
-            {{ submitting ? (props.submittingLabel ?? submitLabel) : submitLabel }}
-          </Button>
-        </div>
-      </slot>
-    </template>
-  </form>
-  <Dialog :open="!!confirmation" @update:open="open => { if (!open) session.settleConfirmation(false) }">
-    <DialogContent show-close class="min-w-0 max-h-[95vh]">
-      <DialogHeader>
-        <DialogTitle>{{ confirmation?.title }}</DialogTitle>
-        <DialogDescription>{{ confirmation?.message }}</DialogDescription>
-      </DialogHeader>
-      <DialogFooter>
-        <Button type="button" variant="text" @click="session.settleConfirmation(false)">Cancel</Button>
-        <Button type="button" @click="session.settleConfirmation(true)">Continue</Button>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
+  </component>
 </template>

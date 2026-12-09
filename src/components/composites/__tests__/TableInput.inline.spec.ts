@@ -33,7 +33,7 @@ function fixture() {
           },
         },
       },
-      normalizeError: () => ({ message: 'Rejected', issues: [{ path: ['subjects', 1, 'risk'], message: 'Server rejected risk' }] }),
+      normalizeError: () => ({ message: 'Rejected', issues: [{ path: ['subjects', '1', 'risk'], message: 'Server rejected risk' }] }),
       submit,
     },
     { renderers: { form: { table: TableInput, text: TextInput } } }
@@ -98,30 +98,33 @@ it('adds a row, validates through the parent schema and keeps touched errors ali
   expect(document.activeElement?.id).toEqual(expect.stringContaining('-field-subjects.1.name'))
 })
 
-it('resets a malformed nested number even when its stored value did not change', async () => {
+it('keeps literal and nested issue paths distinct and resets malformed nested input', async () => {
   const view = mountCore(
     Form,
     {
-      schema: z.object({ rows: z.array(z.object({ count: z.number() })) }),
-      initialData: { rows: [{ count: 5 }] },
-      fields: { rows: { renderer: 'table', props: { mode: 'inline', createRow: () => ({ count: 0 }), fields: { count: { renderer: NumberInput, label: 'Count' } } } } },
+      schema: z.object({ 'rows.0.count': z.number(), rows: z.array(z.object({ count: z.number() })) }),
+      initialData: { 'rows.0.count': 9, rows: [{ count: 5 }] },
+      fields: { 'rows.0.count': { renderer: NumberInput }, rows: { renderer: 'table', props: { mode: 'inline', createRow: () => ({ count: 0 }), fields: { count: { renderer: NumberInput, label: 'Count' } } } } },
       submit: async () => undefined,
     },
     { renderers: { form: { table: TableInput } } }
   )
   mounted.push(view)
-  const input = view.find<HTMLInputElement>('input')!
+  const [standalone, input] = view.host.querySelectorAll<HTMLInputElement>('input')
   input.value = 'not-a-number'
   input.dispatchEvent(new Event('input', { bubbles: true }))
   await flush()
   view.find('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   await flush()
   expect(view.text()).toContain('Enter a valid number.')
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  expect(standalone.getAttribute('aria-invalid')).not.toBe('true')
+  expect(document.activeElement).toBe(input)
   const reset = view.exposed().reset
   if (typeof reset !== 'function') throw new Error('Missing Form reset')
   reset()
   await flush()
-  expect(view.find<HTMLInputElement>('input')?.value).toBe('5')
+  expect(Array.from(view.host.querySelectorAll<HTMLInputElement>('input'), ({ value }) => value)).toEqual(['9', '5'])
   expect(view.text()).not.toContain('Enter a valid number.')
 })
 

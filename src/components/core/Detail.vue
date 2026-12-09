@@ -5,6 +5,7 @@
  * Owns record loading, field rendering, and loading/empty/error states. It owns
  * no page layout, route navigation, or edit and delete controls.
  */
+import { groupSections } from '../../contracts/sections'
 import { computed, getCurrentInstance, onBeforeUpdate, useSlots } from 'vue'
 import type { DetailProps } from '../../contracts'
 import DisplayValue from '../../display/DisplayValue.vue'
@@ -56,33 +57,7 @@ const entries = computed(() => {
     : []
 })
 
-const sectionedEntries = computed(() => {
-  const all = entries.value
-  if (!props.sections || props.sections.length === 0) {
-    return all.length > 0 ? [{ key: 'default', title: undefined as string | undefined, description: undefined as string | undefined, entries: all }] : []
-  }
-  const byKey = new Map(all.map((entry) => [entry.field.key, entry]))
-  const used = new Set<string>()
-  const groups: Array<{ key: string; title?: string; description?: string; entries: typeof all }> = []
-  for (const [index, section] of props.sections.entries()) {
-    const groupEntries: typeof all = []
-    for (const fieldKey of section.fields) {
-      const matched = byKey.get(fieldKey)
-      if (matched && !used.has(fieldKey)) {
-        used.add(fieldKey)
-        groupEntries.push(matched)
-      }
-    }
-    if (groupEntries.length > 0) {
-      groups.push({ key: `section-${index}`, title: section.title, description: section.description, entries: groupEntries })
-    }
-  }
-  const remaining = all.filter((entry) => !used.has(entry.field.key))
-  if (remaining.length > 0) {
-    groups.push({ key: 'section-remaining', entries: remaining })
-  }
-  return groups
-})
+const sectionedEntries = computed(() => groupSections(entries.value, (entry) => entry.field.key, props.sections))
 
 defineExpose({ refresh: recordReader.refresh })
 </script>

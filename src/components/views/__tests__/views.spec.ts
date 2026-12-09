@@ -355,7 +355,7 @@ describe('ListView', () => {
     vi.useRealTimers()
   })
 
-  it('renders model-bound filter Form and resets filters without clearing search or limit', async () => {
+  it('renders filter controls and resets filters without clearing search or limit', async () => {
     const contexts: Record<string, unknown>[] = []
     const { view } = mountControlledListView({
       table: {
@@ -1311,7 +1311,7 @@ describe('FormView', () => {
     view.find('form')!.dispatchEvent(new Event('submit'))
     await flush()
 
-    expect(onSubmitted).toHaveBeenCalledWith({ id: 1 })
+    expect(onSubmitted).toHaveBeenCalledWith({ result: { id: 1 }, values: { name: 'Admin' } })
     view.unmount()
   })
 

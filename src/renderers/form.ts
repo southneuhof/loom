@@ -1,5 +1,4 @@
 import { defineAsyncComponent, type Component } from 'vue'
-import type { BuiltInFormRendererComponents } from './formContracts'
 import FileInput from '../components/inputs/FileInput.vue'
 import TextInput from '../components/inputs/TextInput.vue'
 
@@ -22,4 +21,4 @@ export const builtInFormRenderers = {
   lookup: defineAsyncComponent(() => import('../components/composites/form-inputs/LookupInput.vue')),
   table: defineAsyncComponent(() => import('../components/composites/form-inputs/TableInput.vue')) as Component,
   separator: defineAsyncComponent(() => import('../components/composites/form-inputs/FormSeparator.vue')),
-} satisfies BuiltInFormRendererComponents
+} satisfies Record<string, Component>

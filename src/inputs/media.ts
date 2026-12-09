@@ -9,8 +9,8 @@ export const mediaRenderers = { color: ColorInput, canvas: DrawingCanvas, 'icon-
 
 declare module '../renderers/formContracts' {
   interface FormRendererComponents {
-    color: typeof import('../components/inputs/ColorInput.vue').default
-    canvas: typeof import('../components/inputs/DrawingCanvas.vue').default
-    'icon-select': typeof import('../components/inputs/IconSelectInput.vue').default
+    color: typeof ColorInput
+    canvas: typeof DrawingCanvas
+    'icon-select': typeof IconSelectInput
   }
 }

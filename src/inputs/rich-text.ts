@@ -9,6 +9,6 @@ export const richTextRenderer = { 'rich-text': RichTextInput }
 
 declare module '../renderers/formContracts' {
   interface FormRendererComponents {
-    'rich-text': typeof import('../components/inputs/RichTextInput.vue').default
+    'rich-text': typeof RichTextInput
   }
 }

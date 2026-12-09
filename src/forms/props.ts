@@ -65,7 +65,6 @@ export interface FormRuntimeProps<TInput extends object, TContext extends object
   searchParameters?: Record<string, unknown>
   context?: TContext
   normalizeError?: (error: unknown) => SubmitError
-  completeOnSubmit?: boolean
   disabled?: boolean
   submitLabel?: string
   submittingLabel?: string

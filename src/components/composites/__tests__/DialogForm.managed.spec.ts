@@ -142,7 +142,7 @@ describe('DialogForm session lifecycle', () => {
           closeOnSubmitted: false,
           open: show.value,
           'onUpdate:open': (value: boolean) => { show.value = value },
-          onSubmitted: (result: string) => submitted.push(result),
+          onSubmitted: ({ result }: { result: string }) => submitted.push(result),
         }),
       ]),
     })

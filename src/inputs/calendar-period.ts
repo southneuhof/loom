@@ -11,7 +11,7 @@ export const calendarPeriodRenderers = { month: MonthInput, year: YearInput }
 
 declare module '../renderers/formContracts' {
   interface FormRendererComponents {
-    month: typeof import('../components/inputs/MonthInput.vue').default
-    year: typeof import('../components/inputs/YearInput.vue').default
+    month: typeof MonthInput
+    year: typeof YearInput
   }
 }

@@ -1,4 +1,4 @@
-import { computed, inject, ref, type ComputedRef, type InjectionKey, type Ref } from 'vue'
+import { computed, inject, ref, type ComputedRef, type InjectionKey } from 'vue'
 
 export interface FormInputPendingOperation {
   /** Idempotent release. The first call ends the operation; later calls do nothing. */
@@ -7,7 +7,6 @@ export interface FormInputPendingOperation {
 }
 
 export interface FormInputPendingRegistry {
-  track: <T>(operation: () => Promise<T>) => Promise<T>
   /** Starts one operation and returns its release. Disposal must call release. */
   begin: () => FormInputPendingOperation
   pending: ComputedRef<boolean>
@@ -16,7 +15,6 @@ export interface FormInputPendingRegistry {
 const formInputPendingKey: InjectionKey<FormInputPendingRegistry> = Symbol.for('loom-form-input-pending')
 
 const standalonePending: FormInputPendingRegistry = {
-  track: (operation) => operation(),
   begin: () => {
     let done = false
     return {
@@ -27,7 +25,8 @@ const standalonePending: FormInputPendingRegistry = {
   pending: computed(() => false),
 }
 
-export function provideFormInputPending(count: Ref<number> = ref(0)): FormInputPendingRegistry {
+export function provideFormInputPending(): FormInputPendingRegistry {
+  const count = ref(0)
   const pending = computed(() => count.value > 0)
   const begin = (): FormInputPendingOperation => {
     count.value += 1
@@ -41,19 +40,7 @@ export function provideFormInputPending(count: Ref<number> = ref(0)): FormInputP
       released: () => done,
     }
   }
-  const registry: FormInputPendingRegistry = {
-    pending,
-    begin,
-    track: async <T>(operation: () => Promise<T>): Promise<T> => {
-      const current = begin()
-      try {
-        return await operation()
-      } finally {
-        current.release()
-      }
-    },
-  }
-  return registry
+  return { pending, begin }
 }
 
 export function useFormInputPending(): FormInputPendingRegistry {

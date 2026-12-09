@@ -26,6 +26,7 @@ export type {
   FormActionSlotProps,
   FormSubmitContext,
   FormSubmitOptions,
+  FormSubmission,
   FormExposed,
   FormSlots,
   FormDefinitionValidatorContext,

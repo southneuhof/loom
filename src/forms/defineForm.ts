@@ -21,7 +21,7 @@ type RequiredKeys<TObject> = {
 
 type IsAny<TValue> = 0 extends 1 & TValue ? true : false
 
-type SelectedRenderer<TInput extends object, TKey extends keyof TInput, TEntry> = TEntry extends { renderer: infer TRenderer } ? TRenderer : never
+type SelectedRenderer<TEntry> = TEntry extends { renderer: infer TRenderer } ? TRenderer : never
 type EntryConfig<TEntry> = TEntry extends (...args: never[]) => unknown ? ReturnType<TEntry> : TEntry
 
 type SelectedProps<TEntry> = TEntry extends { props: infer TProps } ? TProps : {}
@@ -127,26 +127,20 @@ type InvalidRequiredProp<TProps> = TProps extends unknown ? ('required' extends 
 type InvalidRequiredPropEntry<TEntry> = TEntry extends { props: infer TProps } ? InvalidRequiredProp<TProps> : never
 type RequiredPropGuard<TEntry> = [InvalidRequiredPropEntry<TEntry>] extends [never] ? unknown : never
 
-type InvalidRendererProps<TInput extends object, TKey extends keyof TInput, TEntry, TContext extends object> =
-  SelectedRenderer<TInput, TKey, TEntry> extends infer TRenderer
-    ? TRenderer extends unknown
-      ? TRenderer extends FormRenderer
-        ? [ExactRendererProps<TRenderer, SelectedProps<TEntry>, TContext>] extends [never]
-          ? TRenderer
-          : never
-        : TRenderer
-      : never
-    : never
+type InvalidRendererProps<TEntry, TContext extends object, TRenderer = SelectedRenderer<TEntry>> =
+  TRenderer extends FormRenderer
+    ? [ExactRendererProps<TRenderer, SelectedProps<TEntry>, TContext>] extends [never] ? TRenderer : never
+    : TRenderer
 
-type RendererPropsGuard<TInput extends object, TKey extends keyof TInput, TEntry, TContext extends object> = [InvalidRendererProps<TInput, TKey, TEntry, TContext>] extends [never] ? unknown : never
+type RendererPropsGuard<TEntry, TContext extends object> = [InvalidRendererProps<TEntry, TContext>] extends [never] ? unknown : never
 
 type FormInputEntryMemberGuard<TInput extends object, TKey extends keyof TInput, TEntry, TContext extends object> =
   Omit<TEntry, 'initialValue'> extends FormInput<TInput, TInput[TKey], FormRenderer, TContext>
     ? Exclude<keyof TEntry, keyof FormInput<TInput, TInput[TKey], FormRenderer, TContext>> extends never
       ? RequiredPropGuard<TEntry> &
-          RendererPropsGuard<TInput, TKey, TEntry, TContext> &
-          FileModePropsGuard<SelectedRenderer<TInput, TKey, TEntry>, TEntry> &
-          RendererValueGuard<TInput[TKey], SelectedRenderer<TInput, TKey, TEntry>, TEntry> & InlineArrayGuard<TEntry, TContext>
+          RendererPropsGuard<TEntry, TContext> &
+          FileModePropsGuard<SelectedRenderer<TEntry>, TEntry> &
+          RendererValueGuard<TInput[TKey], SelectedRenderer<TEntry>, TEntry> & InlineArrayGuard<TEntry, TContext>
       : never
     : never
 

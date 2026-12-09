@@ -13,7 +13,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router'
 import { toast } from 'vue-sonner'
-import type { AfterSubmitContext, FormExposed, FormViewProps, FormViewSlots, RecordLoadContext, RouteTarget, SubmitError } from '../../contracts'
+import type { AfterSubmitContext, FormExposed, FormSubmission, FormViewProps, FormViewSlots, RecordLoadContext, RouteTarget, SubmitError } from '../../contracts'
 import Form from '../core/Form.vue'
 import LoadingState from '../base/LoadingState.vue'
 import type { FormProps } from '../../forms/props'
@@ -77,13 +77,12 @@ function resolveRecord(record: object | undefined) {
 watch(reader.data, resolveRecord, { immediate: true })
 const loadError = computed(() => reader.error.value ?? resolutionError.value)
 const record = computed(() => resolved.value?.record)
-const configuredForm = computed(() => 'resolve' in props.form
+const form = computed(() => 'resolve' in props.form
   ? resolved.value && { ...resolved.value.form, disabled: props.form.disabled ?? resolved.value.form.disabled }
   : props.form
 )
 const saved = shallowRef<{ result: TResult; values: Readonly<Record<string, unknown>>; original?: object }>()
 const useDefaultCompletion = computed(() => props.completion !== undefined && props.afterSubmit === undefined && props.defaultTo !== false)
-const form = computed(() => configuredForm.value && { ...configuredForm.value, novalidate: configuredForm.value.novalidate ?? true, completeOnSubmit: useDefaultCompletion.value })
 const savedDestinations = computed(() => {
   if (!saved.value) return []
   const explicit = props.defaultTo
@@ -101,7 +100,7 @@ watch(
   { flush: 'sync' }
 )
 const emit = defineEmits<{
-  (event: 'submitted', result: TResult, refreshError?: SubmitError): void
+  (event: 'submitted', submission: FormSubmission<TOutput, TResult>): void
   (event: 'error', error: SubmitError): void
 }>()
 const slots = useSlots()
@@ -129,7 +128,7 @@ function validate() {
 }
 
 function submit(options?: Parameters<FormExposed<TInput, TOutput, TResult, TContext>['submit']>[0]) {
-  return instance.value?.submit(options)
+  return saved.value ? undefined : instance.value?.submit(options)
 }
 
 function reset() {
@@ -164,21 +163,19 @@ async function retryNavigation() {
   }
 }
 
-async function submitted(result: TResult, refreshError?: SubmitError) {
-  if (useDefaultCompletion.value) {
-    const values = instance.value?.submittedValues ?? {}
+async function submitted(submission: FormSubmission<TOutput, TResult>) {
+  const { result, values, refreshError } = submission
+  const complete = useDefaultCompletion.value
+  if (complete) {
     saved.value = { result, values: values as Readonly<Record<string, unknown>>, original: record.value }
-    const message = props.successMessage === undefined ? 'Changes saved.' : props.successMessage
-    if (message && refreshError === undefined) toast.success(message)
-    if (refreshError === undefined) emit('submitted', result)
-    else emit('submitted', result, refreshError)
+  }
+  emit('submitted', submission)
+  const successMessage = props.successMessage === undefined ? 'Changes saved.' : props.successMessage
+  if (successMessage && refreshError === undefined) toast.success(successMessage)
+  if (complete) {
     await retryNavigation()
     return
   }
-  if (refreshError === undefined) emit('submitted', result)
-  else emit('submitted', result, refreshError)
-  const successMessage = props.successMessage === undefined ? 'Changes saved.' : props.successMessage
-  if (successMessage && refreshError === undefined) toast.success(successMessage)
 
   let handled = false
   const navigate = async (to: RouteTarget) => {

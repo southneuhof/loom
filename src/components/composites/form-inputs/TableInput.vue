@@ -149,24 +149,24 @@ async function focusRow(index: number): Promise<void> {
   ;(control ?? element)?.focus()
 }
 
-function replaceInline(rows: TRow[], indices: readonly (number | null)[], changed?: readonly [number, string]): void {
+function replaceInline(rows: TRow[], indices: readonly (number | null)[], changedIndex?: number): void {
   if (locked.value) return
   rowKeys.value = indices.map((index) => (index === null ? newRowKey() : (rowKeys.value[index] ?? newRowKey())))
-  if (props.field) arrayForm?.update(props.field, rows, indices, changed)
-  modelValue.value = rows
+  if (props.field && arrayForm) arrayForm.update(props.field, rows, indices, changedIndex)
+  else modelValue.value = rows
 }
 
-function changeInlineRow(index: number, key: string, update: (row: TRow) => TRow): void {
+function changeInlineRow(index: number, update: (row: TRow) => TRow): void {
   const current = rows.value
   replaceInline(
     current.map((row, position) => (position === index ? update(row) : row)),
     current.map((_row, position) => position),
-    [index, key]
+    index
   )
 }
 
 function changeCell(index: number, key: string, value: unknown): void {
-  changeInlineRow(index, key, (row) => ({ ...row, [key]: value }))
+  changeInlineRow(index, (row) => ({ ...row, [key]: value }))
 }
 
 const addId = computed(() => `${arrayForm?.id([props.field ?? '']) ?? standaloneId}-add`)
@@ -229,7 +229,7 @@ function createButtonBindings<T extends { id?: string }>(bindings: T): T {
             :value="isDisplayCell(cell) && cell.read ? cell.read(row, index) : read(row, key)"
             :touch="() => arrayForm?.touch(cellPath(index, key))"
             :set-error="(message: string | undefined) => arrayForm?.setError(cellPath(index, key), message)"
-            :set-row="(value: TRow) => changeInlineRow(index, key, () => value)"
+            :set-row="(value: TRow) => changeInlineRow(index, () => value)"
             :set-value="(value: unknown) => changeCell(index, key, value)"
             :error="cellError(index, key)"
             :disabled="locked"

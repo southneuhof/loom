@@ -4,11 +4,11 @@ import { rendererRegistriesKey } from '../renderers/registry'
 import type { FileManagerPluginOptions } from './contracts'
 import { fileManagerKey, type FileManagerProvider } from './provider'
 
-const loadFileManagerInput = () => import('../components/composites/form-inputs/FileManager/FileManagerInput.vue')
+const fileManagerInput = defineAsyncComponent(() => import('../components/composites/form-inputs/FileManager/FileManagerInput.vue'))
 
 declare module '../renderers/formContracts' {
   interface FormRendererComponents {
-    'file-manager': typeof loadFileManagerInput
+    'file-manager': typeof fileManagerInput
   }
 }
 
@@ -51,6 +51,6 @@ export const FileManagerPlugin: Plugin<[options: FileManagerPluginOptions]> = {
       },
     }
     app.provide(fileManagerKey, provider)
-    registries.form.register('file-manager', defineAsyncComponent(loadFileManagerInput))
+    registries.form.register('file-manager', fileManagerInput)
   },
 }
