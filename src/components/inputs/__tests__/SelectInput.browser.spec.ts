@@ -5,7 +5,7 @@ import { FrameworkPlugin } from '../../../adapters/plugin'
 import SearchBox from '../SearchBox.vue'
 import SelectInput from '../SelectInput.vue'
 import type { SelectModelValue } from '../selectInput.types'
-import '../../views/__tests__/ListView.browser.css'
+import '../../../test/tailwind.browser.css'
 
 const apps: App[] = []
 

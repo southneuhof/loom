@@ -40,8 +40,6 @@ Import `ViewTabs` from `@southneuhof/loom` for local view switches or routed nav
 | `ViewTabs` | `label`, `variant`, `orientation`, `items`, `modelValue`, `record` | `panel` | `packages/loom/src/components/composites/ViewTabs.vue` |
 | `LookupInput` | `v-model`, `table`, `context`, `loadDetail`, `searchParameters`, `namespace`, `view`, `multi`, `pick`, `placeholder`, `field`, `label`, `helperMessage`, `error`, `disabled`, `required`, `data`, `load` | `trigger` | `packages/loom/src/components/composites/form-inputs/LookupInput.vue` |
 | `TableInput` | `v-model`, `mode`, `fields`, `createRow`, `addLabel`, `table`, `disabled`, `field`, `label`, `helperMessage`, `error`, `required`, `context`, `form`, `toDraft`, `reorderable`, `rowKey` | `[dynamic]`, `create-button`, `table` | `packages/loom/src/components/composites/form-inputs/TableInput.vue` |
-| `LocationInput` | `v-model`, `mapProvider`, `operations`, `...commonProps` | - | `packages/loom/src/components/composites/form-inputs/LocationInput.vue` |
-| `MultiLocationInput` | `v-model`, `mapProvider`, `operations`, `addLabel`, `emptyLabel`, `...commonProps` | - | `packages/loom/src/components/composites/form-inputs/MultiLocationInput.vue` |
 
 ## High-traffic component contracts
 
@@ -87,7 +85,7 @@ See each declaration for constraints on combinations of props.
 - Props (`DrawingCanvasProps<TMode>`) `mode?: TMode`, `maxSize?: number`, `transform?: FileTransform`, `destination?: TMode extends 'file' ? never : string`, `upload?: TMode extends 'file' ? never : UploadOperation<AssetValue>`, `disabled?: boolean`, `error?: string`, `field?: string`, `label?: string`, `helperMessage?: string`, `required?: boolean`, `width?: number`, `height?: number`, `v-model: FileInputModelValue<TMode, false>`
 - Slots None
 
-## Form renderers (`defineForm`)
+## Built-in form renderers (`defineForm`)
 
 | Form renderer | Component | Unique props | Source |
 |---|---|---|---|
@@ -99,8 +97,6 @@ See each declaration for constraints on combinations of props.
 | `radio` | `RadioGroupInput` | `v-model`, `data`, `load`, `resource`, `namespace`, `view`, `pick`, `variant`, `direction`, `defaultValue`, `searchParameters`, `...commonProps` | `packages/loom/src/components/inputs/RadioGroupInput.vue` |
 | `date` | `DateInput` | `v-model`, `placeholder`, `locale`, `inline`, `withTimePicker`, `defaultToCurrent`, `minDate`, `teleport`, `...commonProps` | `packages/loom/src/components/inputs/DateInput.vue` |
 | `daterange` | `DateRangeInput` | `v-model`, `placeholder`, `locale`, `unit`, `inline`, `teleport`, `...commonProps` | `packages/loom/src/components/inputs/DateRangeInput.vue` |
-| `month` | `MonthInput` | `v-model`, `locale`, `inline`, `defaultToCurrent`, `placeholder`, `minDate`, `teleport`, `...commonProps` | `packages/loom/src/components/inputs/MonthInput.vue` |
-| `year` | `YearInput` | `v-model`, `placeholder`, `locale`, `inline`, `defaultToCurrent`, `teleport`, `...commonProps` | `packages/loom/src/components/inputs/YearInput.vue` |
 | `time` | `TimeInput` | `v-model`, `placeholder`, `locale`, `defaultToCurrent`, `teleport`, `...commonProps` | `packages/loom/src/components/inputs/TimeInput.vue` |
 | `checkbox` | `CheckboxInput` | `v-model`, `onToggle`, `onActive`, `onDeactive`, `description`, `checked`, `static`, `...commonProps` | `packages/loom/src/components/inputs/CheckboxInput.vue` |
 | `checkbox-group` | `CheckboxGroupInput` | `v-model`, `pick`, `view`, `searchParameters`, `data`, `load`, `resource`, `namespace`, `uniqueIDAs`, `...commonProps` | `packages/loom/src/components/inputs/CheckboxGroupInput.vue` |
@@ -108,15 +104,50 @@ See each declaration for constraints on combinations of props.
 | `file` | `FileInput` | `v-model`, `mode`, `accept`, `maxSize`, `multi`, `limit`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required` | `packages/loom/src/components/inputs/FileInput.vue` |
 | `image` | `ImageInput` | `v-model`, `mode`, `accept`, `maxSize`, `multi`, `limit`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required`, `disableInformation`, `additionalInfo` | `packages/loom/src/components/inputs/ImageInput.vue` |
 | `tag` | `TagInput` | `v-model`, `prefix`, `suffix`, `icon`, `placeholder`, `constraint`, `separator`, `validator`, `...commonProps` | `packages/loom/src/components/inputs/TagInput.vue` |
-| `color` | `ColorInput` | `v-model`, `presetColors`, `placeholder`, `...commonProps` | `packages/loom/src/components/inputs/ColorInput.vue` |
 | `lookup` | `LookupInput` | `v-model`, `table`, `context`, `loadDetail`, `searchParameters`, `namespace`, `view`, `multi`, `pick`, `placeholder`, `field`, `label`, `helperMessage`, `error`, `disabled`, `required`, `data`, `load` | `packages/loom/src/components/composites/form-inputs/LookupInput.vue` |
-| `location` | `LocationInput` | `v-model`, `mapProvider`, `operations`, `...commonProps` | `packages/loom/src/components/composites/form-inputs/LocationInput.vue` |
-| `multi-location` | `MultiLocationInput` | `v-model`, `mapProvider`, `operations`, `addLabel`, `emptyLabel`, `...commonProps` | `packages/loom/src/components/composites/form-inputs/MultiLocationInput.vue` |
-| `rich-text` | `RichTextInput` | `v-model`, `contentType`, `height`, `...commonProps` | `packages/loom/src/components/inputs/RichTextInput.vue` |
-| `icon-select` | `IconSelectInput` | `v-model`, `...commonProps` | `packages/loom/src/components/inputs/IconSelectInput.vue` |
 | `table` | `TableInput` | `v-model`, `mode`, `fields`, `createRow`, `addLabel`, `table`, `disabled`, `field`, `label`, `helperMessage`, `error`, `required`, `context`, `form`, `toDraft`, `reorderable`, `rowKey` | `packages/loom/src/components/composites/form-inputs/TableInput.vue` |
 | `separator` | `FormSeparator` | `label` | `packages/loom/src/components/composites/form-inputs/FormSeparator.vue` |
-| `canvas` | `DrawingCanvas` | `v-model`, `mode`, `maxSize`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required`, `width`, `height` | `packages/loom/src/components/inputs/DrawingCanvas.vue` |
+
+## Opt-in inputs
+
+Import components from their subpath. To use their renderer keys in `defineForm`, add the renderer map to `FrameworkPlugin` under `renderers.form`.
+
+### `@southneuhof/loom/inputs/rich-text`
+
+Register `richTextRenderer` for `rich-text`.
+
+| Component | Models and props | Slots | Source |
+|---|---|---|---|
+| `RichTextInput` | `v-model`, `contentType`, `height`, `...commonProps` | - | `packages/loom/src/components/inputs/RichTextInput.vue` |
+
+### `@southneuhof/loom/inputs/location`
+
+Register `locationRenderers` for `location`, `multi-location`.
+
+| Component | Models and props | Slots | Source |
+|---|---|---|---|
+| `LocationInput` | `v-model`, `mapProvider`, `operations`, `...commonProps` | - | `packages/loom/src/components/composites/form-inputs/LocationInput.vue` |
+| `MultiLocationInput` | `v-model`, `mapProvider`, `operations`, `addLabel`, `emptyLabel`, `...commonProps` | - | `packages/loom/src/components/composites/form-inputs/MultiLocationInput.vue` |
+
+### `@southneuhof/loom/inputs/calendar-period`
+
+Register `calendarPeriodRenderers` for `month`, `year`.
+
+| Component | Models and props | Slots | Source |
+|---|---|---|---|
+| `MonthInput` | `v-model`, `locale`, `inline`, `defaultToCurrent`, `placeholder`, `minDate`, `teleport`, `...commonProps` | - | `packages/loom/src/components/inputs/MonthInput.vue` |
+| `YearInput` | `v-model`, `placeholder`, `locale`, `inline`, `defaultToCurrent`, `teleport`, `...commonProps` | - | `packages/loom/src/components/inputs/YearInput.vue` |
+
+### `@southneuhof/loom/inputs/media`
+
+Register `mediaRenderers` for `color`, `canvas`, `icon-select`.
+
+| Component | Models and props | Slots | Source |
+|---|---|---|---|
+| `ColorInput` | `v-model`, `presetColors`, `placeholder`, `...commonProps` | - | `packages/loom/src/components/inputs/ColorInput.vue` |
+| `DrawingCanvas` | `v-model`, `mode`, `maxSize`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required`, `width`, `height` | - | `packages/loom/src/components/inputs/DrawingCanvas.vue` |
+| `IconSelectInput` | `v-model`, `...commonProps` | - | `packages/loom/src/components/inputs/IconSelectInput.vue` |
+| `CameraInput` | `v-model`, `mode`, `maxSize`, `transform`, `destination`, `upload`, `disabled`, `error`, `field`, `label`, `helperMessage`, `required` | - | `packages/loom/src/components/inputs/CameraInput.vue` |
 
 ## App display renderers and formatters
 

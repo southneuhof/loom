@@ -5,7 +5,7 @@ import { createFrameworkQueryClient } from '../../../query'
 import type { FrameworkAdaptersInput } from '../../../adapters/projectAdapters'
 import { testAssetAdapter } from '../../inputs/__tests__/harness'
 import type { RendererRegistriesInput } from '../../../renderers/registry'
-import type { FrameworkUiDefaultsInput } from '../../views/uiDefaults'
+import type { FrameworkUiDefaultsInput } from '../../../defaults/uiDefaults'
 
 export interface MountOptions {
   adapters?: FrameworkAdaptersInput

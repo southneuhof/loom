@@ -10,7 +10,7 @@ import ConfirmationDialog from '../ConfirmationDialog.vue'
 import DialogForm from '../DialogForm.vue'
 import { formArrayContextKey } from '../../../forms/arrayField'
 import { useRendererRegistry } from '../../../renderers/registry'
-import { useFrameworkUiDefaults } from '../../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../../defaults/uiDefaults'
 import type { InlineArrayDisplayField, InlineArrayField, TableInputCoreProps } from './tableInput.types'
 
 const props = defineProps<TableInputCoreProps<TInput, TRow, TContext>>()

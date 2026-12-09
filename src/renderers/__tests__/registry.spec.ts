@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
+import { DrawingCanvas, mediaRenderers } from '@southneuhof/loom/inputs/media'
 import { createRendererRegistries, createRendererRegistry, useRendererRegistries } from '../registry'
 import { FrameworkPlugin } from '../../adapters/plugin'
 import TextInput from '../../components/inputs/TextInput.vue'
@@ -91,6 +92,7 @@ describe('renderer registry', () => {
   it('keeps surfaces independent', () => {
     const registries = createRendererRegistries({ display: { chip: Chip }, form: { text: ProjectChip } })
 
+    expect(registries.form.keys()).toEqual(['text'])
     expect(registries.display.has('text')).toBe(false)
     expect(registries.form.has('chip')).toBe(false)
   })
@@ -112,11 +114,14 @@ describe('renderer registry', () => {
   })
 
   it('isolates registries between apps', () => {
-    const first = mountWithRenderers({ display: { chip: Chip } })
+    const first = mountWithRenderers({ display: { chip: Chip }, form: mediaRenderers })
     const second = mountWithRenderers({ display: { chip: ProjectChip } })
 
     expect(first.registries.display.get('chip')).toBe(Chip)
     expect(second.registries.display.get('chip')).toBe(ProjectChip)
+    expect(first.registries.form.get('text')).toBe(TextInput)
+    expect(first.registries.form.get('canvas')).toBe(DrawingCanvas)
+    expect(second.registries.form.has('canvas')).toBe(false)
 
     first.registries.display.register('extra', Chip)
     expect(second.registries.display.has('extra')).toBe(false)

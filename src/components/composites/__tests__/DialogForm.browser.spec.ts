@@ -110,7 +110,7 @@ describe('DialogForm close lifecycle', () => {
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
   })
 
-  it('keeps the form open for portaled editor and date-picker controls', async () => {
+  it('keeps the form open for opt-in controls loaded after the dialog opens', async () => {
     const host = document.createElement('div')
     document.body.append(host)
     const definition = defineForm({
@@ -135,7 +135,14 @@ describe('DialogForm close lifecycle', () => {
     await frame()
     expect(dialog()).not.toBeNull()
 
-    for (const className of ['tox-tinymce-aux', 'dp__menu', 'dp__overlay']) {
+    await Promise.all([
+      import('@southneuhof/loom/inputs/rich-text'),
+      import('@southneuhof/loom/inputs/calendar-period'),
+      import('@southneuhof/loom/inputs/location'),
+    ])
+    await nextTick()
+
+    for (const className of ['tox-tinymce-aux', 'tox-dialog', 'dp__menu', 'dp__overlay', 'dp__outer_menu_wrap', 'map-search']) {
       const portal = document.createElement('button')
       portal.className = className
       portal.textContent = 'Use external control'

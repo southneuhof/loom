@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
-import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from "../../utilities/outside-interaction";
+import { getOutsideInteractionSelectors } from "../../utilities/outside-interaction";
 import { callWithAsyncErrorHandling, ErrorCodes, getCurrentInstance, computed, h, nextTick, onBeforeUnmount, reactive, ref, toRaw, useSlots, watch, type FunctionalComponent } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
 import { isCancelledError } from "@tanstack/vue-query";
@@ -60,7 +60,7 @@ import ExportPreview from '../../exports/ExportPreview.vue';
 import { useTablePreferences } from "../core/useTablePreferences";
 import { isConfirmedWriteRefreshError, normalizeWriteError } from "../../resources/postWriteOutcome";
 import PageHeader from "./PageHeader.vue";
-import { useFrameworkUiDefaults } from "./uiDefaults";
+import { useFrameworkUiDefaults } from "../../defaults/uiDefaults";
 import { withCurrentQuery } from "./routeQuery";
 
 const props = defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext>>();
@@ -771,7 +771,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               <Icon name="filter" />
             </IconButton>
           </PopoverTrigger>
-          <PopoverContent align="start" :side-offset="4" :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS">
+          <PopoverContent align="start" :side-offset="4" :preserve-outside-interaction="getOutsideInteractionSelectors()">
             <FormRendering
               v-if="filterSession"
               :configuration="filterConfiguration"
@@ -791,7 +791,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               <Icon name="table" />
             </IconButton>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS">
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
             <DialogHeader>
               <DialogTitle>Columns</DialogTitle>
               <DialogDescription class="sr-only" />

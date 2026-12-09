@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
-import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from '../../../utilities/outside-interaction'
+import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import { computed, getCurrentInstance, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { CollectionLoadContext } from '../../../contracts/load'
 import type { QueryValues } from '../../../contracts/query'
@@ -566,7 +566,7 @@ const displayValue = computed(() => {
             <Icon name="arrow-right-up" />
           </button>
         </template>
-        <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]" :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS">
+        <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
           <DialogHeader>
             <DialogTitle>Select record</DialogTitle>
             <DialogDescription>Choose a record from the list to fill this field.</DialogDescription>

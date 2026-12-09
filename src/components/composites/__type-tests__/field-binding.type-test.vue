@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FormView from '../../views/FormView.vue'
+import { FormView } from '@southneuhof/loom'
 import Form from '../../core/Form.vue'
 import DialogForm from '../DialogForm.vue'
 import { pinForm, pins } from '../../../renderers/__type-tests__/field-binding.type-test'

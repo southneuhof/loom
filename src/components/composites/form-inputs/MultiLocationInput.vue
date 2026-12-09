@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from '../../../utilities/outside-interaction'
+import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import { computed, ref, type PropType } from 'vue'
 import type { Coordinate, LocationOperations } from '../../../contracts/location'
 import LocationInput from './LocationInput.vue'
@@ -75,7 +75,7 @@ function removeAt(index: number) {
               {{ props.addLabel }}
             </Button>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS">
+          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
             <DialogHeader>
               <DialogTitle>{{ props.addLabel }}</DialogTitle>
               <DialogDescription>Select a location on the map and save.</DialogDescription>
@@ -99,7 +99,7 @@ function removeAt(index: number) {
                 <span>{{ item.lat }}, {{ item.lng }}</span>
               </Card>
             </DialogTrigger>
-            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS">
+            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
               <DialogHeader>
                 <DialogTitle>Edit location</DialogTitle>
                 <DialogDescription>Update the selected coordinates and save.</DialogDescription>

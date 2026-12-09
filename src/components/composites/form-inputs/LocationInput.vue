@@ -8,7 +8,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@southneuhof/loom-m3-vue'
-import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from '../../../utilities/outside-interaction'
+import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import OpenStreetMap from '../../utils/OpenStreetMap.vue'
 import { GoogleMap, Marker } from 'vue3-google-map'
 import { computed, onBeforeUnmount, onMounted, ref, watch, useAttrs, useId, type InputHTMLAttributes, type PropType } from 'vue'
@@ -33,7 +33,6 @@ const searching = ref(false)
 const activePrediction = ref(-1)
 const searchAnchor = ref<HTMLDivElement>()
 
-const searchOutsideSelectors = ['.map-search', ...LOOM_OUTSIDE_INTERACTION_SELECTORS]
 const resultsId = useId()
 
 function searchBindings(): InputHTMLAttributes {
@@ -338,7 +337,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </PopoverAnchor>
-          <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto" align="start" :side-offset="4" :auto-focus-on-open="false" :restore-focus-on-close="false" :preserve-outside-interaction="searchOutsideSelectors">
+          <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto" align="start" :side-offset="4" :auto-focus-on-open="false" :restore-focus-on-close="false" :preserve-outside-interaction="getOutsideInteractionSelectors()">
             <LoadingState v-if="searching" size="sm" label="Searching…" class="min-h-24 px-4 py-5" />
             <div v-else-if="!predictions.length && !error" role="status" class="flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-5 text-center text-sm">
               <span>No results</span>

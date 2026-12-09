@@ -31,7 +31,7 @@ import {
 import BaseInput from '../inputs/BaseInput.vue'
 import LoadingState from '../base/LoadingState.vue'
 import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 defineOptions({ inheritAttrs: false })
 

@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
 } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { useOptionalFileManager } from '../../file-manager/provider'
 import type { ManagedAsset } from '../../file-manager/contracts'
 import type { FileInputMode, FileInputModelValue, FileInputProps } from './fileInput.types'

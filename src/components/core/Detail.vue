@@ -14,7 +14,7 @@ import { useRendererRegistry } from '../../renderers/registry'
 import LoadingState from '../base/LoadingState.vue'
 import { useRecord } from './useRecord'
 import { assertSingleDataSource } from './useCoreData'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 const props = withDefaults(defineProps<DetailProps<TRecord, TContext>>(), {
   searchParameters: () => ({}),

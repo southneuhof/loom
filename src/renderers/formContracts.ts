@@ -4,8 +4,6 @@ import type { LookupInputProps } from '../components/composites/form-inputs/look
 import type { TextInputDataAttributes } from '../components/inputs/textInput.types'
 import type { DrawingCanvasProps, FileInputMode, FileInputModelValue, FileInputProps, ImageInputProps } from '../components/inputs/fileInput.types'
 
-export type RichTextFormInput = typeof import('../components/inputs/RichTextInput.vue').default
-
 type PublicFormProps<T> = T extends abstract new (...args: infer _TArgs) => infer TInstance
   ? TInstance extends { $props: infer TProps }
     ? TProps
@@ -23,8 +21,6 @@ export interface BuiltInFormRendererComponents {
   radio: typeof import('../components/inputs/RadioGroupInput.vue').default
   date: typeof import('../components/inputs/DateInput.vue').default
   daterange: typeof import('../components/inputs/DateRangeInput.vue').default
-  month: typeof import('../components/inputs/MonthInput.vue').default
-  year: typeof import('../components/inputs/YearInput.vue').default
   time: typeof import('../components/inputs/TimeInput.vue').default
   checkbox: typeof import('../components/inputs/CheckboxInput.vue').default
   'checkbox-group': typeof import('../components/inputs/CheckboxGroupInput.vue').default
@@ -32,15 +28,9 @@ export interface BuiltInFormRendererComponents {
   file: typeof import('../components/inputs/FileInput.vue').default
   image: typeof import('../components/inputs/ImageInput.vue').default
   tag: typeof import('../components/inputs/TagInput.vue').default
-  color: typeof import('../components/inputs/ColorInput.vue').default
   lookup: typeof import('../components/composites/form-inputs/LookupInput.vue').default
-  location: typeof import('../components/composites/form-inputs/LocationInput.vue').default
-  'multi-location': typeof import('../components/composites/form-inputs/MultiLocationInput.vue').default
-  'rich-text': typeof import('../components/inputs/RichTextInput.vue').default
-  'icon-select': typeof import('../components/inputs/IconSelectInput.vue').default
   table: Component
   separator: typeof import('../components/composites/form-inputs/FormSeparator.vue').default
-  canvas: typeof import('../components/inputs/DrawingCanvas.vue').default
 }
 
 export interface FormRendererComponents extends BuiltInFormRendererComponents {}

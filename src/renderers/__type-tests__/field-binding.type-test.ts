@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import '@southneuhof/loom/inputs/location'
 import { defineResource } from '../../resources/defineResource'
 import { defineForm } from '../../forms/defineForm'
 import type { FormRendererProps } from '../formContracts'

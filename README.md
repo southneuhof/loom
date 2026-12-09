@@ -358,10 +358,17 @@ describe the current checks.
 | Import | Purpose |
 |---|---|
 | `@southneuhof/loom` | Surface constructors, resource binding, views, components, and framework setup |
-| `@southneuhof/loom/renderers/*` | Renderer contracts |
-| `@southneuhof/loom/adapters/*` | Application adapter contracts |
+| `@southneuhof/loom/assets` | Asset contracts and utilities |
 | `@southneuhof/loom/file-manager` | Optional file-manager integration |
+| `@southneuhof/loom/renderers` | Renderer contracts and registries |
+| `@southneuhof/loom/inputs/rich-text` | Rich text input and `richTextRenderer` |
+| `@southneuhof/loom/inputs/location` | Location inputs and `locationRenderers` |
+| `@southneuhof/loom/inputs/calendar-period` | Month and year inputs and `calendarPeriodRenderers` |
+| `@southneuhof/loom/inputs/media` | Color, drawing, icon, and camera inputs and `mediaRenderers` |
 
+Add each opt-in renderer map to `FrameworkPlugin` under `renderers.form`
+to use its keys in `defineForm`. See the [catalog](CATALOG.md#opt-in-inputs)
+for the keys and component props.
 
 ## Record-dependent forms and deletion
 

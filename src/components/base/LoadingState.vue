@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cn, type ClassValue } from '@southneuhof/loom-m3-core/tailwind'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import Loader from './Loader.vue'
 
 const props = withDefaults(defineProps<{

@@ -10,7 +10,7 @@
     TFields extends object = {}
   "
 >
-import { LOOM_OUTSIDE_INTERACTION_SELECTORS } from '../../utilities/outside-interaction'
+import { getOutsideInteractionSelectors } from '../../utilities/outside-interaction'
 import { computed, getCurrentInstance, onBeforeUnmount, onBeforeUpdate, ref, useAttrs, useSlots, watch } from 'vue'
 import type { FormDraftSnapshot, FormExposed } from '../../contracts/forms'
 import type { SchemaParseResult } from '../../contracts/schema'
@@ -18,7 +18,7 @@ import type { SubmitError } from '../../contracts/results'
 import type { DialogFormCloseContext, DialogFormCloseReason, DialogFormProps, DialogFormSlots, FormProps } from '../../forms/props'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'
 import Form from '../core/Form.vue'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 defineOptions({ inheritAttrs: false })
 
@@ -252,7 +252,7 @@ defineExpose({
       class="w-full min-w-0 max-w-6xl max-h-[95vh]"
       :class="props.class"
       :style="props.style"
-      :preserve-outside-interaction="LOOM_OUTSIDE_INTERACTION_SELECTORS"
+      :preserve-outside-interaction="getOutsideInteractionSelectors()"
     >
       <DialogHeader :class="{ 'sr-only': !props.title && !$slots.title && !props.description && !$slots.description }">
         <DialogTitle :class="{ 'sr-only': !props.title && !$slots.title }">

@@ -8,7 +8,7 @@ import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
 import type { CollectionLoadContext, CollectionResult, CollectionSlotProps, QueryLocationAdapter, QueryValues, TableProps } from '../../../contracts'
 import type { ListViewActions } from '../../../contracts/views'
-import toolbarStyles from './ListView.browser.css?inline'
+import toolbarStyles from '../../../test/tailwind.browser.css?inline'
 
 type Role = { name: string }
 type RoleQuery = { page?: number; limit?: number } & Record<string, unknown>

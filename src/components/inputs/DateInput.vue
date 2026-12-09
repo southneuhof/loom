@@ -4,7 +4,7 @@ import { isValid, lightFormat, parseISO } from 'date-fns'
 import { computed, type PropType } from 'vue'
 import BaseInput from './BaseInput.vue'
 import TimeInput from './TimeInput.vue'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { commonProps } from './commonprops'
 import { datepickerTeleportProp } from './datepickerPopup'
 

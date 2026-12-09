@@ -14,7 +14,7 @@ import { useTablePreferences } from './useTablePreferences'
 import Draggable from 'vuedraggable'
 import TreeSubtreeFooter from './TreeSubtreeFooter.vue'
 import { tableCompositionKey, tableFooterOwnerKey } from './tableComposition'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 interface TableTreeHierarchy<TRecord extends object> {
   children: (record: TRecord) => readonly TRecord[]

@@ -31,7 +31,7 @@ import { composeSourceGuards } from '../../resources/sourceGuard'
 import { isConfirmedWriteRefreshError, normalizeWriteError } from '../../resources/postWriteOutcome'
 import { stableValue } from '../../query'
 import PageHeader from './PageHeader.vue'
-import { useFrameworkUiDefaults } from './uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { withCurrentQuery } from './routeQuery'
 
 type TRecord = RawSchemaOutput<TSchema>

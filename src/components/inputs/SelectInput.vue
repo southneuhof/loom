@@ -13,7 +13,7 @@ import {
 } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
-import { useFrameworkUiDefaults } from '../views/uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 defineOptions({ inheritAttrs: false })
 

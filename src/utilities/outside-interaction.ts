@@ -1,10 +1,12 @@
 import { DEFAULT_ALLOWED_OUTSIDE_SELECTORS } from '@southneuhof/loom-m3-core'
+import { shallowRef } from 'vue'
 
-export const LOOM_OUTSIDE_INTERACTION_SELECTORS: readonly string[] = [
-  '.tox',
-  '.tox-tinymce-aux',
-  '[data-mce-bogus]',
-  ...DEFAULT_ALLOWED_OUTSIDE_SELECTORS,
-  '.dp__menu',
-  '.dp__overlay',
-]
+const outsideInteractionSelectors = shallowRef<readonly string[]>(DEFAULT_ALLOWED_OUTSIDE_SELECTORS)
+
+export function getOutsideInteractionSelectors(): readonly string[] {
+  return outsideInteractionSelectors.value
+}
+
+export function registerOutsideInteractionSelectors(selectors: readonly string[]): void {
+  outsideInteractionSelectors.value = [...new Set([...outsideInteractionSelectors.value, ...selectors])]
+}

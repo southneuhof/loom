@@ -1,4 +1,7 @@
+import { z } from 'zod'
+import '@southneuhof/loom/inputs/media'
 import type { AssetValue } from '../../../assets/contracts'
+import { defineForm } from '../../../forms/defineForm'
 import type { FileInputModelValue } from '../fileInput.types'
 import type { TextareaInputModelValue } from '../textareaInput.types'
 import type { RadioInputModelValue } from '../selectInput.types'
@@ -29,3 +32,14 @@ type AssetUnionMode = Assert<Equal<FileInputModelValue<'asset', true | false>, A
 type LocalSingleMode = Assert<Equal<FileInputModelValue<'file', false>, File | null>>
 type LocalMultiMode = Assert<Equal<FileInputModelValue<'file', true>, File[] | null>>
 type DynamicMode = Assert<Equal<FileInputModelValue<'asset' | 'file', false>, AssetValue | File | null>>
+
+export const canvasDraft = defineForm({
+  schema: z.object({
+    stored: z.custom<AssetValue>().nullable(),
+    local: z.instanceof(File).nullable(),
+  }),
+  fields: {
+    stored: { renderer: 'canvas' },
+    local: { renderer: 'canvas', props: { mode: 'file' } },
+  },
+})

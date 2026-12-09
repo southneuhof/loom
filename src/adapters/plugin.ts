@@ -4,13 +4,14 @@ import { VueQueryPlugin } from '@tanstack/vue-query'
 import { frameworkAdaptersKey, resolveFrameworkAdapters, type FrameworkAdaptersInput } from './projectAdapters'
 import { createFrameworkQueryClient, frameworkQueryClientKey } from '../query/client'
 import { installReadFailureFeedback } from '../query/feedback'
+import { builtInFormRenderers } from '../renderers/form'
 import { createRendererRegistries, rendererRegistriesKey, type RendererRegistriesInput } from '../renderers/registry'
 import { registerResourceRuntime } from '../resources/runtime'
 import {
   frameworkUiDefaultsKey,
   resolveFrameworkUiDefaults,
   type FrameworkUiDefaultsInput,
-} from '../components/views/uiDefaults'
+} from '../defaults/uiDefaults'
 
 export interface FrameworkPluginOptions {
   adapters?: FrameworkAdaptersInput
@@ -27,7 +28,10 @@ export const FrameworkPlugin: Plugin<[options?: FrameworkPluginOptions]> = {
     const adapters = resolveFrameworkAdapters(options.adapters)
     app.provide(frameworkAdaptersKey, adapters)
 
-    app.provide(rendererRegistriesKey, createRendererRegistries(options?.renderers))
+    app.provide(rendererRegistriesKey, createRendererRegistries({
+      form: { ...builtInFormRenderers, ...options.renderers?.form },
+      display: options.renderers?.display,
+    }))
     app.provide(frameworkUiDefaultsKey, resolveFrameworkUiDefaults(options.uiDefaults))
 
     const queryClient = options.queryClient ?? createFrameworkQueryClient(adapters.queryDefaults)

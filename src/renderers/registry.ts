@@ -1,5 +1,4 @@
 import { inject, type Component, type InjectionKey } from 'vue'
-import { builtInFormRenderers } from './form'
 import type { FormRendererComponents } from './formContracts'
 import type { DisplayRendererComponents } from './displayContracts'
 
@@ -95,7 +94,7 @@ export interface RendererRegistriesInput {
 
 export function createRendererRegistries(input: RendererRegistriesInput = {}): RendererRegistries {
   return {
-    form: createRendererRegistry('form', input.form ? { ...builtInFormRenderers, ...input.form } : { ...builtInFormRenderers }),
+    form: createRendererRegistry('form', input.form),
     display: createRendererRegistry('display', input.display),
   }
 }

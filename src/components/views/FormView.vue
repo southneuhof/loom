@@ -32,7 +32,7 @@ import {
   DialogTrigger,
 } from '@southneuhof/loom-m3-vue'
 import PageHeader from './PageHeader.vue'
-import { useFrameworkUiDefaults } from './uiDefaults'
+import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { withCurrentQuery } from './routeQuery'
 
 const props = withDefaults(defineProps<FormViewProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>(), { defaultTo: undefined, backTo: undefined })
