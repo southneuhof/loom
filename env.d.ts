@@ -7,11 +7,6 @@ declare module '*.vue' {
   export default component
 }
 
-declare module 'html2pdf.js' {
-  const html2pdf: any
-  export default html2pdf
-}
-
 interface ImportMetaEnv {
   readonly GOOGLE_MAP_API_KEY?: string
 }

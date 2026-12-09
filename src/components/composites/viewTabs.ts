@@ -1,12 +1,10 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type remixiconTags from '../base/remixicon-tags'
-
-export type TabIconName = (typeof remixiconTags)[number]
+import type { RemixIconName } from '../base/Icon.vue'
 
 export interface ViewTabsItem {
   value: string
   label: string
-  icon?: TabIconName
+  icon?: RemixIconName
   disabled?: boolean
   to?: never
 }
@@ -14,7 +12,7 @@ export interface ViewTabsItem {
 export interface RoutedTabItem {
   to: RouteLocationRaw
   label: string
-  icon?: TabIconName
+  icon?: RemixIconName
   permission?: string | null
   disabled?: boolean
   value?: never

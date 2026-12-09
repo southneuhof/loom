@@ -3,7 +3,6 @@ import { page } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, h, nextTick, ref } from "vue";
 import ImagePreview from "../ImagePreview.vue";
-import ChipFilter from "../../composites/ChipFilter.vue";
 import ViewTabs from "../../composites/ViewTabs.vue";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
@@ -75,40 +74,5 @@ describe("shared primitive browser behavior", () => {
 
     expect(model.value).toBe("hsse");
     expect(tabs[1].getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("clears optional chips and keeps required chips selected", async () => {
-    const optional = ref<string | null>("one");
-    const required = ref<string | null>("one");
-    const host = document.createElement("div");
-    document.body.append(host);
-    const app = createApp({
-      render: () => h("div", [
-        h(ChipFilter, {
-          modelValue: optional.value,
-          "onUpdate:modelValue": (value: string | null) => (optional.value = value),
-          items: [{ id: "one", label: "One" }],
-          selection: "optional",
-        }),
-        h(ChipFilter, {
-          modelValue: required.value,
-          "onUpdate:modelValue": (value: string | null) => (required.value = value),
-          items: [{ id: "one", label: "One" }],
-          selection: "required",
-        }),
-      ]),
-    });
-    app.mount(host);
-    apps.push(app);
-    await settle();
-
-    const chips = host.querySelectorAll("button");
-    (chips[0] as HTMLElement).click();
-    (chips[1] as HTMLElement).click();
-    await settle();
-
-    expect(optional.value).toBeNull();
-    expect(required.value).toBe("one");
-    expect(chips[1].getAttribute("aria-pressed")).toBe("true");
   });
 });

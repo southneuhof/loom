@@ -1,4 +1,3 @@
-export { default as ChipFilter } from './ChipFilter.vue'
 export { default as ConfirmationDialog } from './ConfirmationDialog.vue'
 export type { ConfirmationDialogActions } from './ConfirmationDialog.vue'
 export { default as DialogForm } from './DialogForm.vue'

@@ -33,17 +33,12 @@ it.each([
   {
     rule: 'keeps base components decoupled from framework and app layers',
     directories: ['components/base'],
-    forbidden: ['adapters', 'runtime', 'services', 'router', 'components/composites', 'vue-router'],
+    forbidden: ['adapters', 'runtime', 'router', 'components/composites', 'vue-router'],
   },
   {
     rule: 'keeps input components decoupled from composite workflows',
     directories: ['components/inputs'],
     forbidden: ['components/composites'],
-  },
-  {
-    rule: 'keeps utilities and components decoupled from configured services',
-    directories: ['utilities', 'components'],
-    forbidden: ['services'],
   },
 ])('$rule', ({ directories, forbidden }) => {
   const violations = directories.flatMap((directory) => modules(join(sourceRoot, directory))).flatMap((file) =>

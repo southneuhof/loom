@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { PropType } from 'vue'
-import type remixiconTags from '../base/remixicon-tags'
 import IframePreviewDialog from '../composites/IframePreviewDialog.vue'
 import { getFileExtension, isPreviewableExtension } from '@southneuhof/utilities/object'
 import type { AssetValue } from '../../assets/contracts'
 import { useAssetAdapter } from '../../assets/provider'
-import Icon from '../base/Icon.vue'
+import Icon, { type RemixIconName } from '../base/Icon.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3-vue'
-
-type IconName = (typeof remixiconTags)[number]
 
 const props = defineProps({
   filename: {
@@ -39,7 +36,7 @@ const props = defineProps({
     default: 'card',
   },
   icon: {
-    type: String as PropType<IconName>,
+    type: String as PropType<RemixIconName>,
     required: false,
     default: 'file',
   },

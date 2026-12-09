@@ -2,8 +2,8 @@ import { createApp, defineComponent, h, nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { AssetValue } from '../../assets/contracts'
 import { FrameworkPlugin } from '../../adapters/plugin'
-import FileManager from '../../components/utils/FileManager/FileManager.vue'
 import type { CollectionResult } from '../../contracts'
+import AssetPicker from '../AssetPicker.vue'
 import type { FileManagerPluginOptions, ManagedAsset } from '../contracts'
 import { FileManagerPlugin } from '../plugin'
 import { useFileManager, useOptionalFileManager } from '../provider'
@@ -57,7 +57,7 @@ describe('FileManagerPlugin', () => {
       signal?: AbortSignal
       complete: (result: CollectionResult<ManagedAsset>) => void
     }>()
-    const app = createApp(FileManager).use(FrameworkPlugin).use(FileManagerPlugin, {
+    const app = createApp(AssetPicker).use(FrameworkPlugin).use(FileManagerPlugin, {
       ...options,
       operations: {
         list({ parentId, signal }) {
@@ -70,33 +70,28 @@ describe('FileManagerPlugin', () => {
     const host = document.createElement('div')
     app.mount(host)
 
-    async function openFolder(name: string, id: string) {
-      const button = await vi.waitFor(() => {
-        const match = [...host.querySelectorAll('aside button')].find((item) => item.textContent?.trim() === name)
-        if (!(match instanceof HTMLButtonElement)) throw new Error(`Missing folder "${name}"`)
-        return match
-      })
-      button.click()
-      return vi.waitFor(() => {
-        const request = requests.get(id)
-        if (!request) throw new Error(`Missing request for "${id}"`)
-        return request
-      })
+    function folderButton(name: string) {
+      const button = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === name)
+      if (!button) throw new Error(`Missing folder "${name}"`)
+      return button
     }
 
     try {
-      const first = await openFolder('First folder', 'first')
-      const second = await openFolder('Second folder', 'second')
+      const [firstFolder, secondFolder] = await vi.waitFor(() => [folderButton('First folder'), folderButton('Second folder')])
+      firstFolder.click()
+      secondFolder.click()
+      const first = requests.get('first')
+      const second = requests.get('second')
+      if (!first || !second) throw new Error('Expected both folder requests')
       expect(first.signal?.aborted).toBe(true)
       second.complete({ data: [{ id: 'report', kind: 'file', name: 'Report.pdf' }] })
-      const content = () => host.querySelector('section')?.textContent
-      await vi.waitFor(() => expect(content()).toContain('Report.pdf'))
+      await vi.waitFor(() => expect(host.textContent).toContain('Report.pdf'))
 
       first.complete({ data: [{ id: 'old', kind: 'file', name: 'Old.pdf' }] })
       await Promise.resolve()
       await nextTick()
-      expect(content()).toContain('Report.pdf')
-      expect(content()).not.toContain('Old.pdf')
+      expect(host.textContent).toContain('Report.pdf')
+      expect(host.textContent).not.toContain('Old.pdf')
     } finally {
       app.unmount()
     }

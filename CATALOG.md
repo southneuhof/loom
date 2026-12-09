@@ -21,23 +21,19 @@ Import Material 3 controls from `@southneuhof/loom-m3-vue`. See the [Loom M3 Vue
 
 ## Base and composite components
 
-Import `Icon` from `@southneuhof/loom`. Set `name` to a RemixIcon tag such as `filter`, `information`, `more-2`, `edit`, `delete-bin`, `eye`, `add`, `download`, or `arrow-right-up`. See [RemixIcon tags](src/components/base/remixicon-tags.ts).
+Import `Icon` from `@southneuhof/loom`. Set `name` to a bare RemixIcon name such as `filter`, `information`, `more-2`, `edit`, `delete-bin`, `eye`, `add`, `download`, or `arrow-right-up`. `Icon` adds the `ri-` prefix and the `-line` or `-fill` suffix.
 
 Import `ViewTabs` from `@southneuhof/loom` for local view switches or routed navigation. Use Loom `StatusChip` for semantic display statuses.
 
 | Component | Models and props | Slots | Source |
 |---|---|---|---|
-| `Alert` | `type`, `defaultIcon` | `default` | `packages/loom/src/components/base/Alert.vue` |
 | `Icon` | `fill`, `size`, `name` | - | `packages/loom/src/components/base/Icon.vue` |
 | `ImagePreview` | `imageURL`, `thumbnailURL`, `asset`, `isOpen`, `square`, `disableControls` | `actions`, `image-thumbnail`, `no-image`, `trigger`, `image-detail`, `image-description` | `packages/loom/src/components/base/ImagePreview.vue` |
 | `ImagePreviewMulti` | `images`, `assets`, `isOpen`, `disableControls` | `actions`, `no-image` | `packages/loom/src/components/base/ImagePreviewMulti.vue` |
 | `Loader` | `variant`, `size`, `contained`, `modelValue`, `max`, `label` | - | `packages/loom/src/components/base/Loader.vue` |
 | `LoadingState` | `size`, `label` | - | `packages/loom/src/components/base/LoadingState.vue` |
-| `Stars` | `value`, `outOf` | - | `packages/loom/src/components/base/Stars.vue` |
 | `StatusChip` | `color`, `variant`, `interactive` | `default` | `packages/loom/src/components/base/StatusChip.vue` |
-| `Timeline` | `data` | `node`, `header`, `content` | `packages/loom/src/components/base/Timeline.vue` |
 | `Toast` | `type`, `defaultIcon` | `default` | `packages/loom/src/components/base/Toast.vue` |
-| `ChipFilter` | `v-model`, `items`, `selection` | - | `packages/loom/src/components/composites/ChipFilter.vue` |
 | `ConfirmationDialog` | `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `data`, `disabled` | `trigger`, `icon`, `title`, `description` | `packages/loom/src/components/composites/ConfirmationDialog.vue` |
 | `DialogForm` | `schema`, `fields`, `sections`, `labels`, `validators`, `modelValue`, `initialData`, `load`, `id`, `resource`, `namespace`, `searchParameters`, `context`, `normalizeError`, `completeOnSubmit`, `disabled`, `submitLabel`, `submittingLabel`, `submit`, `name`, `target`, `open`, `title`, `description`, `closeOnSubmitted`, `beforeClose`, `cancelLabel` | `trigger`, `title`, `description`, `header`, `[dynamic]`, `actions`, `footer` | `packages/loom/src/components/composites/DialogForm.vue` |
 | `IframePreviewDialog` | `url`, `title` | `trigger`, `title` | `packages/loom/src/components/composites/IframePreviewDialog.vue` |
@@ -90,11 +86,6 @@ See each declaration for constraints on combinations of props.
 
 - Props (`DrawingCanvasProps<TMode>`) `mode?: TMode`, `maxSize?: number`, `transform?: FileTransform`, `destination?: TMode extends 'file' ? never : string`, `upload?: TMode extends 'file' ? never : UploadOperation<AssetValue>`, `disabled?: boolean`, `error?: string`, `field?: string`, `label?: string`, `helperMessage?: string`, `required?: boolean`, `width?: number`, `height?: number`, `v-model: FileInputModelValue<TMode, false>`
 - Slots None
-
-### [MapView](src/components/utils/MapView.vue)
-
-- Props `mapProvider?: 'openstreetmap' | 'google'`, `location?: { lat: number | string; lng: number | string; address?: string } | null`, `center?: { lat: number | string; lng: number | string }`, `lat?: number | string`, `lng?: number | string`, `zoom?: number`
-- Slots `markers`
 
 ## Form renderers (`defineForm`)
 
@@ -151,8 +142,6 @@ See each declaration for constraints on combinations of props.
 | `useRecord` | `useRecord<TRecord, TContext?>(sourceGetter: () => DetailProps<TRecord, TContext>)` | `packages/loom/src/components/core/useRecord.ts` |
 | `useLoader` | `useLoader<TContext, TResult>(options: LoaderOptions<TContext, TResult>)` | `packages/loom/src/query/loader.ts` |
 | `useNamespacedQuery` | `useNamespacedQuery(options: NamespacedQueryOptions)` | `packages/loom/src/query/namespace.ts` |
-| `downloadBlob` | `downloadBlob(response: Response, fallbackFilename: string)` | `packages/loom/src/services/download.ts` |
-| `parseFilenameFromContentDisposition` | `parseFilenameFromContentDisposition(header: string | null)` | `packages/loom/src/services/download.ts` |
 
 - In `defineTable` and `defineDetail`, put display titles in top-level `labels`. Use entry `label` for an override. Table columns accept `sortable` and `read`. When a column sets `cell`, put `read` and `format` inside `cell`.
 - Each module in `apps/web/src/manifest/navigation.ts` declares `kind`, `name`, `title`, `icon`, `description`, and `routes` for `VisibleNavigationModule`. Append new modules after the existing entries.

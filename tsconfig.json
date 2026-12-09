@@ -10,24 +10,6 @@
       "@southneuhof/loom": [
         "./src/index.ts"
       ],
-      "@southneuhof/api": [
-        "./../../apps/api/src/index.ts"
-      ],
-      "@southneuhof/api/*": [
-        "./../../apps/api/src/*"
-      ],
-      "@southneuhof/sdk": [
-        "./../sdk/src/index.ts"
-      ],
-      "@southneuhof/sdk/*": [
-        "./../sdk/src/*"
-      ],
-      "@southneuhof/sprindle": [
-        "./../sprindle/src/index.ts"
-      ],
-      "@southneuhof/sprindle/*": [
-        "./../sprindle/src/*"
-      ],
       "@southneuhof/utilities": [
         "./../utilities/src/index.ts"
       ],

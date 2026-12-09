@@ -1,4 +1,6 @@
 <script lang="ts">
+export type RemixIconName = string
+
 const boxSizeClasses = new Map([
   ['xs', 'w-[12px] h-[12px] text-xs'],
   ['sm', 'w-[14px] h-[14px] text-sm'],
@@ -14,7 +16,6 @@ const boxSizeClasses = new Map([
 </script>
 
 <script setup lang="ts">
-import type remixiconTags from './remixicon-tags'
 import type { PropType } from 'vue'
 
 const props = defineProps({
@@ -28,7 +29,7 @@ const props = defineProps({
     validator: (value: string) => boxSizeClasses.has(value),
   },
   name: {
-    type: String as PropType<(typeof remixiconTags)[number]>,
+    type: String as PropType<RemixIconName>,
     required: true,
   },
 })

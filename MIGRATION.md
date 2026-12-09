@@ -23,4 +23,4 @@ from `@southneuhof/loom`.
 | `Tabs` | Use Loom `ViewTabs` for view switches or routed navigation. Use `Tabs` from `@southneuhof/loom-m3-vue` for compound local tabs. |
 
 Keep Loom imports for resource factories, Views, forms, and application
-components such as `DialogForm`, `ConfirmationDialog`, `ChipFilter`, and `Icon`.
+components such as `DialogForm`, `ConfirmationDialog`, and `Icon`.
