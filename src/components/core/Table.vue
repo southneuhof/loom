@@ -15,6 +15,8 @@ const content = computed(() => collectionContent(props, collection))
 defineExpose({
   refresh: collection.refresh,
   query: collection.query,
+  records: collection.records,
+  meta: collection.meta,
   context: collection.context,
   loading: collection.loading,
   error: collection.error,

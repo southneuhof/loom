@@ -58,6 +58,7 @@ function mountLookup(mountOptions: {
   searchParameters?: Record<string, unknown>
   placeholder?: string
   multi?: boolean
+  closed?: boolean
 }) {
   const model = ref(mountOptions.model)
   const searchParameters = ref(mountOptions.searchParameters ?? {})
@@ -83,10 +84,11 @@ function mountLookup(mountOptions: {
   app.mount(host)
   apps.push(app)
   const trigger = host.querySelector<HTMLButtonElement>('[data-slot="lookup-trigger"]')
-  trigger?.click()
+  if (!mountOptions.closed) trigger?.click()
   const content = () => document.getElementById(trigger?.getAttribute('aria-controls') ?? '')
   return {
     host,
+    open: () => trigger?.click(),
     model,
     setSearchParameters: (value: Record<string, unknown>) => { searchParameters.value = value },
     display: () => trigger?.textContent?.trim(),
@@ -154,11 +156,15 @@ describe('LookupInput selection labels', () => {
     expect(load).toHaveBeenCalledTimes(4)
   })
 
-  it('loads options from its explicit source with the active query and search parameters', async () => {
+  it('loads options once when opened and hydrates the selected label while closed', async () => {
     const load = vi.fn(async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }))
-    const view = mountLookup({ model: null, load, searchParameters: { parentId: 'parent' } })
-    await flush()
+    const view = mountLookup({ model: 'one', load, loadDetail: async () => options[0]!, searchParameters: { parentId: 'parent' }, closed: true })
+    await vi.waitFor(() => expect(view.display()).toBe('Option one'))
+    expect(load).not.toHaveBeenCalled()
 
+    view.open()
+    await vi.waitFor(() => expect(view.row(0)?.textContent).toBe('Option one'))
+    expect(load).toHaveBeenCalledOnce()
     expect(load).toHaveBeenCalledWith({
       query: { page: 1, limit: 5 },
       searchParameters: { parentId: 'parent' },

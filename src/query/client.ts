@@ -2,21 +2,39 @@ import { CancelledError, isCancelledError, QueryClient, useQueryClient, type Inv
 import type { QueryRuntimeDefaults } from '../adapters/projectAdapters'
 import type { RecordIdentity } from '../contracts/load'
 import { withWriteRefreshFeedbackSuppressed } from './feedback'
-import { collectionKeyPrefix, recordKeyPrefix, resourceKey, resourceOptionsKeyPrefix } from './keys'
+import type { QueryKey } from './contracts'
+import { collectionKeyPrefix, isSameKey, recordKeyPrefix, resourceKey, resourceOptionsKeyPrefix } from './keys'
 
 export { useQueryClient as useFrameworkQueryClient }
 
-export function createFrameworkQueryClient(defaults: QueryRuntimeDefaults = {}): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false, ...defaults } } })
+export function createFrameworkQueryClient({ retry = 1, ...defaults }: QueryRuntimeDefaults = {}): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+        ...defaults,
+        retry(failureCount, error) {
+          if (failureCount >= retry) return false
+          if (error && typeof error === 'object' && 'status' in error && typeof error.status === 'number') {
+            return error.status >= 500 && error.status < 600
+          }
+          const cause: unknown = error instanceof Error ? error.cause ?? error : error
+          return cause instanceof TypeError || cause instanceof Error && cause.name === 'NetworkError'
+        },
+      },
+    },
+  })
 }
 
 export interface ResourceInvalidation {
   resource: string
   id?: RecordIdentity
   outcome?: 'refresh' | 'removed'
+  deferRefresh?: QueryKey
 }
 
-export async function invalidateResourceData(client: QueryClient, { resource, id, outcome }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
+export async function invalidateResourceData(client: QueryClient, { resource, id, outcome, deferRefresh }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
   const collections = id === undefined ? [resourceKey(resource)] : [collectionKeyPrefix(resource), resourceOptionsKeyPrefix(resource)]
   const filters: InvalidateQueryFilters[] = collections.map(queryKey => ({ queryKey, refetchType: 'active' }))
   if (id !== undefined) filters.push({ queryKey: recordKeyPrefix(resource, id), refetchType: outcome === 'removed' ? 'none' : 'active' })
@@ -26,8 +44,9 @@ export async function invalidateResourceData(client: QueryClient, { resource, id
     const queries = client.getQueryCache().findAll(filter)
     if (!queries.length) return [filter]
     return queries.map(query => {
-      if (filter.refetchType !== 'none' && query.isActive() && !query.isStatic()) active.set(query, query.state.dataUpdateCount)
-      return { ...filter, queryKey: query.queryKey, exact: true }
+      const refetchType = deferRefresh && isSameKey(query.queryKey, deferRefresh) ? 'none' : filter.refetchType
+      if (refetchType !== 'none' && query.isActive() && !query.isStatic()) active.set(query, query.state.dataUpdateCount)
+      return { queryKey: query.queryKey, exact: true, refetchType }
     })
   })
   const refresh = () => Promise.allSettled(targets.map(filter => client.invalidateQueries(filter, { throwOnError: true })))

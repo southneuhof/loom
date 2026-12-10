@@ -5,7 +5,8 @@ import type { RecordIdentity, RecordLoadContext, ResourceOperation } from '../co
 import { isStandardRowOperation, resourceOperations } from '../contracts/access'
 import { WriteRefreshError } from '../contracts/results'
 import type { FormOutputs } from '../forms/draft'
-import { invalidateResourceData } from '../query/client'
+import { invalidateResourceData, type ResourceInvalidation } from '../query/client'
+import type { QueryKey } from '../query/contracts'
 import { assertAllowed, customAllowed, routeRequirement, standardAllowed, type ResourceRouteRequirement } from './access'
 import { bindRecordContext, checkIdentityValue, identityToken, resolveIdentity, sameIdentity } from './identity'
 import type { ResourceBinding, ResourceCustomCommand, ResourceCustomHandle, ResourceDefinitionInput, ResourceRoute, ResourceStaticRoute, ResourceVisibility } from './operations'
@@ -83,9 +84,9 @@ export function prepareResource<TRecord extends object, TId extends RecordIdenti
     const assert = (operation: string, policy: Policy, record?: TRecord) =>
       assertAllowed(resource, access, operation, policy.permission, policy.visible, record)
 
-    async function refreshWrite(operation: string, result: unknown, id?: RecordIdentity, related: readonly string[] = [], removed = false) {
+    async function refreshWrite(operation: string, result: unknown, related: readonly string[] = [], target?: Omit<ResourceInvalidation, 'resource'>) {
       const refresh = async () => {
-        await invalidateResourceData(queryClient, { resource, id, outcome: removed ? 'removed' : 'refresh' }, true)
+        await invalidateResourceData(queryClient, { resource, ...target }, true)
         for (const key of new Set(related)) {
           if (key !== resource) await invalidateResourceData(queryClient, { resource: key }, true)
         }
@@ -97,7 +98,7 @@ export function prepareResource<TRecord extends object, TId extends RecordIdenti
       }
     }
 
-    function wrapSubmit(operation: 'create' | 'update', policy: Policy & { invalidates?: readonly string[] }, submit: (output: never, scope: { context: never; outputs: FormOutputs }) => unknown, context = {}, id?: TId, record?: TRecord) {
+    function wrapSubmit(operation: 'create' | 'update', policy: Policy & { invalidates?: readonly string[] }, submit: (output: never, scope: { context: never; outputs: FormOutputs }) => unknown, context = {}, id?: TId, record?: TRecord, deferRefresh?: () => QueryKey | undefined) {
       return async (output: never, scope?: { outputs: FormOutputs }) => {
         assert(operation, policy, record)
         const result = await submit(output, { context: context as never, outputs: scope?.outputs ?? { get: () => undefined } })
@@ -113,7 +114,7 @@ export function prepareResource<TRecord extends object, TId extends RecordIdenti
             cause: failure === undefined ? cause : new AggregateError([cause, failure]),
           }), { code: 'RESOURCE_RESULT_INVALID', operation, retryable: false, postWrite: true, writeOutcome: 'uncertain' })
         }
-        await refreshWrite(operation, result, id, policy.invalidates)
+        await refreshWrite(operation, result, policy.invalidates, { id, deferRefresh: deferRefresh?.() })
         return result
       }
     }
@@ -125,7 +126,7 @@ export function prepareResource<TRecord extends object, TId extends RecordIdenti
         async run(...args) {
           if (!can(...args)) throw new Error(`[loom] Resource "${resource}" action "${name}" is not allowed.`)
           const result = await action.run(...args)
-          await refreshWrite(name, result, undefined, action.invalidates)
+          await refreshWrite(name, result, action.invalidates)
           return result
         },
         ...(action.route && { route: action.route }),
@@ -156,7 +157,7 @@ export function prepareResource<TRecord extends object, TId extends RecordIdenti
       checkBinding('delete', { id, record })
       assert('delete', policy, record)
       const result = await policy.run(record)
-      await refreshWrite('delete', result, id, policy.invalidates, true)
+      await refreshWrite('delete', result, policy.invalidates, { id, outcome: 'removed' })
       return result
     }
 
@@ -260,13 +261,13 @@ export function prepareResource<TRecord extends object, TId extends RecordIdenti
         }, loaded => { if (loaded !== undefined) checkOriginal(loaded) })
         return {
           backTo, ...props, completion,
-          form: { load, id, resource, namespace, searchParameters, resolve(original: object) {
+          form: { load, id, resource, namespace, searchParameters, resolve(original: object, deferRefresh?: () => QueryKey | undefined) {
             checkOriginal(original)
             const primitive = form({ id, record: original, context: (context ?? {}) as never })
             return {
               ...primitive, ...(context !== undefined && { context }), id, resource, namespace: primitive.namespace ?? namespace,
               initialData: { ...(toDraft ? toDraft(original) : original), ...primitive.initialData, ...initialData },
-              submit: wrapSubmit('update', update, primitive.submit, context ?? primitive.context, id, original),
+              submit: wrapSubmit('update', update, primitive.submit, context ?? primitive.context, id, original, deferRefresh),
             }
           } },
         }

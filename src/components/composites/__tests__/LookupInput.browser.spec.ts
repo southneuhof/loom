@@ -416,7 +416,11 @@ describe('LookupInput real dialog', () => {
     view.setProps({ data: undefined, load })
     await frame()
 
-    expect(load).toHaveBeenCalled()
+    expect(load).not.toHaveBeenCalled()
     expect(view.model.value).toBeNull()
+    trigger(view.host).click()
+    await frame()
+    expect(rowNamed('Option two')).toBeDefined()
+    expect(load).toHaveBeenCalledOnce()
   })
 })

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -79,15 +79,16 @@ describe('ListView collection presentation', () => {
     }
   })
 
-  it('renders separate keyed totals and a localized workbook preview', async () => {
+  it('previews a complete first page without another request and renders separate keyed totals', async () => {
     const host = document.createElement('div')
     document.body.append(host)
+    const load = vi.fn(async () => ({ data: [{ name: 'Administrator' }], meta: { page: 1, total: 1 } }))
     const app = createApp({
       render: () => h(ListView, {
         table: {
           schema: z.object({ name: z.string() }),
           columns: { name: { label: 'Name' } },
-          data: [{ name: 'Administrator' }],
+          load,
           footerRows: [{ key: 'total', cells: { name: { text: 'One role' } } }],
         },
         export: { formats: ['xlsx'] },
@@ -108,6 +109,7 @@ describe('ListView collection presentation', () => {
     const frames = document.querySelectorAll<HTMLIFrameElement>('iframe[title="Workbook preview"]')
     expect(frames).toHaveLength(1)
     expect(frames[0].contentDocument?.body.textContent).toContain('Administrator')
+    expect(load).toHaveBeenCalledOnce()
   })
 
   it('renders its custom empty slot when loading returns no records', async () => {

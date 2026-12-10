@@ -1,6 +1,6 @@
 import "@southneuhof/loom-m3-core/styles/core.css";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp, h, nextTick, ref } from "vue";
 import ImagePreview from "../ImagePreview.vue";
 import ImagePreviewMulti from "../ImagePreviewMulti.vue";
@@ -82,6 +82,28 @@ describe("shared primitive browser behavior", () => {
     await expect.element(page.getByRole("dialog")).toBeVisible();
     open.value = false;
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("holds the first image while idle and lets the user move in both directions", async () => {
+    const url = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      mount(ImagePreviewMulti, {
+        images: [{ url, alt: "First image" }, { url: `${url}#second`, alt: "Second image" }],
+        disableControls: true,
+      });
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(page.getByRole("img", { name: "First image" }).element()).toBeVisible();
+
+      await page.getByRole("button", { name: "Preview image" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Next image" }).click();
+      await expect.element(dialog.getByRole("img", { name: "Second image" })).toBeVisible();
+      await dialog.getByRole("button", { name: "Previous image" }).click();
+      await expect.element(dialog.getByRole("img", { name: "First image" })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("moves focus and selects the next tab with the keyboard", async () => {

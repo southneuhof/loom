@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { IconButton } from '@southneuhof/loom-m3-vue'
 import type { AssetValue } from '../../assets/contracts'
 import { useImagePreviewOpen, useImagePreviewSource, type ImageSource } from './imagePreviewSource'
@@ -19,17 +19,8 @@ const images = computed(() => resolveImages(props.assets, props.images))
 const currentIndex = ref(0)
 const currentImage = computed(() => images.value[currentIndex.value])
 const count = computed(() => images.value.length)
-const autoplay = computed(() => count.value > 1 && !open.value)
 
 watch(count, (length) => { currentIndex.value = Math.min(currentIndex.value, Math.max(0, length - 1)) })
-
-onMounted(() => {
-  watch(autoplay, (active, _, onCleanup) => {
-    if (!active) return
-    const interval = setInterval(() => { currentIndex.value = (currentIndex.value + 1) % count.value }, 8000)
-    onCleanup(() => clearInterval(interval))
-  }, { immediate: true })
-})
 </script>
 
 <template>

@@ -5,7 +5,7 @@ import type { CollectionSlotProps, RowReorderPayload, TableProps } from "../core
 import type { FormDraft, FormDraftSnapshot } from "../../forms/contracts"
 import type { QueryValues } from "../../query/contracts"
 import type { SchemaParseResult } from "../../schemas/contracts"
-import type { SchemaIssue } from "../../contracts/results"
+import type { CollectionMeta, SchemaIssue } from "../../contracts/results"
 import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "./contracts"
 import { useRouter } from "vue-router"
 import { resolveDisplayFields } from "../../display/resolveDisplay"
@@ -88,7 +88,7 @@ const routes = computed(() => {
 })
 const hasRowActions = () => Boolean(slots['row-actions'] || props.detailRoute || props.updateRoute || props.can)
 type CollectionStatus = Pick<CollectionSlotProps<TRecord, TQuery>, 'context' | 'loading' | 'error'>
-const tableRef = ref<CollectionStatus & { query: QueryValues; updateQuery: (patch: QueryValues) => void; replaceQuery: (values: QueryValues) => void; readReady: boolean }>()
+const tableRef = ref<CollectionStatus & { query: QueryValues; records: TRecord[]; meta?: CollectionMeta; updateQuery: (patch: QueryValues) => void; replaceQuery: (values: QueryValues) => void; readReady: boolean }>()
 const filterQueryReady = () => !props.filters || props.table.query !== undefined || !!slots.body || !!tableRef.value
 const defaults = () => ({ page: 1, limit: props.table.defaultPageSize ?? 10 })
 const currentQuery = computed<QueryValues>(() => (props.table.query as QueryValues | undefined) ?? tableRef.value?.query ?? defaults())
@@ -298,6 +298,9 @@ const exportState = useExport({
     const query = { ...currentQuery.value, ...patch?.query } as TQuery
     const searchParameters = { ...patch?.searchParameters, ...source.searchParameters }
     let data = patch?.load ? undefined : patch?.data ?? source.data
+    const current = tableRef.value
+    const firstPage = !report.load && !patch?.load && !patch?.query && !patch?.searchParameters && !patch?.querySchema && !source.reorderable
+      && current?.readReady && Number(current.query.page) === 1 ? { data: current.records, meta: current.meta } : undefined
     if (report.load) {
       if (!source.sourceGuard) throw new Error('[loom] An alternate export loader requires the effective sourceGuard.')
       const activeQuery = Object.fromEntries(Object.entries(query).filter(([key]) => key !== 'page' && key !== 'limit'))
@@ -311,8 +314,8 @@ const exportState = useExport({
     const boundIdentity = resourceLoaderIdentity(source.load)?.recordIdentity as ListViewActions<TRecord>["recordIdentity"]
     const recordIdentity = report.recordIdentity ?? props.recordIdentity ?? (typeof rowKey === 'function' ? rowKey : rowKey === undefined ? boundIdentity : undefined)
     const rows = await collectExportRows({
-      data, load: patch?.load ?? source.load, sourceGuard, query, searchParameters, signal,
-      pageSize: report.pageSize ?? configuration.defaultPageSize ?? (typeof currentQuery.value.limit === 'number' ? currentQuery.value.limit : undefined),
+      data, firstPage, load: patch?.load ?? source.load, sourceGuard, query, searchParameters, signal,
+      pageSize: report.pageSize ?? patch?.defaultPageSize,
       querySchema: configuration.querySchema,
       recordIdentity,
       identityKey: typeof rowKey === 'string' ? rowKey : undefined,

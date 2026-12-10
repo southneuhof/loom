@@ -1,11 +1,12 @@
 import { stableValue } from '../query/keys'
 import { createSchemaRuntime } from '../schemas/schemaRuntime'
-import type { RecordIdentity } from '../contracts'
+import type { CollectionResult, RecordIdentity } from '../contracts'
 import type { CollectionSourceOptions } from '../components/core/contracts'
 
 export interface ExportCollection<TRecord extends object, TQuery extends object>
   extends Pick<CollectionSourceOptions<TRecord, TQuery>, 'load' | 'sourceGuard' | 'querySchema' | 'searchParameters'> {
   data?: readonly TRecord[]
+  firstPage?: CollectionResult<TRecord>
   query: TQuery
   signal?: AbortSignal
   pageSize?: number
@@ -28,8 +29,11 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
     return [...data]
   }
   if (!load) throw new Error('[loom] Export has no collection source.')
-  const { limit: currentLimit, ...query } = source.query as TQuery & { limit?: unknown }
-  const limit = source.pageSize ?? (typeof currentLimit === 'number' && Number.isInteger(currentLimit) && currentLimit > 0 ? currentLimit : 500)
+  const limit = source.pageSize ?? 200
+  const query = { ...source.query, limit }
+  const { firstPage } = source
+  const complete = firstPage && (firstPage.meta?.page ?? 1) === 1
+    && firstPage.meta?.total !== undefined && firstPage.data.length >= firstPage.meta.total ? firstPage : undefined
   const rows: TRecord[] = []
   const runtime = source.querySchema && createSchemaRuntime(source.querySchema)
   const identify = recordIdentity ?? (identityKey === undefined ? undefined : (record: TRecord) => Reflect.get(record, identityKey))
@@ -41,7 +45,7 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
   }
   for (let page = 1; page <= 10_000; page++) {
     signal?.throwIfAborted()
-    let pageQuery = { ...query, page, limit } as TQuery
+    let pageQuery: TQuery = { ...query, page }
     if (runtime) {
       const parsed = await runtime.parseAsync(pageQuery)
       signal?.throwIfAborted()
@@ -50,7 +54,7 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
     }
     const context = { query: pageQuery, searchParameters, signal }
     sourceGuard?.beforeLoad(context)
-    const { data: batch, meta } = await load(context)
+    const { data: batch, meta } = (page === 1 && complete) || await load(context)
     signal?.throwIfAborted()
     for (const record of batch) sourceGuard?.record(record)
     const { total, totalPage, page: reportedPage } = meta ?? {}

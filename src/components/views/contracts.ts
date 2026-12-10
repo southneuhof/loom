@@ -1,4 +1,4 @@
-import type { QueryNamespace, QueryValues } from '../../query/contracts'
+import type { QueryKey, QueryNamespace, QueryValues } from '../../query/contracts'
 import type { RouteLocationAsPathGeneric, RouteLocationAsRelativeGeneric } from 'vue-router'
 import type { FormProps } from '../../forms/props'
 import type { ListExportConfiguration, DetailExportConfiguration, ExportControls } from '../../exports/contracts'
@@ -23,7 +23,7 @@ export interface AfterSubmitContext<TResult> {
 
 export interface RecordFormSource<TForm extends object, TRecord extends object = object> {
   readonly load: (context: RecordLoadContext) => Promise<TRecord | undefined>
-  readonly resolve: (record: object) => TForm
+  readonly resolve: (record: object, deferRefresh?: () => QueryKey | undefined) => TForm
   readonly id: RecordIdentity
   readonly resource: string
   readonly namespace: QueryNamespace

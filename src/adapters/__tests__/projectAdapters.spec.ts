@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h } from 'vue'
 import { useResourceRuntime } from '../resourceRuntime'
 import { FrameworkPlugin } from '../plugin'
@@ -96,12 +96,15 @@ describe('plugin installation', () => {
     reused.app.unmount()
   })
 
-  it('applies adapter query defaults to the created client', () => {
+  it('applies adapter cache and retry limits to the created client', async () => {
     const { app } = mountWith({ adapters: { queryDefaults: { staleTime: 1234, retry: 3 } } })
     const client = app.runWithContext(useFrameworkQueryClient)
+    const error = { status: 500 }
+    const load = vi.fn(async () => { throw error })
 
     expect(client.getDefaultOptions().queries?.staleTime).toBe(1234)
-    expect(client.getDefaultOptions().queries?.retry).toBe(3)
+    await expect(client.fetchQuery({ queryKey: ['failed-read'], queryFn: load, retryDelay: 0 })).rejects.toBe(error)
+    expect(load).toHaveBeenCalledTimes(4)
     app.unmount()
   })
 })

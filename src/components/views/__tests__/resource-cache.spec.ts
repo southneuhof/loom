@@ -146,7 +146,7 @@ describe('resource cache ownership', () => {
     await vi.waitFor(() => expect(name).toBe('Tax ID Card'))
     surface.value = 'detail'
     await vi.waitFor(() => expect(view.host.textContent).toContain('Tax ID Card'))
-    expect(read).toHaveBeenCalledTimes(4)
+    expect(read).toHaveBeenCalledTimes(3)
 
     surface.value = 'form'
     await vi.waitFor(() => expect(view.host.querySelector<HTMLInputElement>('input')?.value).toBe('Tax ID Card'))

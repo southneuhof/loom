@@ -129,22 +129,19 @@ describe('Table collection slot', () => {
 })
 
 describe('export collection paging', () => {
-  it('pages until meta.totalPage is exhausted and stops', async () => {
-    let calls = 0
-    const load = async ({ query }: { query: Record<string, unknown> }): Promise<CollectionResult<{ id: number }>> => {
-      calls += 1
-      const page = Number(query.page)
+  it('exports 1,000 rows in five requests even when the table page size is ten', async () => {
+    const records = Array.from({ length: 1_000 }, (_, id) => ({ id }))
+    const requests: { page: number; limit: number }[] = []
+    const load = async ({ query }: { query: { page: number; limit: number } }): Promise<CollectionResult<{ id: number }>> => {
+      const { page, limit } = query
+      requests.push({ page, limit })
       return {
-        data: Array.from({ length: 2 }, (_, i) => ({ id: (page - 1) * 2 + i })),
-        meta: { page, pageSize: 2, total: 6, totalPage: 3 },
+        data: records.slice((page - 1) * limit, page * limit),
+        meta: { page, pageSize: limit, total: records.length },
       }
     }
-    await collectExportRows({
-      query: {},
-      searchParameters: {},
-      load,
-    })
-    expect(calls).toBe(3)
+    await expect(collectExportRows({ query: { page: 2, limit: 10 }, load })).resolves.toEqual(records)
+    expect(requests).toEqual([1, 2, 3, 4, 5].map(page => ({ page, limit: 200 })))
   })
 
   it('rejects a reordered page of the same bigint record identities', async () => {

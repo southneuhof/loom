@@ -33,11 +33,13 @@ const reader = useLoader<RecordLoadContext, object | undefined>({
 })
 const resolved = shallowRef<{ record: object; form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> } | { error: SubmitError }>()
 const { data } = useFrameworkAdapters()
+const completesAfterSubmit = () => props.completion && !props.afterSubmit && props.defaultTo !== false
 watch(editorVersion, () => { resolved.value = undefined }, { flush: 'sync' })
 function resolveRecord(record: object | undefined) {
   if (!record || !source.value || (resolved.value && 'form' in resolved.value)) return
   try {
-    resolved.value = { record, form: source.value.resolve(record) }
+    const key = sourceKey.value
+    resolved.value = { record, form: source.value.resolve(record, () => completesAfterSubmit() ? key : undefined) }
   } catch (error) {
     resolved.value = { error: data.normalizeError(error) }
   }
@@ -118,7 +120,7 @@ async function retryNavigation() {
 
 async function submitted(submission: FormSubmission<TOutput, TResult>) {
   const { result, values, refreshError } = submission
-  if (props.completion && !props.afterSubmit && props.defaultTo !== false) {
+  if (completesAfterSubmit()) {
     saved.value = { result, values: values as Readonly<Record<string, unknown>>, original: record.value }
   }
   emit('submitted', submission)

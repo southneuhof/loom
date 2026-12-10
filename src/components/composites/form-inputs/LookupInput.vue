@@ -60,6 +60,7 @@ const source = useLoader<CollectionLoadContext, CollectionResult<TRecord>>({
   }),
   context: computed(() => ({ query: { ...query.value }, searchParameters: parameters() })),
   load: computed(() => props.data ? undefined : props.load),
+  enabled: dialogOpen,
 })
 const rows = computed(() => props.data ? [...props.data] : source.data.value?.data ?? [])
 const loadedMeta = computed(() => props.data ? undefined : source.data.value?.meta)
