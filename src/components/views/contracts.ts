@@ -32,12 +32,8 @@ export interface RecordFormSource<TForm extends object, TRecord extends object =
 }
 
 export type FormViewProps<
-  TInput extends object = Record<string, unknown>,
-  TOutput extends object = Record<string, unknown>,
-  TResult = unknown,
-  TKeys extends string = Extract<keyof TInput, string>,
-  TContext extends object = Readonly<Record<string, unknown>>,
-  TFields extends object = {},
+  TInput extends object = Record<string, unknown>, TOutput extends object = Record<string, unknown>, TResult = unknown,
+  TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {},
 > = {
   form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> | RecordFormSource<FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>
   title?: string
@@ -50,12 +46,8 @@ export type FormViewProps<
 }
 
 export type FormViewSlots<
-  TInput extends object,
-  TOutput extends object,
-  TResult,
-  TKeys extends string = Extract<keyof TInput, string>,
-  TContext extends object = Readonly<Record<string, unknown>>,
-  TFields extends object = {},
+  TInput extends object, TOutput extends object, TResult, TKeys extends string = Extract<keyof TInput, string>,
+  TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {},
 > = FormSlots<TInput, TKeys, TOutput, TResult, TContext> & {
   saved?: (props: { readonly result: TResult; readonly values: Readonly<Record<string, unknown>>; readonly retryNavigation: () => Promise<void> }) => unknown
   header?: () => unknown
@@ -93,8 +85,7 @@ export type ListViewDeleteState = Readonly<{
   refresh?: () => Promise<void>
 }>
 
-export type ListViewSlotActions<TRecord extends object = Record<string, unknown>> = Omit<ListViewActions<TRecord>, 'deleteRecord' | 'recordIdentity'> & {
-  deleteRecord?: (record: TRecord) => Promise<unknown>
+export type ListViewSlotActions<TRecord extends object = Record<string, unknown>> = Omit<ListViewActions<TRecord>, 'recordIdentity'> & {
   deleteState: (record: TRecord) => ListViewDeleteState
 }
 
@@ -133,25 +124,15 @@ export type ListViewProps<
   exportAccess?: (record?: TRecord) => boolean
   export?: ListExportConfiguration<TRecord, TQuery, TContext> | boolean
   table: TableProps<TRecord, TQuery, TContext>
-} & ListViewActions<TRecord> &
-  (
-    | {
-        deleteRecord: (record: TRecord) => Promise<unknown>
-        recordIdentity: (record: TRecord) => RecordIdentity
-      }
-    | {
-        deleteRecord?: undefined
-        recordIdentity?: never
-      }
-  )
+} & ListViewActions<TRecord> & (
+  | Required<Pick<ListViewActions<TRecord>, 'deleteRecord' | 'recordIdentity'>>
+  | { deleteRecord?: undefined; recordIdentity?: never }
+)
 
-export interface DetailViewActions<TRecord extends object = Record<string, unknown>> {
-  updateRoute?: ((record: TRecord) => RouteTarget | undefined) | false
-  can?: (operation: ResourceOperation, record?: TRecord) => boolean
-  deleteRecord?: (record: TRecord) => Promise<unknown>
-  recordIdentity?: (record: TRecord) => RecordIdentity
-  afterDeleteTo?: RouteTarget | false
-}
+export type DetailViewActions<TRecord extends object = Record<string, unknown>> =
+  Omit<ListViewActions<TRecord>, 'createRoute' | 'detailRoute'> & {
+    afterDeleteTo?: RouteTarget | false
+  }
 
 export type DetailViewReadyProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = {
   record: TRecord
@@ -159,15 +140,13 @@ export type DetailViewReadyProps<TRecord extends object = Record<string, unknown
   detail: Omit<DetailProps<TRecord, TContext>, 'load' | 'data'> & { data: TRecord }
 }
 
-export type DetailViewControls<TRecord extends object = Record<string, unknown>> = {
+export type DetailViewControls<TRecord extends object = Record<string, unknown>> = Pick<DetailViewActions<TRecord>, 'can' | 'deleteRecord'> & {
   record?: TRecord
   loading: boolean
   error?: SubmitError
   refresh: () => Promise<void>
   exportControls?: ExportControls
   updateTarget?: RouteTarget
-  can?: DetailViewActions<TRecord>['can']
-  deleteRecord?: (record: TRecord) => Promise<unknown>
   deleteState?: ListViewDeleteState
 }
 

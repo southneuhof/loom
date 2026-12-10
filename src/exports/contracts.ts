@@ -1,13 +1,4 @@
-import type {
-  CollectionLoadContext,
-  CollectionResult,
-  LabelDictionary,
-  Load,
-  MaybePromise,
-  RecordIdentity,
-  RecordLoadContext,
-  RecordResult,
-} from '../contracts'
+import type { CollectionLoadContext, CollectionResult, LabelDictionary, Load, MaybePromise, RecordIdentity, RecordLoadContext, RecordResult } from '../contracts'
 import type { RawSchema } from '../schemas/contracts'
 import type { ResolvedDisplayField } from '../display/resolveDisplay'
 import type { Component } from 'vue'

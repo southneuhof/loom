@@ -1788,43 +1788,6 @@ describe('ListView row delete control', () => {
     view.unmount()
   })
 
-  it('requires a record identity at runtime when delete is configured', () => {
-    const errors: Array<{ error: unknown; info: string }> = []
-    const host = document.createElement('div')
-    const app = createApp(
-      defineComponent({
-        setup: () => () =>
-          h(ListView, {
-            table: { ...baseProps.table, load: () => ({ data: [{ id: '1', name: 'Admin' }] }) },
-            deleteRecord: async () => undefined,
-          }),
-      })
-    )
-    app.config.errorHandler = (error, _instance, info) => {
-      errors.push({ error, info })
-    }
-    app.use(
-      createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: '/:pathMatch(.*)*', name: 'test-route', component: { render: () => null } }],
-      })
-    )
-    app.use(FrameworkPlugin, { adapters: { assets: testAssetAdapter } })
-    let mounted = false
-    try {
-      app.mount(host)
-      mounted = true
-      const identityErrors = errors.filter(({ error, info }) =>
-        info === 'watcher getter'
-        && error instanceof Error
-        && error.message === '[loom][SURFACE_OPTION_INVALID] ListView deleteRecord requires recordIdentity.'
-      )
-      expect(identityErrors).toHaveLength(1)
-    } finally {
-      if (mounted) app.unmount()
-      host.remove()
-    }
-  })
   it('keeps a post-write warning and blocks the default delete after dialog reopen', async () => {
     const serverDelete = vi.fn(async () => undefined)
     const invalidate = vi.fn(async () => {

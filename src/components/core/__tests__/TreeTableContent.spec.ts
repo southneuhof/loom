@@ -79,18 +79,6 @@ describe('TreeTableContent', () => {
     view.unmount()
   })
 
-  it('does not accept loader or source attributes', () => {
-    expect(() => mountCore(TreeTableContent, { ...contentProps, load: vi.fn() })).toThrow(
-      '[loom][SURFACE_OPTION_INVALID] TreeTable content accepts loaded records and cannot receive data, load, or resourceLoader.'
-    )
-    expect(() => mountCore(TreeTableContent, { ...contentProps, data: [root] })).toThrow(
-      '[loom][SURFACE_OPTION_INVALID] TreeTable content accepts loaded records and cannot receive data, load, or resourceLoader.'
-    )
-    expect(() => mountCore(TreeTableContent, { ...contentProps, 'resource-loader': vi.fn() })).toThrow(
-      '[loom][SURFACE_OPTION_INVALID] TreeTable content accepts loaded records and cannot receive data, load, or resourceLoader.'
-    )
-  })
-
   it('forwards collection loading and error states to the existing content slots', async () => {
     const loading = mountCore(
       TreeTableContent,

@@ -3,7 +3,7 @@ import type { DetailProps } from './contracts'
 import type { RecordLoadContext, RecordResult, SubmitError } from '../../contracts'
 import { useLoader } from '../../query'
 import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
-import { recordCacheKey, instanceIdentity, assertSingleDataSource } from './useCoreData'
+import { recordCacheKey, instanceIdentity } from './useCoreData'
 
 export interface RecordReader<TRecord extends object> {
   readonly record: Ref<TRecord | undefined>
@@ -16,11 +16,7 @@ export interface RecordReader<TRecord extends object> {
 export function useRecord<TRecord extends object, TContext extends object = Readonly<Record<string, unknown>>>(
   sourceGetter: () => DetailProps<TRecord, TContext>,
 ): RecordReader<TRecord> {
-  const source = computed(() => {
-    const current = sourceGetter()
-    assertSingleDataSource('Detail', current.data, current.load, 'record')
-    return current
-  })
+  const source = computed(sourceGetter)
   const fallbackOwner = instanceIdentity('detail')
   const owner = computed(() => source.value.data !== undefined
     ? fallbackOwner
@@ -50,9 +46,8 @@ export function useRecord<TRecord extends object, TContext extends object = Read
     }
     return record
   })
-  const refresh = async (): Promise<void> => {
-    if (source.value.data !== undefined) return
-    await loaded.refresh()
+  const refresh = async () => {
+    if (source.value.data === undefined) await loaded.refresh()
   }
 
   return {

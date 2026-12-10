@@ -9,7 +9,6 @@ import { useRendererRegistry } from '../../renderers/registry'
 
 const props = defineProps<DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> & { record: TRecord }>()
 const renderers = useRendererRegistry('display')
-const recordKeys = computed(() => schemaOutputKeys(props.schema))
 const sectionedEntries = computed(() => {
   const fields = resolveDisplayFields({
     surface: 'detail',
@@ -17,7 +16,7 @@ const sectionedEntries = computed(() => {
     labels: props.labels,
     record: props.record,
     context: props.context,
-    recordKeys: recordKeys.value,
+    recordKeys: schemaOutputKeys(props.schema),
   })
   const entries = fields.map((field) => {
     if (field.renderer) renderers.require(field.renderer)

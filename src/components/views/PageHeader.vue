@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import type { RouteTarget } from './contracts'
 import { Card, IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
@@ -18,10 +18,9 @@ const router = useRouter()
 const backTarget = computed(() =>
   props.backTo === undefined || props.backTo === 'history'
     ? undefined
-    : withCurrentQuery(props.backTo, router.currentRoute.value.query, router),
+    : withCurrentQuery(props.backTo, router),
 )
-const { backLabel: defaultBackLabel } = useFrameworkUiDefaults()
-const resolvedBackLabel = computed(() => props.backLabel ?? defaultBackLabel ?? 'Back')
+const ui = useFrameworkUiDefaults()
 </script>
 
 <template>
@@ -29,12 +28,12 @@ const resolvedBackLabel = computed(() => props.backLabel ?? defaultBackLabel ?? 
     <header class="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
       <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
         <div class="flex min-w-0 items-center gap-3">
-          <RouterLink v-if="backTarget" v-slot="{ href, navigate }" custom :to="backTarget as RouteLocationRaw">
-            <IconButton type="button" variant="standard" as="a" v-bind="{ href }" :ariaLabel="resolvedBackLabel" @click="navigate">
+          <RouterLink v-if="backTarget" v-slot="{ href, navigate }" custom :to="backTarget">
+            <IconButton type="button" variant="standard" as="a" v-bind="{ href }" :ariaLabel="backLabel ?? ui.backLabel ?? 'Back'" @click="navigate">
               <Icon name="arrow-left" />
             </IconButton>
           </RouterLink>
-          <IconButton v-else-if="props.backTo === 'history'" type="button" variant="standard" :ariaLabel="resolvedBackLabel" @click="router.back()">
+          <IconButton v-else-if="props.backTo === 'history'" type="button" variant="standard" :ariaLabel="backLabel ?? ui.backLabel ?? 'Back'" @click="router.back()">
             <Icon name="arrow-left" />
           </IconButton>
 

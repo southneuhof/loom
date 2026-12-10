@@ -1,106 +1,74 @@
-import { computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
-type ColumnSizes = Record<string, number>
-type PreferenceChannels = { visibility: () => boolean; sizing: () => boolean }
-
-function storageKey(namespace: string | undefined, name: string) {
-  return namespace ? `is-framework:${namespace}:table:${name}` : undefined
-}
-
-function read(key: string | undefined): unknown {
-  if (!key || typeof window === 'undefined') return undefined
-  try {
-    return JSON.parse(window.localStorage.getItem(key) ?? 'null')
-  } catch {
-    return undefined
-  }
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+type Sizes = Record<string, number>
+type Channels = { visibility: () => boolean; sizing: () => boolean }
 
 export function useTablePreferences(
-  namespace: MaybeRefOrGetter<string | undefined>,
-  fieldKeys: MaybeRefOrGetter<readonly string[]>,
-  minWidth: MaybeRefOrGetter<number>,
-  channels?: PreferenceChannels,
+  namespace: MaybeRefOrGetter<string | undefined>, fieldKeys: MaybeRefOrGetter<readonly string[]>,
+  minWidth: MaybeRefOrGetter<number>, channels?: Channels,
 ) {
-  const sizes = ref<ColumnSizes>({})
+  const sizes = ref<Sizes>({})
   const visibleKeys = ref<string[]>([])
-  const sizeKey = () => storageKey(channels?.sizing() === false ? undefined : toValue(namespace), 'column-sizes')
-  const visibleKey = () => storageKey(channels?.visibility() === false ? undefined : toValue(namespace), 'visible-columns')
-  const keySignature = computed(() => JSON.stringify(toValue(fieldKeys)))
-  let pending: { timer: ReturnType<typeof setTimeout>; key: string; payload: string } | undefined
+  const keys = () => toValue(fieldKeys)
+  const signature = () => JSON.stringify(keys())
+  const storageKey = (name: string, enabled = true) => {
+    const scope = toValue(namespace)
+    return enabled && scope && typeof window !== 'undefined' ? `is-framework:${scope}:table:${name}` : undefined
+  }
+  const sizeKey = () => storageKey('column-sizes', channels?.sizing())
+  const visibleKey = () => storageKey('visible-columns', channels?.visibility())
+  function read(key: string | undefined): Record<string, unknown> {
+    try {
+      const value: unknown = key && JSON.parse(localStorage.getItem(key) ?? 'null')
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+    } catch {}
+    return {}
+  }
 
-  function cancelVisibleWrite() {
+  let pending: { timer: ReturnType<typeof setTimeout>; key: string; payload: string } | undefined
+  function flush(write = true) {
     if (!pending) return
     clearTimeout(pending.timer)
+    if (write) localStorage.setItem(pending.key, pending.payload)
     pending = undefined
   }
 
-  function flushVisibleWrite() {
-    if (!pending) return
-    const { key, payload } = pending
-    cancelVisibleWrite()
-    window.localStorage.setItem(key, payload)
-  }
-
-  watch([visibleKey, () => channels?.visibility() !== false && keySignature.value], () => {
-    flushVisibleWrite()
+  watch([visibleKey, signature, () => channels?.visibility()], () => {
+    flush()
     if (channels?.visibility() === false) return
-    const keys = toValue(fieldKeys)
-    const stored = read(visibleKey())
-    const { visible, known } = isObject(stored) ? stored : {}
-    visibleKeys.value = Array.isArray(visible) && Array.isArray(known)
-      ? keys.filter((key) => !known.includes(key) || visible.includes(key))
-      : [...keys]
+    const { known, visible } = read(visibleKey())
+    visibleKeys.value = Array.isArray(known) && Array.isArray(visible)
+      ? keys().filter(key => !known.includes(key) || visible.includes(key)) : [...keys()]
   }, { immediate: true })
-
-  watch([sizeKey, () => channels?.sizing() !== false && keySignature.value, () => channels?.sizing() !== false && toValue(minWidth)], () => {
+  watch([sizeKey, signature, () => toValue(minWidth), () => channels?.sizing()], () => {
     if (channels?.sizing() === false) return
     const stored = read(sizeKey())
-    const next: ColumnSizes = {}
-    if (isObject(stored)) {
-      for (const key of toValue(fieldKeys)) {
-        const width = Object.hasOwn(stored, key) ? stored[key] : undefined
-        if (typeof width === 'number' && Number.isFinite(width) && width >= toValue(minWidth)) next[key] = width
-      }
-    }
-    sizes.value = next
+    sizes.value = Object.fromEntries(keys().flatMap(key => {
+      const width = stored[key]
+      return typeof width === 'number' && Number.isFinite(width) && width >= toValue(minWidth) ? [[key, width]] : []
+    }))
   }, { immediate: true })
+  onBeforeUnmount(() => flush())
 
-  function setVisible(next: readonly string[]) {
-    const keys = toValue(fieldKeys)
-    visibleKeys.value = keys.filter((key) => next.includes(key))
-    const key = visibleKey()
-    if (!key || typeof window === 'undefined') return
-    if (pending && pending.key !== key) flushVisibleWrite()
-    cancelVisibleWrite()
-    pending = {
-      timer: setTimeout(flushVisibleWrite, 200),
-      key,
-      payload: JSON.stringify({ known: keys, visible: visibleKeys.value }),
-    }
+  return {
+    sizes, visibleKeys,
+    setVisible(next: readonly string[]) {
+      visibleKeys.value = keys().filter(key => next.includes(key))
+      const key = visibleKey()
+      if (!key) return
+      flush(pending?.key !== key)
+      pending = { timer: setTimeout(flush, 200), key, payload: JSON.stringify({ known: keys(), visible: visibleKeys.value }) }
+    },
+    setSizes(next: Sizes) {
+      sizes.value = next
+      const key = sizeKey()
+      if (key) localStorage.setItem(key, JSON.stringify(next))
+    },
+    resetColumns() {
+      flush(false)
+      for (const key of [sizeKey(), visibleKey()]) if (key) localStorage.removeItem(key)
+      sizes.value = {}
+      visibleKeys.value = [...keys()]
+    },
   }
-
-  function setSizes(next: ColumnSizes) {
-    sizes.value = next
-    const key = sizeKey()
-    if (key && typeof window !== 'undefined') window.localStorage.setItem(key, JSON.stringify(next))
-  }
-
-  function resetColumns() {
-    cancelVisibleWrite()
-    if (typeof window !== 'undefined') {
-      for (const key of [sizeKey(), visibleKey()]) {
-        if (key) window.localStorage.removeItem(key)
-      }
-    }
-    sizes.value = {}
-    visibleKeys.value = [...toValue(fieldKeys)]
-  }
-
-  onBeforeUnmount(flushVisibleWrite)
-  return { sizes, visibleKeys, setSizes, setVisible, resetColumns }
 }

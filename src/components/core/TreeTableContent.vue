@@ -1,113 +1,32 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
-import { computed, onBeforeUpdate, useAttrs, useSlots } from 'vue'
-import type { CollectionSlotProps, RowReorderPayload, TreeRowContext, TreeTableContentProps } from './contracts'
-import type { QueryValues } from '../../query/contracts'
-import type { SubmitError } from '../../contracts'
+import { computed } from 'vue'
+import type { TreeTableContentProps, TableSlots, TreeTableEvents, TreeRowScope } from './contracts'
 import type { ResolvedDisplayField } from '../../display/resolveDisplay'
 import TableContent from './TableContent.vue'
 import { buildTreeTableIndex, useTreeTableState } from './useTreeTableState'
 
 defineOptions({ inheritAttrs: false })
 
-const props = withDefaults(defineProps<TreeTableContentProps<TRecord, TQuery, TContext>>(), {
-  pagination: false,
-  pageSizeOptions: () => [10, 25, 50, 100],
-  defaultPageSize: 10,
-  minColumnWidth: 96,
-  maxColumnWidth: 360,
-})
-
-const emit = defineEmits<{
-  (event: 'update:expandedKeys', keys: string[]): void
-  (event: 'update:query', query: QueryValues): void
-  (event: 'update:visibleColumns', columns: string[]): void
-  (event: 'update:columnSizing', sizes: Record<string, number>): void
-  (event: 'row-click', record: TRecord, index: number): void
-  (event: 'row-reorder', payload: RowReorderPayload<TRecord>): void
-}>()
-
-type RowScope = { record: TRecord; index: number; tree: TreeRowContext }
-type CellScope = RowScope & { value: unknown; field: ResolvedDisplayField<TRecord, TContext> }
-
-defineSlots<{
-  collection?: (scope: CollectionSlotProps<TRecord, TQuery>) => unknown
-  loading?: () => unknown
-  error?: (scope: { error?: SubmitError }) => unknown
-  empty?: () => unknown
-  'row-prefix'?: (scope: RowScope) => unknown
-  'row-actions'?: (scope: RowScope) => unknown
-  'pagination-summary'?: (scope: { start: number; end: number; total?: number; query: QueryValues }) => unknown
-  'page-size-control'?: (scope: { options: number[]; limit: number; setPageSize: (value: unknown) => void }) => unknown
-  [name: `cell:${string}`]: (scope: CellScope) => unknown
-}>()
-
-const slots = useSlots()
-const attrs = useAttrs()
+const props = withDefaults(defineProps<TreeTableContentProps<TRecord, TQuery, TContext>>(), { pagination: false })
+const emit = defineEmits<TreeTableEvents<TRecord>>()
+const slots = defineSlots<TableSlots<TRecord, TQuery, TreeRowScope<TRecord>, ResolvedDisplayField<TRecord, TContext>>>()
 const state = useTreeTableState(props)
 
-function optionError(detail: string): never {
-  throw new Error(`[loom][SURFACE_OPTION_INVALID] TreeTable ${detail}`)
+const treeIndex = computed(() => buildTreeTableIndex(props.records, props.rowKey, props.children))
+const hierarchy = computed(() => ({
+  children: treeIndex.value.childrenFor,
+  keyFor: treeIndex.value.keyFor,
+  parentKeys: treeIndex.value.parentKeys,
+  treeColumn: props.treeColumn,
+  expandedKeys: state.expandedKeys.value,
+  onExpandedKeysChange: updateExpandedKeys,
+}))
+function updateExpandedKeys(keys: readonly string[]) {
+  emit('update:expandedKeys', state.setExpandedKeys(keys))
 }
-
-function validateNoDataSourceAttrs() {
-  if (Object.hasOwn(attrs, 'data') || Object.hasOwn(attrs, 'load') || Object.hasOwn(attrs, 'resourceLoader') || Object.hasOwn(attrs, 'resource-loader')) {
-    optionError('content accepts loaded records and cannot receive data, load, or resourceLoader.')
-  }
-}
-
-validateNoDataSourceAttrs()
-onBeforeUpdate(validateNoDataSourceAttrs)
-
-const treeIndex = computed(() => {
-  if (typeof props.rowKey !== 'string' && typeof props.rowKey !== 'function') {
-    optionError('requires rowKey as a property name or a function returning a string or number.')
-  }
-  if (typeof props.children !== 'function') optionError('requires children to return an array for every record.')
-  if (typeof props.treeColumn !== 'string' || props.treeColumn.length === 0) optionError('requires a nonempty treeColumn.')
-  if (!props.columns || !Object.hasOwn(props.columns, props.treeColumn)) {
-    optionError(`treeColumn "${props.treeColumn}" must be declared in columns.`)
-  }
-  if (props.visibleColumns !== undefined && !props.visibleColumns.includes(props.treeColumn)) {
-    optionError(`treeColumn "${props.treeColumn}" cannot be excluded from visibleColumns.`)
-  }
-  if (props.pagination !== false && props.pagination !== 'auto' && props.pagination !== 'always') {
-    optionError('pagination must be false, "auto", or "always".')
-  }
-  return buildTreeTableIndex(props.records, props.rowKey, props.children)
-})
-
-const hierarchy = computed(() => {
-  const index = treeIndex.value
-  return {
-    children: index.childrenFor,
-    keyFor: index.keyFor,
-    treeColumn: props.treeColumn,
-    expandedKeys: state.expandedKeys.value,
-    parentKeys: index.parentKeys,
-    onExpandedKeysChange: updateExpandedKeys,
-  }
-})
-
-function updateExpandedKeys(keys: string[]) {
-  const next = state.setExpandedKeys(keys)
-  emit('update:expandedKeys', next)
-}
-
-function expandAll() {
-  updateExpandedKeys([...state.expandedKeys.value, ...treeIndex.value.branchKeys])
-}
-
-function collapseAll() {
-  updateExpandedKeys([])
-}
-
-function reveal(keys: readonly string[]) {
-  const next = new Set(state.expandedKeys.value)
-  for (const key of keys) {
-    for (const ancestor of treeIndex.value.ancestorsFor(key)) next.add(ancestor)
-  }
-  updateExpandedKeys([...next])
-}
+const expandAll = () => updateExpandedKeys([...state.expandedKeys.value, ...treeIndex.value.branchKeys])
+const collapseAll = () => updateExpandedKeys([])
+const reveal = (keys: readonly string[]) => updateExpandedKeys([...state.expandedKeys.value, ...keys.flatMap(treeIndex.value.ancestorsFor)])
 
 const content = computed(() => {
   const { children: _children, treeColumn: _column, expandedKeys: _expanded, defaultExpandedKeys: _default, ...presentation } = props

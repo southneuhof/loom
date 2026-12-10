@@ -1,220 +1,143 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
-import { computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent } from "vue";
-import { createReusableTemplate } from "@vueuse/core";
-import type { CollectionSlotProps, RowReorderPayload, TableProps } from "../core/contracts";
-import type { FormDraft, FormDefinition, FormDraftSnapshot } from "../../forms/contracts";
-import type { QueryValues } from "../../query/contracts";
-import type { SchemaParseResult } from "../../schemas/contracts";
-import type { SchemaIssue } from "../../contracts/results";
-import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "./contracts";
-import { useRouter, type RouteLocationRaw } from "vue-router";
-import { resolveDisplayFields } from "../../display/resolveDisplay";
-import { coerceQueryValues } from "../../query";
-import { stableValue } from "../../query/keys";
-import { checkIdentityValue } from "../../resources/identity";
-import { resourceLoaderIdentity } from "../../resources/sourceMetadata";
-import Table from "../core/Table.vue";
-import { useFormDraft } from "../../forms/useFormDraft";
-import { equalValue, snapshotDraft } from "../../forms/draft";
-import {
-  Button,
-  Card,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  IconButton,
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuTrigger,
-} from '@southneuhof/loom-m3-vue'
-import Icon from "../base/Icon.vue";
-import SearchBox from "../inputs/SearchBox.vue";
-import { defaultExportStyles } from '../../exports/defaultStyles';
-import { useExport } from '../../exports/useExport';
-import { composeSourceGuards } from '../../resources/sourceGuard';
-import { collectExportRows } from '../../exports/collectRows';
-import { createExportSnapshot, mergeReportConfiguration, resolveExportFields } from '../../exports/document';
-import type { ExportControls } from '../../exports/contracts';
-import ExportPreview from '../../exports/ExportPreview.vue';
-import { useTablePreferences } from "../core/useTablePreferences";
-import { WriteRefreshError } from "../../contracts/results";
-import PageHeader from "./PageHeader.vue";
-import ListFilterPopover from "./ListFilterPopover.vue";
-import ListColumnsDialog from "./ListColumnsDialog.vue";
-import { useFrameworkUiDefaults } from "../../defaults/uiDefaults";
-import { withCurrentQuery } from "./routeQuery";
-import { useDeleteAction } from "./useDeleteAction";
+import { computed, h, nextTick, ref, watch, type FunctionalComponent } from "vue"
+import { createReusableTemplate } from "@vueuse/core"
+import type { CollectionSlotProps, RowReorderPayload, TableProps } from "../core/contracts"
+import type { FormDraft, FormDraftSnapshot } from "../../forms/contracts"
+import type { QueryValues } from "../../query/contracts"
+import type { SchemaParseResult } from "../../schemas/contracts"
+import type { SchemaIssue } from "../../contracts/results"
+import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "./contracts"
+import { useRouter } from "vue-router"
+import { resolveDisplayFields } from "../../display/resolveDisplay"
+import { coerceQueryValues } from "../../query"
+import { stableValue } from "../../query/keys"
+import { checkIdentityValue } from "../../resources/identity"
+import { resourceLoaderIdentity } from "../../resources/sourceMetadata"
+import Table from "../core/Table.vue"
+import { useFormDraft } from "../../forms/useFormDraft"
+import { equalValue, snapshotDraft } from "../../forms/draft"
+import { Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, IconButton, Menu, MenuContent, MenuItem, MenuTrigger } from '@southneuhof/loom-m3-vue'
+import Icon from "../base/Icon.vue"
+import SearchBox from "../inputs/SearchBox.vue"
+import { useExport } from '../../exports/useExport'
+import { composeSourceGuards } from '../../resources/sourceGuard'
+import { collectExportRows } from '../../exports/collectRows'
+import { createExportSnapshot, mergeReportConfiguration } from '../../exports/document'
+import type { ExportControls } from '../../exports/contracts'
+import ExportPreview from '../../exports/ExportPreview.vue'
+import { useTablePreferences } from "../core/useTablePreferences"
+import { WriteRefreshError } from "../../contracts/results"
+import PageHeader from "./PageHeader.vue"
+import ListFilterPopover from "./ListFilterPopover.vue"
+import ListColumnsDialog from "./ListColumnsDialog.vue"
+import { useFrameworkUiDefaults } from "../../defaults/uiDefaults"
+import { withCurrentQuery } from "./routeQuery"
+import { useDeleteAction } from "./useDeleteAction"
 
-const props = defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext>>();
-const router = useRouter();
-const uiDefaults = useFrameworkUiDefaults();
+const props = defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext>>()
+const router = useRouter()
+const uiDefaults = useFrameworkUiDefaults()
 const emit = defineEmits<{
-  (event: "update:query", query: QueryValues): void;
-  (event: "export-error", error: unknown): void;
-  (event: "row-reorder", payload: RowReorderPayload<TRecord>): void;
-}>();
-const slots = useSlots();
-const rowActionsTemplate = createReusableTemplate<ReturnType<typeof rowActionBindings>>({ inheritAttrs: false });
-const DefineRowActions = rowActionsTemplate.define;
-const RowActions: FunctionalComponent<{ record: TRecord }> = (bindings) => h(rowActionsTemplate.reuse, rowActionBindings(bindings.record));
-defineSlots<{
-  [name: `cell:${string}`]: (props: { value: unknown; record: TRecord; field: unknown; index: number }) => unknown;
-  collection?: (props: CollectionSlotProps<TRecord, TQuery> & { actions?: ListViewSlotActions<TRecord>; rowActions: typeof RowActions; exportControls: ExportControls }) => unknown;
-  "row-actions-view"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown;
-  "row-actions-edit"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown;
-  "row-actions-delete"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; deleteRecord?: ListViewSlotActions<TRecord>["deleteRecord"]; deleteState: ListViewDeleteState }) => unknown;
-  "create-action"?: (props: { can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown;
-  "resource-action"?: (props: { exportControls: ExportControls }) => unknown;
-  "export-action"?: (props: { exportControls: ExportControls }) => unknown;
-  "column-dialog"?: (props: { columns: typeof columnFields.value; reset: () => void }) => unknown;
-  header?: (props: { exportControls: ExportControls }) => unknown;
-  empty?: () => unknown;
-  filters?: (props: FilterSlotProps) => unknown;
-  context?: (props: ListViewContextSlotProps) => unknown;
-  toolbar?: (props: { exportControls: ExportControls } & FilterSlotProps) => unknown;
-  body?: (props: { table: TableProps<TRecord, TQuery, TContext>; exportControls: ExportControls }) => unknown;
-  footer?: (props: { exportControls: ExportControls }) => unknown;
-  "row-actions"?: (props: { record: TRecord }) => unknown;
-}>();
+  (event: "update:query", query: QueryValues): void
+  (event: "export-error", error: unknown): void
+  (event: "row-reorder", payload: RowReorderPayload<TRecord>): void
+}>()
+const slots = defineSlots<{
+  [name: `cell:${string}`]: (props: { value: unknown; record: TRecord; field: unknown; index: number }) => unknown
+  collection?: (props: CollectionSlotProps<TRecord, TQuery> & { actions?: ListViewSlotActions<TRecord>; rowActions: typeof RowActions; exportControls: ExportControls }) => unknown
+  "row-actions-view"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown
+  "row-actions-edit"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown
+  "row-actions-delete"?: (props: { record: TRecord; can?: ListViewActions<TRecord>["can"]; deleteRecord?: ListViewSlotActions<TRecord>["deleteRecord"]; deleteState: ListViewDeleteState }) => unknown
+  "create-action"?: (props: { can?: ListViewActions<TRecord>["can"]; target: RouteTarget }) => unknown
+  "resource-action"?: (props: { exportControls: ExportControls }) => unknown
+  "export-action"?: (props: { exportControls: ExportControls }) => unknown
+  "column-dialog"?: (props: { columns: typeof columnFields.value; reset: () => void }) => unknown
+  header?: (props: { exportControls: ExportControls }) => unknown
+  empty?: () => unknown
+  filters?: (props: FilterSlotProps) => unknown
+  context?: (props: ListViewContextSlotProps) => unknown
+  toolbar?: (props: { exportControls: ExportControls } & FilterSlotProps) => unknown
+  body?: (props: { table: TableProps<TRecord, TQuery, TContext>; exportControls: ExportControls }) => unknown
+  footer?: (props: { exportControls: ExportControls }) => unknown
+  "row-actions"?: (props: { record: TRecord }) => unknown
+}>()
 
 type FilterSlotProps = {
-  draft: FormDraftSnapshot<TFilterInput>;
-  issues: readonly SchemaIssue[];
-  validating: boolean;
-  setValue: <K extends Extract<keyof TFilterInput, string>>(key: K, value: TFilterInput[K]) => void;
-  validate: () => Promise<SchemaParseResult<Partial<TQuery>> | undefined>;
-  reset: () => Promise<void>;
-  setError: (key: Extract<keyof TFilterInput, string>, message: string | undefined) => void;
-  errorFor: (key: Extract<keyof TFilterInput, string>) => string | undefined;
-  touched: (key: Extract<keyof TFilterInput, string>) => boolean;
-  touch: (key: Extract<keyof TFilterInput, string>) => void;
-  field: <K extends Extract<keyof TFilterInput, string>>(key: K) => ListFilterField<TFilterInput[K]>;
-};
-type ListViewContextSlotProps = FilterSlotProps & Pick<CollectionSlotProps<TRecord, TQuery>, "context" | "loading" | "error"> & { query: QueryValues };
-type ListViewSurface = {
-  table: TableProps<TRecord, TQuery, TContext>;
-  createRoute?: RouteTarget;
-  detailRoute?: (record: TRecord) => RouteTarget | undefined;
-  updateRoute?: (record: TRecord) => RouteTarget | undefined;
-  can?: ListViewActions<TRecord>["can"];
-  deleteRecord?: ListViewActions<TRecord>["deleteRecord"];
-};
-
-function withCurrentQueryIfPresent(target: RouteTarget | undefined): RouteTarget | undefined {
-  return target === undefined ? undefined : withCurrentQuery(target, router.currentRoute.value.query, router);
+  draft: FormDraftSnapshot<TFilterInput>
+  issues: readonly SchemaIssue[]
+  validating: boolean
+  setValue: <K extends Extract<keyof TFilterInput, string>>(key: K, value: TFilterInput[K]) => void
+  validate: () => Promise<SchemaParseResult<Partial<TQuery>> | undefined>
+  reset: () => Promise<void>
+  setError: (key: Extract<keyof TFilterInput, string>, message: string | undefined) => void
+  errorFor: (key: Extract<keyof TFilterInput, string>) => string | undefined
+  touched: (key: Extract<keyof TFilterInput, string>) => boolean
+  touch: (key: Extract<keyof TFilterInput, string>) => void
+  field: <K extends Extract<keyof TFilterInput, string>>(key: K) => ListFilterField<TFilterInput[K]>
 }
-
-const surface = computed<ListViewSurface>(() => {
-  if (props.deleteRecord !== undefined && typeof props.deleteRecord !== "function") {
-    throw new Error("[loom][SURFACE_OPTION_INVALID] ListView deleteRecord must be a function.");
-  }
-  if (props.deleteRecord && typeof props.recordIdentity !== "function") {
-    throw new Error("[loom][SURFACE_OPTION_INVALID] ListView deleteRecord requires recordIdentity.");
-  }
-  const createRoute = props.createRoute === false ? undefined : props.createRoute;
-  const detailRoute = props.detailRoute === false ? undefined : props.detailRoute;
-  const updateRoute = props.updateRoute === false ? undefined : props.updateRoute;
+type ListViewContextSlotProps = FilterSlotProps & CollectionStatus & { query: QueryValues }
+const table = computed(() => ({ ...props.table, namespace: props.table.namespace ?? 'table', pagination: props.table.pagination ?? 'always' } as const))
+const preserveQuery = (target?: RouteTarget) => target === undefined ? undefined : withCurrentQuery(target, router)
+const routes = computed(() => {
+  const { createRoute, detailRoute, updateRoute } = props
   return {
-    table: {
-      ...props.table,
-      namespace: props.table.namespace ?? "table",
-      pagination: props.table.pagination ?? "always",
-    },
-    createRoute: withCurrentQueryIfPresent(createRoute),
-    detailRoute: detailRoute ? (record) => withCurrentQueryIfPresent(detailRoute(record)) : undefined,
-    updateRoute: updateRoute ? (record) => withCurrentQueryIfPresent(updateRoute(record)) : undefined,
-    can: props.can,
-    deleteRecord: props.deleteRecord,
-  };
-});
-
-const tableRef = ref<Pick<CollectionSlotProps<TRecord, TQuery>, "context" | "loading" | "error"> & { refresh: () => Promise<void>; query: QueryValues; updateQuery: (patch: QueryValues) => void; replaceQuery: (values: QueryValues) => void; readReady: boolean }>();
-const filterQueryReady = computed(() => !props.filters || props.table.query !== undefined || Boolean(slots.body) || Boolean(tableRef.value));
-const currentQuery = computed<QueryValues>(() => (props.table.query as QueryValues | undefined)
-  ?? tableRef.value?.query
-  ?? { page: 1, limit: props.table.defaultPageSize ?? 10 });
-const contextSlotProps = computed<ListViewContextSlotProps>(() => ({
-  context: tableRef.value?.context,
-  loading: tableRef.value?.loading ?? Boolean(surface.value.table.load && !slots.body),
-  error: tableRef.value?.error,
-  query: currentQuery.value,
-  ...filterSlotProps.value,
-}));
-declaredFilterQueryKeys();
-const initialFilters = props.filters;
+    createRoute: preserveQuery(createRoute || undefined),
+    detailRoute: detailRoute ? (record: TRecord) => preserveQuery(detailRoute(record)) : undefined,
+    updateRoute: updateRoute ? (record: TRecord) => preserveQuery(updateRoute(record)) : undefined,
+  }
+})
+const hasRowActions = () => Boolean(slots['row-actions'] || props.detailRoute || props.updateRoute || props.can)
+type CollectionStatus = Pick<CollectionSlotProps<TRecord, TQuery>, 'context' | 'loading' | 'error'>
+const tableRef = ref<CollectionStatus & { query: QueryValues; updateQuery: (patch: QueryValues) => void; replaceQuery: (values: QueryValues) => void; readReady: boolean }>()
+const filterQueryReady = () => !props.filters || props.table.query !== undefined || !!slots.body || !!tableRef.value
+const defaults = () => ({ page: 1, limit: props.table.defaultPageSize ?? 10 })
+const currentQuery = computed<QueryValues>(() => (props.table.query as QueryValues | undefined) ?? tableRef.value?.query ?? defaults())
+declaredFilterQueryKeys()
+const initialFilters = props.filters
 const filterSession = initialFilters ? useFormDraft({
-  definition: (): FormDefinition<TFilterInput, Partial<TQuery>, unknown, Extract<keyof TFilterInput, string>, TContext> => {
-    const { schema, fields, sections, labels, validators } = props.filters ?? initialFilters;
-    return { schema, fields, sections, labels, validators };
-  },
+  definition: () => props.filters ?? initialFilters,
   initial: () => [filterDraftFromQuery(currentQuery.value)],
-  context: () => surface.value.table.context ?? {} as TContext,
+  context: () => table.value.context ?? {} as TContext,
   disabled: () => false,
-}) : undefined;
+}) : undefined
 
 function normalizeFilterOptions(data: unknown): readonly ListFilterFieldOption[] {
-  if (!Array.isArray(data)) return [];
-  const items: ListFilterFieldOption[] = [];
+  if (!Array.isArray(data)) return []
+  const items: ListFilterFieldOption[] = []
   for (const item of data) {
     if (typeof item === "string" || typeof item === "number") {
-      const value = String(item);
-      items.push({ id: value, label: value });
-      continue;
+      const value = String(item)
+      items.push({ id: value, label: value })
+      continue
     }
-    if (typeof item !== "object" || item === null) continue;
-    const rawId = Reflect.get(item, "id") ?? Reflect.get(item, "value");
-    if (rawId === undefined || rawId === null) continue;
-    const rawLabel = Reflect.get(item, "label") ?? Reflect.get(item, "name") ?? Reflect.get(item, "title") ?? rawId;
-    items.push({ id: String(rawId), label: String(rawLabel) });
+    if (typeof item !== "object" || item === null) continue
+    const rawId = Reflect.get(item, "id") ?? Reflect.get(item, "value")
+    if (rawId === undefined || rawId === null) continue
+    const rawLabel = Reflect.get(item, "label") ?? Reflect.get(item, "name") ?? Reflect.get(item, "title") ?? rawId
+    items.push({ id: String(rawId), label: String(rawLabel) })
   }
-  return items;
+  return items
 }
 
 function filterField<K extends Extract<keyof TFilterInput, string>>(key: K): ListFilterField<TFilterInput[K]> {
-  const runtimeField = filterSession?.fieldFor(key);
-  const label = runtimeField?.label ?? key;
-  const fieldProps = runtimeField?.props ?? {};
-  const value = filterSession?.controlValue(key) as TFilterInput[K] | undefined;
-  const setValue = (next: TFilterInput[K] | undefined) => {
-    filterSession?.setValue(key, next);
-  };
-  const error = filterSession?.issueFor(key);
-  const touched = filterSession?.touchedField(key) ?? false;
-  const options = normalizeFilterOptions(Reflect.get(fieldProps, "data"));
-  const input: Readonly<Record<string, unknown>> = {
-    ...fieldProps,
-    label,
-    modelValue: value,
-    "onUpdate:modelValue": setValue,
-    error,
-  };
+  const field = filterSession?.fieldFor(key)
+  const label = field?.label ?? key
+  const props = field?.props ?? {}
+  const value = filterSession?.controlValue(key) as TFilterInput[K] | undefined
+  const setValue = (next: TFilterInput[K] | undefined) => filterSession?.setValue(key, next)
+  const error = filterSession?.issueFor(key)
   return {
-    key,
-    label,
-    value,
-    setValue,
-    error,
-    touched,
-    props: fieldProps,
-    input,
-    options,
-  };
+    key, label, value, setValue, error, props, touched: filterSession?.touchedField(key) ?? false,
+    input: { ...props, label, modelValue: value, 'onUpdate:modelValue': setValue, error },
+    options: normalizeFilterOptions(props.data),
+  }
 }
 
-const hasFilterFields = computed(() => Boolean(props.filters && Object.keys(props.filters.fields).length > 0));
-const showFilterPopover = computed(() => Boolean(props.filters && filterQueryReady.value && props.filterControls !== "slot" && hasFilterFields.value));
-const activeFilterKeys = computed(() => {
-  const query = currentQuery.value;
-  return [...declaredFilterQueryKeys()].filter((key) => Object.hasOwn(query, key) && query[key] !== undefined);
-});
-const hasCreateAction = computed(() => Boolean(surface.value.createRoute && (surface.value.can?.("create") ?? true)));
+const showFilterPopover = computed(() => Boolean(props.filters && filterQueryReady() && props.filterControls !== "slot" && Object.keys(props.filters.fields).length))
+const activeFilterKeys = computed(() => [...declaredFilterQueryKeys()].filter(key => currentQuery.value[key] !== undefined))
+const createTarget = computed(() => routes.value.createRoute && props.can?.("create") !== false ? routes.value.createRoute : undefined)
 
-const emptyDraft = snapshotDraft<TFilterInput>({});
+const emptyDraft = snapshotDraft<TFilterInput>({})
 const filterSlotProps = computed<FilterSlotProps>(() => ({
   draft: filterSession?.draft.value ?? emptyDraft,
   issues: filterSession?.issues.value ?? [],
@@ -227,152 +150,103 @@ const filterSlotProps = computed<FilterSlotProps>(() => ({
   touched: (key) => filterSession?.touchedField(key) ?? false,
   touch: (key) => filterSession?.touch(key),
   field: filterField,
-}));
-let filterValidation = 0;
-let pendingFilterQuery: QueryValues | undefined;
-
-const tableBindings = computed(() => surface.value.table);
-
-function applyQuery(patch: QueryValues) {
-  tableRef.value?.updateQuery(patch);
-}
+}))
+let filterValidation = 0
+let pendingFilterQuery: QueryValues | undefined
 
 function onTableQuery(values: QueryValues) {
-  filterValidation += 1;
-  emit("update:query", values);
+  filterValidation += 1
+  emit("update:query", values)
 }
 
 watch(currentQuery, (values) => {
-  filterValidation += 1;
-  const echo = pendingFilterQuery && equalValue(values, pendingFilterQuery);
-  pendingFilterQuery = undefined;
-  if (!echo) filterSession?.replaceBaseline([filterDraftFromQuery(values)]);
-}, { deep: true });
+  filterValidation += 1
+  const echo = pendingFilterQuery && equalValue(values, pendingFilterQuery)
+  pendingFilterQuery = undefined
+  if (!echo) filterSession?.replaceBaseline([filterDraftFromQuery(values)])
+}, { deep: true })
 
 watch(() => props.filters, (definition) => {
-  filterValidation += 1;
+  filterValidation += 1
   if (definition) {
-    declaredFilterQueryKeys();
-    filterSession?.replaceBaseline([filterDraftFromQuery(currentQuery.value)], "initialize");
+    declaredFilterQueryKeys()
+    filterSession?.replaceBaseline([filterDraftFromQuery(currentQuery.value)], "initialize")
   }
-});
+})
 
 function filterDraftFromQuery(query: Readonly<QueryValues>): FormDraft<TFilterInput> {
-  return { ...(props.filters?.defaults ?? {}), ...(props.filters?.toDraft(query) ?? {}) };
+  return { ...(props.filters?.defaults ?? {}), ...(props.filters?.toDraft(query) ?? {}) }
 }
 
 function declaredFilterQueryKeys(): Set<string> {
-  const keys = new Set<string>(props.filters?.queryKeys ?? []);
-  if (keys.has("page")) {
-    throw new Error("[loom][SURFACE_OPTION_INVALID] filters.queryKeys cannot include the reserved ListView query key \"page\".");
-  }
-  return keys;
-}
-
-function rowReorder(payload: RowReorderPayload<TRecord>) {
-  emit("row-reorder", payload);
+  const keys = new Set<string>(props.filters?.queryKeys ?? [])
+  if (keys.has('page')) throw new Error('[loom][SURFACE_OPTION_INVALID] filters.queryKeys cannot include the reserved ListView query key "page".')
+  return keys
 }
 
 async function validateAndCommitFilters(skipUnchanged = false) {
-  if (!props.filters) return false;
-  const validation = ++filterValidation;
-  await nextTick();
-  if (validation !== filterValidation) return false;
-  filterSession?.settle();
-  const result = await filterSession?.validate();
-  if (!result?.success || validation !== filterValidation) return false;
+  if (!props.filters) return false
+  const validation = ++filterValidation
+  await nextTick()
+  if (validation !== filterValidation) return false
+  filterSession?.settle()
+  const result = await filterSession?.validate()
+  if (!result?.success || validation !== filterValidation) return false
 
-  const queryKeys = declaredFilterQueryKeys();
-  const undeclaredKey = Object.keys(result.data).find((key) => !queryKeys.has(key));
-  if (undeclaredKey) {
-    throw new Error(`[loom][SURFACE_OPTION_INVALID] ListView filter output key "${undeclaredKey}" is not declared in filters.queryKeys.`);
-  }
+  const queryKeys = declaredFilterQueryKeys()
+  const undeclaredKey = Object.keys(result.data).find((key) => !queryKeys.has(key))
+  if (undeclaredKey) throw new Error(`[loom][SURFACE_OPTION_INVALID] ListView filter output key "${undeclaredKey}" is not declared in filters.queryKeys.`)
 
-  const query = { ...currentQuery.value };
-  for (const key of queryKeys) delete query[key];
-  for (const [key, value] of Object.entries(result.data)) {
-    if (value !== undefined) query[key] = value;
-  }
-  if (skipUnchanged && equalValue(query, currentQuery.value)) return true;
-  query.page = 1;
-  pendingFilterQuery = coerceQueryValues(query, { page: 1, limit: props.table.defaultPageSize ?? 10 });
-  tableRef.value?.replaceQuery(query);
-  return true;
+  const query = { ...currentQuery.value }
+  for (const key of queryKeys) delete query[key]
+  for (const [key, value] of Object.entries(result.data)) if (value !== undefined) query[key] = value
+  if (skipUnchanged && equalValue(query, currentQuery.value)) return true
+  query.page = 1
+  pendingFilterQuery = coerceQueryValues(query, defaults())
+  tableRef.value?.replaceQuery(query)
+  return true
 }
 
 async function resetFilters() {
-  if (!filterSession) return;
-  filterSession.reset();
-  filterSession.settle();
-  await validateAndCommitFilters();
+  if (!filterSession) return
+  filterSession.reset()
+  filterSession.settle()
+  await validateAndCommitFilters()
 }
 
 if (filterSession) {
-  watch(filterSession.editVersion, () => validateAndCommitFilters(), { flush: "sync" });
-  filterSession.start();
+  watch(filterSession.editVersion, () => validateAndCommitFilters(), { flush: "sync" })
+  filterSession.start()
 }
 
-const passthroughSlots = computed(() =>
-  Object.entries(slots).filter(
-    ([name]) =>
-      ![
-        "header",
-        "filters",
-        "body",
-        "collection",
-        "create-action",
-        "resource-action",
-        "export-action",
-        "row-actions-view",
-        "row-actions-edit",
-        "row-actions-delete",
-        "footer",
-        "row-actions",
-        "context",
-        "toolbar",
-      ].includes(name),
-  ),
-);
-
+const viewSlots = new Set([
+  'header', 'filters', 'body', 'collection', 'create-action', 'resource-action', 'export-action', 'column-dialog',
+  'row-actions-view', 'row-actions-edit', 'row-actions-delete', 'footer', 'row-actions', 'context', 'toolbar',
+])
+const passthroughSlots = () => Object.keys(slots).filter(name => !viewSlots.has(name))
 const columnFields = computed(() =>
-  resolveDisplayFields({ entries: surface.value.table.columns, labels: surface.value.table.labels, context: surface.value.table.context, surface: "table" }),
-);
-const columnKeys = computed(() => columnFields.value.map((field) => field.key));
-const tableNamespace = computed(() => surface.value.table.namespace);
-const columnPreferences = useTablePreferences(
-  tableNamespace,
-  columnKeys,
-  computed(() => surface.value.table.minColumnWidth ?? 96),
-);
+  resolveDisplayFields({ entries: table.value.columns, labels: table.value.labels, context: table.value.context, surface: "table" }),
+)
+const columnKeys = computed(() => columnFields.value.map((field) => field.key))
+const columnPreferences = useTablePreferences(() => table.value.namespace, columnKeys, () => table.value.minColumnWidth ?? 96)
 function setVisibleColumns(next: string[]) {
-  const normalized = columnKeys.value.filter((key) => next.includes(key));
-  const hasActions = Boolean(
-    slots["row-actions"] ||
-    surface.value.detailRoute ||
-    surface.value.updateRoute ||
-    surface.value.can,
-  );
-  if (!hasActions && normalized.length === 0 && columnKeys.value.length) return;
-  columnPreferences.setVisible(normalized);
+  if (hasRowActions() || !columnKeys.value.length || columnKeys.value.some(key => next.includes(key))) columnPreferences.setVisible(next)
 }
 
-const resetColumns = columnPreferences.resetColumns;
+const resetColumns = columnPreferences.resetColumns
 
-const identityOwners = new WeakMap<NonNullable<ListViewActions<TRecord>["recordIdentity"]>, number>();
-let nextIdentityOwner = 0;
+const identityOwners = new WeakMap<NonNullable<ListViewActions<TRecord>["recordIdentity"]>, number>()
+let nextIdentityOwner = 0
 
 function deleteKey(record: TRecord) {
-  const identity = props.recordIdentity;
-  if (!identity || !props.deleteRecord) return undefined;
-  const value = identity(record);
-  checkIdentityValue(props.table.resource ?? "ListView", "delete", value);
-  if (props.table.resource !== undefined) return JSON.stringify([props.table.resource, stableValue(value)]);
-  let owner = identityOwners.get(identity);
-  if (owner === undefined) {
-    owner = nextIdentityOwner++;
-    identityOwners.set(identity, owner);
-  }
-  return JSON.stringify([owner, stableValue(value)]);
+  const identity = props.recordIdentity
+  if (!identity || !props.deleteRecord) return undefined
+  const value = identity(record)
+  checkIdentityValue(props.table.resource ?? "ListView", "delete", value)
+  if (props.table.resource !== undefined) return JSON.stringify([props.table.resource, stableValue(value)])
+  if (!identityOwners.has(identity)) identityOwners.set(identity, nextIdentityOwner++)
+  const owner = identityOwners.get(identity)
+  return JSON.stringify([owner, stableValue(value)])
 }
 
 const deleteAction = useDeleteAction({
@@ -381,81 +255,79 @@ const deleteAction = useDeleteAction({
   key: deleteKey,
   action: () => props.deleteRecord,
   readReady: () => tableRef.value?.readReady ?? false,
-});
+})
 
 function rowActionBindings(record: TRecord) {
-  const { can, detailRoute, updateRoute } = surface.value;
-  const canDelete = can?.("delete", record) ?? false;
-  const key = canDelete ? deleteKey(record) : undefined;
+  const { detailRoute, updateRoute } = routes.value
+  const can = props.can
+  const canDelete = can?.('delete', record) ?? false
+  const key = canDelete ? deleteKey(record) : undefined
   return {
-    record,
-    can,
-    detailTarget: detailRoute && (can?.("detail", record) ?? true) ? detailRoute(record) : undefined,
-    updateTarget: updateRoute && (can?.("update", record) ?? true) ? updateRoute(record) : undefined,
-    canDelete,
-    deleteKey: key,
-    deleteState: deleteAction.state(key),
-  };
+    record, can, canDelete, identity: key, deleteState: deleteAction.state(key),
+    links: [
+      { slot: 'row-actions-view', icon: 'eye', label: props.actionLabels?.view ?? 'View', target: detailRoute && can?.('detail', record) !== false ? detailRoute(record) : undefined },
+      { slot: 'row-actions-edit', icon: 'edit', label: props.actionLabels?.edit ?? 'Edit', target: updateRoute && can?.('update', record) !== false ? updateRoute(record) : undefined },
+    ] as const,
+  }
 }
 
+const [DefineRowActions, ReuseRowActions] = createReusableTemplate<ReturnType<typeof rowActionBindings>>({ inheritAttrs: false })
+const RowActions: FunctionalComponent<{ record: TRecord }> = ({ record }) => h(ReuseRowActions, rowActionBindings(record))
+
 const exportConfiguration = computed(() => {
-  const configuration = typeof props.export === 'object' ? props.export : {};
-  const { page: _page, limit: _limit, ...query } = currentQuery.value;
-  const filename = typeof configuration.filename === 'function' ? configuration.filename({ query: query as TQuery }) : configuration.filename;
-  return { ...configuration, filename: filename ?? `${surface.value.table.namespace ?? 'export'}-${Date.now()}`.replace(/[^a-zA-Z0-9._-]/g, '-'), orientation: configuration.orientation ?? 'landscape' as const, styles: configuration.styles ?? (configuration.component ? undefined : defaultExportStyles) };
-});
-const downloadOptions = computed(() => exportConfiguration.value.downloads ?? []);
+  const configuration = typeof props.export === 'object' ? props.export : {}
+  const filename = typeof configuration.filename === 'function' ? configuration.filename({ query: activeExportQuery() }) : configuration.filename
+  return { ...configuration, filename: filename ?? `${table.value.namespace ?? 'export'}-${Date.now()}`.replace(/[^a-zA-Z0-9._-]/g, '-'), orientation: configuration.orientation ?? 'landscape' as const }
+})
+const downloadOptions = computed(() => exportConfiguration.value.downloads ?? [])
 const exportState = useExport({
-  available: () => props.export !== false && (props.exportAccess?.() ?? true) && Boolean(surface.value.table.data || surface.value.table.load || downloadOptions.value.length > 0),
+  available: () => props.export !== false && (props.exportAccess?.() ?? true) && Boolean(table.value.data || table.value.load || downloadOptions.value.length > 0),
   hasDownloads: () => downloadOptions.value.length > 0,
-  source: () => [surface.value.table, currentQuery.value, props.export, columnPreferences.visibleKeys.value],
+  source: () => [table.value, currentQuery.value, props.export, columnPreferences.visibleKeys.value],
   configuration: exportConfiguration,
   async prepare(signal) {
-    const source = surface.value.table;
-    const patch = exportConfiguration.value.table;
-    const configuration = mergeReportConfiguration(source, patch);
-    if (patch?.load && patch.load !== source.load && !source.sourceGuard) throw new Error('[loom] Export loader must be installed on the effective view source so its access and scope guards are preserved.');
-    const changesQuery = patch?.query && Object.entries(patch.query).some(([key, value]) => JSON.stringify(stableValue(value)) !== JSON.stringify(stableValue(Reflect.get(currentQuery.value, key))));
-    const changesData = patch?.data !== undefined && patch.data !== source.data;
-    if ((changesQuery || changesData) && !source.sourceGuard) throw new Error('[loom] Export source overrides require the effective sourceGuard.');
-    const sourceGuard = source.sourceGuard && patch?.sourceGuard ? composeSourceGuards(source.sourceGuard, patch.sourceGuard) : source.sourceGuard ?? patch?.sourceGuard;
-    const query = { ...currentQuery.value, ...patch?.query } as TQuery;
-    let exportData: readonly TRecord[] | undefined;
-    if (exportConfiguration.value.load) {
-      if (!source.sourceGuard) throw new Error('[loom] An alternate export loader requires the effective sourceGuard.');
-      const activeQuery = Object.fromEntries(Object.entries(query).filter(([key]) => key !== 'page' && key !== 'limit'));
-      const loadContext = { query: activeQuery as TQuery, searchParameters: { ...patch?.searchParameters, ...source.searchParameters }, signal };
-      sourceGuard?.beforeLoad(loadContext);
-      const loaded = await exportConfiguration.value.load(loadContext);
-      signal.throwIfAborted();
-      exportData = Array.isArray(loaded) ? loaded : loaded.data;
+    const source = table.value
+    const report = exportConfiguration.value
+    const patch = report.table
+    const configuration = mergeReportConfiguration(source, patch)
+    if (patch?.load && patch.load !== source.load && !source.sourceGuard) throw new Error('[loom] Export loader must be installed on the effective view source so its access and scope guards are preserved.')
+    const changesQuery = patch?.query && Object.entries(patch.query).some(([key, value]) => JSON.stringify(stableValue(value)) !== JSON.stringify(stableValue(Reflect.get(currentQuery.value, key))))
+    const changesData = patch?.data !== undefined && patch.data !== source.data
+    if ((changesQuery || changesData) && !source.sourceGuard) throw new Error('[loom] Export source overrides require the effective sourceGuard.')
+    const sourceGuard = source.sourceGuard && patch?.sourceGuard ? composeSourceGuards(source.sourceGuard, patch.sourceGuard) : source.sourceGuard ?? patch?.sourceGuard
+    const query = { ...currentQuery.value, ...patch?.query } as TQuery
+    const searchParameters = { ...patch?.searchParameters, ...source.searchParameters }
+    let data = patch?.load ? undefined : patch?.data ?? source.data
+    if (report.load) {
+      if (!source.sourceGuard) throw new Error('[loom] An alternate export loader requires the effective sourceGuard.')
+      const activeQuery = Object.fromEntries(Object.entries(query).filter(([key]) => key !== 'page' && key !== 'limit'))
+      const loadContext = { query: activeQuery as TQuery, searchParameters, signal }
+      sourceGuard?.beforeLoad(loadContext)
+      const loaded = await report.load(loadContext)
+      signal.throwIfAborted()
+      data = Array.isArray(loaded) ? loaded : loaded.data
     }
-    const rowKey = source.rowKey;
-    const boundIdentity = resourceLoaderIdentity(source.load)?.recordIdentity as ListViewActions<TRecord>["recordIdentity"];
-    const recordIdentity = exportConfiguration.value.recordIdentity ?? props.recordIdentity ?? (typeof rowKey === 'function' ? rowKey : rowKey === undefined ? boundIdentity : undefined);
+    const rowKey = source.rowKey
+    const boundIdentity = resourceLoaderIdentity(source.load)?.recordIdentity as ListViewActions<TRecord>["recordIdentity"]
+    const recordIdentity = report.recordIdentity ?? props.recordIdentity ?? (typeof rowKey === 'function' ? rowKey : rowKey === undefined ? boundIdentity : undefined)
     const rows = await collectExportRows({
-      data: exportData ?? (patch?.load ? undefined : patch?.data ?? source.data),
-      load: patch?.load ?? source.load,
-      sourceGuard,
-      pageSize: exportConfiguration.value.pageSize ?? configuration.defaultPageSize ?? (typeof currentQuery.value.limit === 'number' ? currentQuery.value.limit : undefined),
+      data, load: patch?.load ?? source.load, sourceGuard, query, searchParameters, signal,
+      pageSize: report.pageSize ?? configuration.defaultPageSize ?? (typeof currentQuery.value.limit === 'number' ? currentQuery.value.limit : undefined),
       querySchema: configuration.querySchema,
       recordIdentity,
       identityKey: typeof rowKey === 'string' ? rowKey : undefined,
-      query,
-      searchParameters: { ...patch?.searchParameters, ...source.searchParameters },
-      signal,
-    });
-    const context = configuration.context ?? ({} as TContext);
-    const fields = resolveExportFields<TRecord, TContext>({ entries: configuration.columns, labels: configuration.labels, context, surface: 'table' }).filter(field => patch?.columns !== undefined || columnPreferences.visibleKeys.value.includes(field.key));
-    if (!fields.length) throw new Error('[loom] Export requires one visible column.');
-    return createExportSnapshot({ sheetName: (exportConfiguration.value.sheetName ?? uiDefaults.exportWorksheetLabel).slice(0, 31), mapValue: exportConfiguration.value.mapValue, kind: 'table', title: exportConfiguration.value.title ?? props.title, rows, context, config: configuration, fields: () => fields });
+    })
+    const context = configuration.context ?? ({} as TContext)
+    const fields = resolveDisplayFields<TRecord, TContext>({ entries: configuration.columns, labels: configuration.labels, context, surface: 'table' }).filter(field => patch?.columns !== undefined || columnPreferences.visibleKeys.value.includes(field.key))
+    if (!fields.length) throw new Error('[loom] Export requires one visible column.')
+    return createExportSnapshot({ sheetName: (report.sheetName ?? uiDefaults.exportWorksheetLabel).slice(0, 31), mapValue: report.mapValue, kind: 'table', title: report.title ?? props.title, rows, context, config: configuration, fields })
   },
-});
-const exportControls = exportState.controls;
-watch(() => exportControls.value.error, error => { if (error) emit("export-error", error); });
+})
+const exportControls = exportState.controls
+watch(() => exportControls.value.error, error => { if (error) emit("export-error", error) })
 function activeExportQuery(): TQuery {
-  const { page: _page, limit: _limit, ...query } = currentQuery.value;
-  return query as TQuery;
+  const { page: _page, limit: _limit, ...query } = currentQuery.value
+  return query as TQuery
 }
 const exportMenuItems = computed(() => [
   ...(exportControls.value.formats.includes('pdf') ? [{ name: uiDefaults.exportPdfLabel, action: exportControls.value.printPdf }] : []),
@@ -464,90 +336,42 @@ const exportMenuItems = computed(() => [
     name: option.label,
     action: () => exportControls.value.runDownload((signal) => option.run({ query: activeExportQuery(), signal })),
   })),
-]);
+])
 const singleDownloadOption = computed(() =>
   exportControls.value.formats.length === 0 && downloadOptions.value.length === 1 ? downloadOptions.value[0] : undefined,
-);
+)
 
 const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
-  createRoute: surface.value.createRoute,
-  detailRoute: surface.value.detailRoute,
-  updateRoute: surface.value.updateRoute,
-  can: surface.value.can,
-  deleteRecord: surface.value.deleteRecord ? deleteAction.run : undefined,
+  ...routes.value,
+  can: props.can,
+  deleteRecord: props.deleteRecord ? deleteAction.run : undefined,
   deleteState: (record) => deleteAction.state(deleteKey(record)),
-}));
+}))
 </script>
 
 <template>
   <section class="is-list-view flex flex-col gap-2">
-    <DefineRowActions v-slot="{ record, can, detailTarget, updateTarget, canDelete, deleteKey, deleteState }">
-      <div
-        class="flex items-center justify-end gap-1"
-        aria-label="Row actions"
-      >
-        <template v-if="detailTarget">
-          <slot name="row-actions-view" v-bind="{ record, can, target: detailTarget }">
-            <RouterLink
-              v-slot="{ href, navigate }"
-              custom
-              :to="detailTarget as RouteLocationRaw"
-            >
-              <IconButton
-                variant="standard"
-                as="a" v-bind="{ href }"
-                :ariaLabel="props.actionLabels?.view ?? 'View'"
-                @click.stop="navigate"
-              >
-                <Icon name="eye" size="base" />
-              </IconButton>
-            </RouterLink>
-          </slot>
-        </template>
-        <template v-if="updateTarget">
-          <slot name="row-actions-edit" v-bind="{ record, can, target: updateTarget }">
-            <RouterLink
-              v-slot="{ href, navigate }"
-              custom
-              :to="updateTarget as RouteLocationRaw"
-            >
-              <IconButton
-                variant="standard"
-                as="a" v-bind="{ href }"
-                :ariaLabel="props.actionLabels?.edit ?? 'Edit'"
-                @click.stop="navigate"
-              >
-                <Icon name="edit" size="base" />
-              </IconButton>
+    <DefineRowActions v-slot="{ record, can, links, canDelete, identity, deleteState }">
+      <div class="flex items-center justify-end gap-1" aria-label="Row actions">
+        <template v-for="{ slot, icon, label, target } in links" :key="slot">
+          <slot v-if="target" :name="slot" v-bind="{ record, can, target }">
+            <RouterLink v-slot="{ href, navigate }" custom :to="target">
+              <IconButton variant="standard" as="a" v-bind="{ href }" :ariaLabel="label" @click.stop="navigate"><Icon :name="icon" size="base" /></IconButton>
             </RouterLink>
           </slot>
         </template>
         <template v-if="canDelete">
-          <slot
-            name="row-actions-delete"
-            v-bind="{ record, can, deleteRecord: customActions.deleteRecord, deleteState }"
-          >
+          <slot name="row-actions-delete" v-bind="{ record, can, deleteRecord: customActions.deleteRecord, deleteState }">
             <div v-if="deleteState.error" role="alert" class="max-w-64 whitespace-normal text-xs text-error">
               <p v-if="deleteState.error instanceof WriteRefreshError">Changes saved. The record list could not be refreshed.</p>
               <p v-else>The delete may have completed. Check the record before trying again.</p>
               <p>{{ deleteState.error?.message }}</p>
-              <Button
-                v-if="deleteState.refresh"
-                type="button"
-                variant="text"
-                class="min-w-0 px-2"
-                :disabled="deleteState.refreshing"
-                @click.stop="deleteState.refresh?.()"
-              >Retry refresh</Button>
+              <Button v-if="deleteState.refresh" variant="text" class="min-w-0 px-2"
+                :disabled="deleteState.refreshing" @click.stop="deleteState.refresh()">Retry refresh</Button>
             </div>
-            <Dialog v-if="deleteKey !== undefined" :key="JSON.stringify([deleteAction.revision.value, deleteKey])" :open="deleteAction.openKey.value === deleteKey" @update:open="deleteAction.setOpen(deleteKey, $event)">
+            <Dialog v-if="identity !== undefined" :key="JSON.stringify([deleteAction.revision.value, identity])" :open="deleteAction.openKey.value === identity" @update:open="deleteAction.setOpen(identity, $event)">
               <DialogTrigger as-child>
-                <IconButton
-                  variant="standard"
-                  tone="error"
-                  :ariaLabel="props.actionLabels?.delete ?? 'Delete'"
-                  @click.stop
-                >
+                <IconButton variant="standard" tone="error" :ariaLabel="props.actionLabels?.delete ?? 'Delete'" @click.stop>
                   <Icon name="delete-bin" size="base" />
                 </IconButton>
               </DialogTrigger>
@@ -558,18 +382,8 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
                 </DialogHeader>
                 <DialogFooter>
                   <div class="flex w-full justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="text"
-                      :disabled="deleteState.pending"
-                      @click="deleteAction.setOpen(deleteKey, false)"
-                    >Cancel</Button>
-                    <Button
-                      type="button"
-                      tone="error"
-                      :disabled="deleteState.disabled"
-                      @click="deleteAction.confirm(record, deleteKey)"
-                    >Delete</Button>
+                    <Button variant="text" :disabled="deleteState.pending" @click="deleteAction.setOpen(identity, false)">Cancel</Button>
+                    <Button tone="error" :disabled="deleteState.disabled" @click="deleteAction.confirm(record, identity)">Delete</Button>
                   </div>
                 </DialogFooter>
               </DialogContent>
@@ -580,48 +394,22 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
       </div>
     </DefineRowActions>
     <PageHeader :title="title" :description="description">
-      <template v-if="$slots.header" #header>
-        <slot name="header" :export-controls="exportControls" />
-      </template>
+      <template v-if="$slots.header" #header><slot name="header" :export-controls="exportControls" /></template>
 
       <template #toolbar>
-        <SearchBox
-          class="min-w-0 flex-1 sm:w-72 sm:flex-none"
-          :model-value="String(currentQuery.search ?? '')"
-          @update:model-value="
-            (search: string) =>
-              applyQuery({ search: search || undefined, page: 1 })
-          "
-        />
-        <ListFilterPopover
-          v-if="showFilterPopover"
-          :session="filterSession"
-          :sections="filters?.sections"
-          :context="surface.table.context"
-          :active-filter-keys="activeFilterKeys"
-          :reset-label="filters?.resetLabel"
-          :apply="() => validateAndCommitFilters(true)"
-          @reset="resetFilters"
-        />
-        <ListColumnsDialog
-          :columns="columnFields"
-          :visible-columns="columnPreferences.visibleKeys.value"
-          @update:visible-columns="setVisibleColumns"
-          @reset="resetColumns"
-        >
+        <SearchBox class="min-w-0 flex-1 sm:w-72 sm:flex-none" :model-value="String(currentQuery.search ?? '')"
+          @update:model-value="search => tableRef?.updateQuery({ search: search || undefined, page: 1 })" />
+        <ListFilterPopover v-if="showFilterPopover" :session="filterSession" :sections="filters?.sections" :context="table.context"
+          :active-filter-keys="activeFilterKeys" :reset-label="filters?.resetLabel" :apply="() => validateAndCommitFilters(true)" @reset="resetFilters" />
+        <ListColumnsDialog :columns="columnFields" :visible-columns="columnPreferences.visibleKeys.value"
+          @update:visible-columns="setVisibleColumns" @reset="resetColumns">
           <template v-if="$slots['column-dialog']" #default>
             <slot name="column-dialog" :columns="columnFields" :reset="resetColumns" />
           </template>
         </ListColumnsDialog>
         <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
-          <IconButton
-            v-if="singleDownloadOption"
-            type="button"
-            variant="standard"
-            :ariaLabel="singleDownloadOption.label"
-            :disabled="exportControls.disabled"
-            @click="exportControls.runDownload((signal) => singleDownloadOption!.run({ query: activeExportQuery(), signal }))"
-          >
+          <IconButton v-if="singleDownloadOption" variant="standard" :ariaLabel="singleDownloadOption.label" :disabled="exportControls.disabled"
+            @click="exportControls.runDownload(signal => singleDownloadOption!.run({ query: activeExportQuery(), signal }))">
             <Icon name="download" size="base" />
           </IconButton>
           <Menu v-else>
@@ -635,75 +423,47 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
             </MenuContent>
           </Menu>
         </slot>
-        <slot v-if="filterQueryReady" name="toolbar" :export-controls="exportControls" v-bind="filterSlotProps" />
+        <slot v-if="filterQueryReady()" name="toolbar" :export-controls="exportControls" v-bind="filterSlotProps" />
       </template>
 
-      <template v-if="hasCreateAction || $slots['resource-action']" #controls>
+      <template v-if="createTarget || $slots['resource-action']" #controls>
         <slot v-if="$slots['resource-action']" name="resource-action" :export-controls="exportControls" />
-        <template v-if="hasCreateAction">
-          <slot name="create-action" v-bind="{ can: surface.can, target: surface.createRoute! }">
-            <RouterLink v-slot="{ href, navigate }" :to="surface.createRoute as RouteLocationRaw" custom>
-              <Button as="a" v-bind="{ href }" @click="navigate">
-                <template #leading><Icon name="add" /></template>{{ props.actionLabels?.create ?? 'Create' }}
-              </Button>
-            </RouterLink>
-          </slot>
-        </template>
+        <slot v-if="createTarget" name="create-action" v-bind="{ can: props.can, target: createTarget }">
+          <RouterLink v-slot="{ href, navigate }" :to="createTarget" custom>
+            <Button as="a" v-bind="{ href }" @click="navigate">
+              <template #leading><Icon name="add" /></template>{{ props.actionLabels?.create ?? 'Create' }}
+            </Button>
+          </RouterLink>
+        </slot>
       </template>
 
-      <template v-if="exportControls.error || ($slots.filters && filterQueryReady)" #subbar>
+      <template v-if="exportControls.error || ($slots.filters && filterQueryReady())" #subbar>
         <p v-if="exportControls.error" role="alert" class="break-words text-sm text-error">{{ exportControls.error.message }}</p>
-        <slot v-if="filterQueryReady" name="filters" v-bind="filterSlotProps" />
+        <slot v-if="filterQueryReady()" name="filters" v-bind="filterSlotProps" />
       </template>
     </PageHeader>
 
-    <slot v-if="filterQueryReady" name="context" v-bind="contextSlotProps" />
+    <slot v-if="filterQueryReady()" name="context" v-bind="{ ...filterSlotProps, context: tableRef?.context, loading: tableRef?.loading ?? !!(table.load && !$slots.body), error: tableRef?.error, query: currentQuery }" />
 
-    <component
-      :is="props.bodyVariant === 'plain' ? 'div' : Card"
-      v-bind="props.bodyVariant === 'plain' ? { class: 'is-list-view-body flex flex-col gap-2' } : { variant: 'outlined', class: 'bg-surface-container gap-0 p-0' }"
-    >
-      <slot name="body" v-bind="{ table: surface.table, exportControls }">
+    <component :is="props.bodyVariant === 'plain' ? 'div' : Card"
+      v-bind="props.bodyVariant === 'plain' ? { class: 'is-list-view-body flex flex-col gap-2' } : { variant: 'outlined', class: 'bg-surface-container gap-0 p-0' }">
+      <slot name="body" v-bind="{ table, exportControls }">
         <div :class="props.bodyVariant === 'plain' ? '' : 'p-3 sm:p-4'">
-          <Table
-            ref="tableRef"
-            v-bind="tableBindings"
-            :visible-columns="columnPreferences.visibleKeys.value"
-            :column-sizing="columnPreferences.sizes.value"
-            @update:query="onTableQuery"
-            @update:visible-columns="setVisibleColumns"
-            @update:column-sizing="columnPreferences.setSizes"
-            @row-reorder="rowReorder"
-          >
+          <Table ref="tableRef" v-bind="table" :visible-columns="columnPreferences.visibleKeys.value" :column-sizing="columnPreferences.sizes.value"
+            @update:query="onTableQuery" @update:visible-columns="setVisibleColumns" @update:column-sizing="columnPreferences.setSizes"
+            @row-reorder="emit('row-reorder', $event)">
             <template v-if="$slots.collection" #collection="collection">
               <slot name="collection" v-bind="{ ...collection, actions: customActions, rowActions: RowActions, exportControls }" />
             </template>
-            <template
-              v-if="
-                $slots['row-actions'] ||
-                surface.detailRoute ||
-                surface.updateRoute ||
-                surface.can
-              "
-              #row-actions="{ record }"
-            >
-              <component :is="RowActions" :record="record" />
+            <template v-if="hasRowActions()" #row-actions="{ record }"><RowActions :record="record" /></template>
+            <template v-for="name in passthroughSlots()" :key="name" #[name]="scope">
+              <slot :name="name" v-bind="scope ?? {}" />
             </template>
-                <template
-                  v-for="([name], index) in passthroughSlots"
-                  #[name]="slotProps"
-                  :key="index"
-                >
-                  <slot :name="name" v-bind="slotProps ?? {}" />
-                </template>
           </Table>
         </div>
       </slot>
 
-      <footer
-        v-if="$slots.footer"
-        :class="props.bodyVariant === 'plain' ? 'pt-2' : 'border-t border-outline-variant px-5 py-3'"
-      >
+      <footer v-if="$slots.footer" :class="props.bodyVariant === 'plain' ? 'pt-2' : 'border-t border-outline-variant px-5 py-3'">
         <slot name="footer" :export-controls="exportControls" />
       </footer>
     </component>

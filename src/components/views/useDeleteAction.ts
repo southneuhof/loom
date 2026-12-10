@@ -1,19 +1,12 @@
-import { computed, onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
+import { onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
 import { isCancelledError } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import { normalizeWriteError, useFrameworkAdapters } from '../../adapters/projectAdapters'
 import type { ListViewDeleteState } from './contracts'
-import type { SubmitError } from '../../contracts'
-import { WriteRefreshError } from '../../contracts/results'
+import { WriteRefreshError, type SubmitError } from '../../contracts/results'
 
-type DeleteOutcome =
-  | { kind: 'pending' }
-  | { kind: 'error'; error: Readonly<SubmitError>; refreshing: boolean }
-
-type DeleteResult =
-  | { kind: 'deleted'; value: unknown }
-  | { kind: 'failed'; error: Readonly<SubmitError> }
-  | { kind: 'stale' }
+type Outcome = { error?: Readonly<SubmitError>; refreshing?: boolean }
+const refreshWarning = 'Changes saved. Could not refresh the data.'
 
 export function useDeleteAction<TRecord extends object>(options: {
   view: 'list' | 'detail'
@@ -23,121 +16,98 @@ export function useDeleteAction<TRecord extends object>(options: {
   readReady?: () => boolean
 }) {
   const { data } = useFrameworkAdapters()
-  const outcomes = shallowReactive(new Map<string, DeleteOutcome>())
+  const outcomes = shallowReactive(new Map<string, Outcome>())
   const openKey = ref<string>()
   const revision = ref(0)
-  let mounted = true
-
-  watch([...options.scope], () => {
-    revision.value += 1
-    if (options.view === 'detail') outcomes.clear()
+  const detail = options.view === 'detail'
+  watch(options.scope, () => {
+    revision.value++
     openKey.value = undefined
+    if (detail) outcomes.clear()
   }, { flush: 'sync' })
-  onBeforeUnmount(() => { mounted = false })
-
-  async function refresh(key: string, outcome: Extract<DeleteOutcome, { kind: 'error' }>, error: WriteRefreshError, runRevision: number) {
-    if (!mounted || revision.value !== runRevision || outcome.refreshing || outcomes.get(key) !== outcome) return
-    const recovering = { ...outcome, refreshing: true }
-    outcomes.set(key, recovering)
-    try {
-      await error.refresh()
-      if (!mounted || outcomes.get(key) !== recovering) return
-      if (revision.value === runRevision) outcomes.delete(key)
-      else outcomes.set(key, outcome)
-    } catch (cause) {
-      if (!mounted || outcomes.get(key) !== recovering) return
-      const current = revision.value === runRevision
-      if (current && isCancelledError(cause) && options.readReady?.()) {
-        outcomes.delete(key)
-        return
-      }
-      outcomes.set(key, outcome)
-      if (current && !isCancelledError(cause)) toast.warning('Changes saved. Could not refresh the data.')
-    }
-  }
+  onBeforeUnmount(() => { revision.value++; outcomes.clear() })
 
   function state(key: string | undefined): ListViewDeleteState {
     const outcome = key === undefined ? undefined : outcomes.get(key)
-    if (key === undefined || outcome?.kind !== 'error') {
-      const pending = outcome?.kind === 'pending'
-      return { disabled: pending, pending }
-    }
-
-    const { error, refreshing } = outcome
-    const runRevision = revision.value
-    return {
-      disabled: true,
-      pending: false,
-      error,
-      ...(refreshing ? { refreshing: true } : {}),
-      ...(error instanceof WriteRefreshError ? { refresh: () => refresh(key, outcome, error, runRevision) } : {}),
-    }
+    const error = outcome?.error
+    const pending = !!outcome && !error
+    if (key === undefined || !error) return { disabled: pending, pending }
+    const version = revision.value
+    const refresh = error instanceof WriteRefreshError ? async () => {
+      if (version !== revision.value || outcome.refreshing || outcomes.get(key) !== outcome) return
+      const running = { error, refreshing: true }
+      outcomes.set(key, running)
+      try {
+        await error.refresh()
+        if (outcomes.get(key) === running) {
+          if (version === revision.value) outcomes.delete(key)
+          else outcomes.set(key, outcome)
+        }
+      } catch (cause) {
+        if (outcomes.get(key) !== running) return
+        const canceled = isCancelledError(cause)
+        if (version === revision.value && canceled && options.readReady?.()) outcomes.delete(key)
+        else outcomes.set(key, outcome)
+        if (version === revision.value && !canceled) toast.warning(refreshWarning)
+      }
+    } : undefined
+    return { disabled: true, pending, error, refreshing: outcome.refreshing, refresh }
   }
 
-  async function execute(record: TRecord, key: string, action: (record: TRecord) => Promise<unknown>): Promise<DeleteResult> {
-    const runRevision = revision.value
-    const pending: DeleteOutcome = { kind: 'pending' }
-    outcomes.set(key, pending)
-    const ownsRun = () => mounted && outcomes.get(key) === pending
-    const currentAction = () => revision.value === runRevision && (options.view === 'detail' || options.action() === action)
-    let value: unknown
-    try {
-      value = await action(record)
-    } catch (cause) {
-      if (!ownsRun()) return { kind: 'stale' }
-      const error = normalizeWriteError(cause, data.normalizeError)
-      if (error.postWrite) outcomes.set(key, { kind: 'error', error: Object.freeze(error), refreshing: false })
-      else outcomes.delete(key)
-      return currentAction() ? { kind: 'failed', error } : { kind: 'stale' }
-    }
-    const ownsOutcome = ownsRun()
-    if (ownsOutcome) outcomes.delete(key)
-    return options.view === 'detail' || (ownsOutcome && currentAction()) ? { kind: 'deleted', value } : { kind: 'stale' }
-  }
-
-  async function run(record: TRecord): Promise<unknown> {
+  async function run(record: TRecord) {
     const key = options.key(record)
     const action = options.action()
-    if (key === undefined || !action) throw new Error(`${options.view === 'list' ? 'ListView' : 'DetailView'} has no delete action.`)
+    if (key === undefined || !action) throw new Error(`${detail ? 'DetailView' : 'ListView'} has no delete action.`)
     const existing = outcomes.get(key)
-    if (existing?.kind === 'error') throw existing.error
-    if (existing) throw new Error('A delete request is already in progress.')
-    const result = await execute(record, key, action)
-    if (result.kind === 'failed') throw result.error
-    if (result.kind === 'stale') throw new Error(`Delete completed after the ${options.view} changed.`)
-    return result.value
+    if (existing) throw existing.error ?? new Error('A delete request is already in progress.')
+    const version = revision.value
+    const pending = {}
+    const owns = () => outcomes.get(key) === pending
+    const current = () => revision.value === version && (detail || options.action() === action)
+    const stale = () => new Error(`Delete completed after the ${options.view} changed.`)
+    outcomes.set(key, pending)
+    try {
+      let result: unknown
+      try {
+        result = await action(record)
+      } catch (cause) {
+        if (!owns()) throw stale()
+        const error = normalizeWriteError(cause, data.normalizeError)
+        if (error.postWrite) outcomes.set(key, { error: Object.freeze(error) })
+        throw current() ? error : stale()
+      }
+      if (detail || (owns() && current())) return result
+      throw stale()
+    } finally {
+      if (owns()) outcomes.delete(key)
+    }
   }
 
   function setOpen(key: string | undefined, open: boolean) {
-    if (key === undefined) return
-    if (open) openKey.value = key
-    else if (openKey.value === key) openKey.value = undefined
+    if (key !== undefined && (open || openKey.value === key)) openKey.value = open ? key : undefined
   }
 
-  async function confirm(record: TRecord, key: string | undefined): Promise<boolean> {
+  async function confirm(record: TRecord, key: string | undefined) {
     const action = options.action()
     if (key === undefined || openKey.value !== key || !action || outcomes.has(key)) return false
-    const runRevision = revision.value
-    const result = await execute(record, key, action)
-    if (!mounted || revision.value !== runRevision || result.kind === 'stale') return false
-    if (result.kind === 'deleted') {
-      setOpen(key, false)
-      toast.success('Record deleted.')
-      return true
+    const version = revision.value
+    const current = () => version === revision.value && (detail || options.action() === action)
+    try {
+      await run(record)
+    } catch (cause) {
+      if (!current()) return false
+      const error = cause as SubmitError
+      if (error instanceof WriteRefreshError) {
+        setOpen(key, false)
+        toast.warning(refreshWarning)
+      } else if (!error.postWrite) toast.error(error.message)
+      return false
     }
-    if (result.error instanceof WriteRefreshError) {
-      setOpen(key, false)
-      toast.warning('Changes saved. Could not refresh the data.')
-    } else if (!result.error.postWrite) toast.error(result.error.message)
-    return false
+    if (!current()) return false
+    setOpen(key, false)
+    toast.success('Record deleted.')
+    return true
   }
 
-  return {
-    state,
-    run,
-    confirm,
-    setOpen,
-    openKey: computed(() => openKey.value),
-    revision: computed(() => revision.value),
-  }
+  return { state, run, confirm, setOpen, openKey, revision }
 }

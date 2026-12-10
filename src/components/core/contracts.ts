@@ -16,18 +16,18 @@ interface CollectionQueryOptions<TQuery extends object> {
   reorderable?: boolean
 }
 
-interface CollectionOptions<TQuery extends object> extends CollectionQueryOptions<TQuery> {
-  meta?: CollectionMeta
-  searchParameters?: Record<string, unknown>
-  resource?: string
-  query?: TQuery
-}
-
 type CollectionSource<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
   | { data: TRecord[]; load?: never }
   | { load: Load<CollectionLoadContext<TQuery>, CollectionResult<TRecord>>; data?: never }
 
-export type CollectionSourceOptions<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> = CollectionOptions<TQuery> & CollectionSource<TRecord, TQuery> & { sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>> }
+export type CollectionSourceOptions<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
+  CollectionQueryOptions<TQuery> & CollectionSource<TRecord, TQuery> & {
+    meta?: CollectionMeta
+    searchParameters?: Record<string, unknown>
+    resource?: string
+    query?: TQuery
+    sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>>
+  }
 
 export interface CollectionSlotProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> {
   records: TRecord[]
@@ -41,11 +41,8 @@ export interface CollectionSlotProps<TRecord extends object = Record<string, unk
   updateQuery: (patch: QueryValues) => void
 }
 
-interface TablePresentationOptions<
-  TRecord extends object = Record<string, unknown>,
-  TQuery extends object = Record<string, unknown>,
-  TContext extends object = Readonly<Record<string, unknown>>,
-> extends CollectionQueryOptions<TQuery>, TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext> {
+interface TablePresentationOptions<TRecord extends object, TQuery extends object, TContext extends object>
+  extends CollectionQueryOptions<TQuery>, TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext> {
   density?: 'comfortable' | 'compact'
   minColumnWidth?: number
   maxColumnWidth?: number
@@ -55,11 +52,8 @@ interface TablePresentationOptions<
   footerRows?: readonly TableFooterRow[]
 }
 
-export type TableProps<
-  TRecord extends object = Record<string, unknown>,
-  TQuery extends object = Record<string, unknown>,
-  TContext extends object = Readonly<Record<string, unknown>>,
-> = TablePresentationOptions<TRecord, TQuery, TContext> & CollectionSourceOptions<TRecord, TQuery>
+export type TableProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
+  TablePresentationOptions<TRecord, TQuery, TContext> & CollectionSourceOptions<TRecord, TQuery>
 
 export interface TreeRowContext {
   key: string
@@ -70,16 +64,14 @@ export interface TreeRowContext {
   toggleExpanded: () => void
 }
 
-type TreeExpansionOptions = {
-  expandedKeys?: readonly string[]
-  defaultExpandedKeys?: readonly string[]
-}
-
 export type TreePresentationOptions<TRecord extends object> = {
-  rowKey: string | ((record: TRecord) => string | number)
+  rowKey: NonNullable<TablePresentationOptions<TRecord, object, object>['rowKey']>
   children: (record: TRecord) => readonly TRecord[]
   treeColumn: string
-} & TreeExpansionOptions
+  expandedKeys?: readonly string[]
+  defaultExpandedKeys?: readonly string[]
+  subtreeFooterRows?: SubtreeFooterRows<TRecord>
+}
 
 export interface TableFooterCell {
   text?: string | number
@@ -105,7 +97,7 @@ export type SubtreeFooterRows<TRecord extends object> = (scope: TreeRowScope<TRe
 export type TreeTableProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
   Omit<TableProps<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> &
   CollectionSource<TRecord, TQuery> &
-  TreePresentationOptions<TRecord> & { subtreeFooterRows?: SubtreeFooterRows<TRecord> }
+  TreePresentationOptions<TRecord>
 
 export interface TableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends TablePresentationOptions<TRecord, TQuery, TContext> {
   records: TRecord[]
@@ -119,11 +111,8 @@ export interface TableContentProps<TRecord extends object = Record<string, unkno
   updateQuery?: (patch: QueryValues) => void
 }
 
-export type TreeTableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = Omit<
-  TableContentProps<TRecord, TQuery, TContext>,
-  'reorderable' | 'rowKey'
-> &
-  TreePresentationOptions<TRecord> & { subtreeFooterRows?: SubtreeFooterRows<TRecord> }
+export type TreeTableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
+  Omit<TableContentProps<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> & TreePresentationOptions<TRecord>
 
 export interface RowReorderPayload<TRecord extends object = Record<string, unknown>> {
   rows: TRecord[]
@@ -133,15 +122,38 @@ export interface RowReorderPayload<TRecord extends object = Record<string, unkno
   query: QueryValues
 }
 
-interface DetailOptions<TRecord extends object, TContext extends object> extends DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> {
-  sourceGuard?: SourceGuard<TRecord, RecordLoadContext>
-  recordIdentity?: (record: TRecord) => RecordIdentity
-  id?: RecordIdentity
-  searchParameters?: Record<string, unknown>
-  resource?: string
-  namespace?: QueryNamespace
+type DetailSource<TRecord extends object> =
+  | { data: TRecord; load?: never }
+  | { load: Load<RecordLoadContext, RecordResult<TRecord>>; data?: never }
+
+export type DetailProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
+  DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> & DetailSource<TRecord> & {
+    sourceGuard?: SourceGuard<TRecord, RecordLoadContext>
+    recordIdentity?: (record: TRecord) => RecordIdentity
+    id?: RecordIdentity
+    searchParameters?: Record<string, unknown>
+    resource?: string
+    namespace?: QueryNamespace
+  }
+
+export interface TableSlots<TRecord extends object, TQuery extends object, TRow = { record: TRecord; index: number }, TField = unknown> {
+  collection?: (scope: CollectionSlotProps<TRecord, TQuery>) => unknown
+  loading?: () => unknown
+  error?: (scope: { error?: SubmitError }) => unknown
+  empty?: () => unknown
+  'row-prefix'?: (scope: TRow) => unknown
+  'row-actions'?: (scope: TRow) => unknown
+  'pagination-summary'?: (scope: { start: number; end: number; total?: number; query: QueryValues }) => unknown
+  'page-size-control'?: (scope: { options: number[]; limit: number; setPageSize: (value: unknown) => void }) => unknown
+  [name: `cell:${string}`]: (scope: TRow & { value: unknown; field: TField }) => unknown
 }
-
-type DetailSource<TRecord extends object> = { data: TRecord; load?: never } | { load: Load<RecordLoadContext, RecordResult<TRecord>>; data?: never }
-
-export type DetailProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = DetailOptions<TRecord, TContext> & DetailSource<TRecord>
+export type TableEvents<TRecord extends object> = {
+  (event: 'update:query', query: QueryValues): void
+  (event: 'update:visibleColumns', columns: string[]): void
+  (event: 'update:columnSizing', sizes: Record<string, number>): void
+  (event: 'row-click', record: TRecord, index: number): void
+  (event: 'row-reorder', payload: RowReorderPayload<TRecord>): void
+}
+export type TreeTableEvents<TRecord extends object> = TableEvents<TRecord> & {
+  (event: 'update:expandedKeys', keys: string[]): void
+}

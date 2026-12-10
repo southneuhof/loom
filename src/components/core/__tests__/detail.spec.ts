@@ -50,12 +50,6 @@ describe('Detail core', () => {
     multiline.unmount()
   })
 
-  it('rejects supplying both data and load', () => {
-    expect(() => mountCore(Detail, { fields, data: record, load: () => record })).toThrow(
-      '[loom][SURFACE_DATA_SOURCE_INVALID] Detail requires exactly one of "data" or "load".',
-    )
-  })
-
   it('loads by record identity and exposes reload', async () => {
     const load = vi.fn(async ({ id }: { id?: string | number }) => ({ ...record, name: `Admin ${id}` }))
     const view = mountCore(Detail, { fields, id: 7, load })

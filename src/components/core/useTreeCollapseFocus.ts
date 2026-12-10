@@ -4,61 +4,31 @@ export function useTreeCollapseFocus(getHierarchy: () => {
   expandedKeys: readonly string[]
   parentKeys: ReadonlyMap<string, string | null>
 } | undefined) {
-  const treeRows = new WeakMap<HTMLTableRowElement, { key: string; footer: boolean }>()
-  function registerTreeRow(element: unknown, key: string, footer: boolean) {
-    if (element instanceof HTMLTableRowElement) treeRows.set(element, { key, footer })
+  const rows = new WeakMap<HTMLTableRowElement, { key: string; footer: boolean }>()
+  watch(() => getHierarchy()?.expandedKeys, (keys, previous) => {
+    const hierarchy = getHierarchy()
+    if (!hierarchy || !keys || !previous || typeof document === 'undefined') return
+    const active = document.activeElement
+    let row = active?.closest('tr')
+    while (row && !rows.has(row)) row = row.parentElement?.closest('tr')
+    const focused = row && rows.get(row)
+    if (!focused) return
+
+    const expanded = new Set(keys)
+    let target: string | undefined
+    for (let key = focused.footer ? focused.key : hierarchy.parentKeys.get(focused.key); key != null; key = hierarchy.parentKeys.get(key)) {
+      if (!expanded.has(key)) target = previous.includes(key) ? key : undefined
+    }
+    if (target === undefined) return
+    const root = row?.closest('table')
+    void nextTick(() => {
+      if (active?.isConnected) return
+      const button = Array.from(root?.querySelectorAll<HTMLButtonElement>('.is-tree-table-disclosure') ?? [])
+        .find(button => button.closest('table') === root && button.closest('tr')?.dataset.treeKey === target)
+      button?.focus()
+    })
+  })
+  return (element: unknown, key: string, footer = false) => {
+    if (element instanceof HTMLTableRowElement) rows.set(element, { key, footer })
   }
-
-  const disclosureElements = new Map<string, HTMLButtonElement>()
-  function setDisclosureElement(key: string, element: unknown) {
-    const root = element && typeof element === 'object' && '$el' in element ? Reflect.get(element, '$el') : element
-    if (root instanceof HTMLButtonElement) disclosureElements.set(key, root)
-    else disclosureElements.delete(key)
-  }
-
-  watch(
-    () => getHierarchy()?.expandedKeys,
-    (nextKeys, previousKeys) => {
-      const hierarchy = getHierarchy()
-      if (!hierarchy || !nextKeys || !previousKeys || typeof document === 'undefined') return
-      const active = document.activeElement
-      if (!(active instanceof HTMLElement)) return
-      let row = active.closest('tr')
-      while (row && !treeRows.has(row)) row = row.parentElement?.closest('tr') ?? null
-      const focusedRow = row && treeRows.get(row)
-      if (!focusedRow) return
-
-      const next = new Set(nextKeys)
-      const previous = new Set(previousKeys)
-      let candidate = focusedRow.footer ? focusedRow.key : hierarchy.parentKeys.get(focusedRow.key) ?? null
-      let target: string | undefined
-      while (candidate !== null) {
-        if (previous.has(candidate) && !next.has(candidate)) {
-          let visible = true
-          let parent = hierarchy.parentKeys.get(candidate) ?? null
-          while (parent !== null) {
-            if (!next.has(parent)) {
-              visible = false
-              break
-            }
-            parent = hierarchy.parentKeys.get(parent) ?? null
-          }
-          if (visible) {
-            target = candidate
-            break
-          }
-        }
-        candidate = hierarchy.parentKeys.get(candidate) ?? null
-      }
-      if (target) {
-        const targetKey = target
-        void nextTick(() => {
-          if (!active.isConnected) disclosureElements.get(targetKey)?.focus()
-        })
-      }
-    },
-    { flush: 'pre' }
-  )
-
-  return { registerTreeRow, setDisclosureElement }
 }

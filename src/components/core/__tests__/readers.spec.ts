@@ -185,7 +185,6 @@ describe('shared resource readers', () => {
     let reader: CollectionReader<RecordRow, Query> | undefined
     const view = mountReader(() => {
       reader = useCollection(() => source.value, {
-        queryControlled: () => true,
         onUpdateQuery: (query) => {
           updates.push(query)
           controlledQuery.value = { status: String(query.status) }

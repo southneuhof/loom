@@ -2,6 +2,19 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toValue, watch, t
 import { downloadXlsx, print } from '@southneuhof/spool'
 import type { ExportControls, ExportOptions, ExportFormat } from './contracts'
 
+const defaultExportStyles: NonNullable<ExportOptions['styles']> = {
+  mode: 'isolated',
+  css: `
+:root{color-scheme:light}
+body{background:white;color:black;font:12px Arial,sans-serif}
+.loom-export-document,.loom-export-document *{background:transparent!important;color:black!important;box-shadow:none!important}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #999!important;padding:4px 6px;vertical-align:top;text-align:start}
+th{font-weight:bold}
+caption{text-align:start;font-weight:bold;margin-bottom:8px}
+`,
+}
+
 export function useExport<TSnapshot>(options: {
   available: MaybeRefOrGetter<boolean>
   hasDownloads?: MaybeRefOrGetter<boolean>
@@ -13,23 +26,25 @@ export function useExport<TSnapshot>(options: {
   const target = shallowRef<HTMLElement>()
   const snapshot = shallowRef<TSnapshot>()
   const pending = ref(0)
+  const busy = computed(() => pending.value > 0)
   const error = shallowRef<Error>()
   const configuration = shallowRef<ExportOptions>({})
   let source = new AbortController()
   let queue = Promise.resolve()
-  const formats = computed<readonly ExportFormat[]>(() => toValue(options.configuration).formats ?? ['xlsx', 'pdf'])
+  const formats = computed(() => toValue(options.configuration).formats ?? ['xlsx', 'pdf'] as const)
   const available = computed(() => toValue(options.available) && (formats.value.length > 0 || Boolean(toValue(options.hasDownloads))))
 
   async function prepare(signal: AbortSignal, reload = false) {
     if (reload || snapshot.value === undefined) {
       const config = { ...toValue(options.configuration) }
-      const value = await options.prepare(signal)
+      config.styles ??= config.component ? undefined : defaultExportStyles
+      const prepared = await options.prepare(signal)
       signal.throwIfAborted()
       configuration.value = config
-      snapshot.value = value
+      snapshot.value = prepared
       await nextTick()
-      signal.throwIfAborted()
     }
+    signal.throwIfAborted()
     if (!target.value) throw new Error('[loom] Export template is not ready.')
     return target.value
   }
@@ -42,19 +57,18 @@ export function useExport<TSnapshot>(options: {
     if (!available.value) return Promise.resolve()
     const { signal } = source
     pending.value += 1
-    const command = queue.then(async () => {
-      if (signal.aborted || !available.value) return
-      error.value = undefined
+    queue = queue.then(async () => {
       try {
+        if (signal.aborted || !available.value) return
+        error.value = undefined
         await operation(signal)
       } catch (cause) {
         if (!signal.aborted) reportError(cause)
+      } finally {
+        if (!signal.aborted) pending.value--
       }
-    }).finally(() => {
-      if (signal === source.signal) pending.value -= 1
     })
-    queue = command
-    return command
+    return queue
   }
 
   function output(format: ExportFormat) {
@@ -69,8 +83,8 @@ export function useExport<TSnapshot>(options: {
 
   const controls = computed<ExportControls>(() => ({
     available: available.value,
-    disabled: pending.value > 0 || !available.value,
-    pending: pending.value > 0,
+    disabled: busy.value || !available.value,
+    pending: busy.value,
     error: error.value,
     formats: formats.value,
     openPreview: () => run(async (signal) => {

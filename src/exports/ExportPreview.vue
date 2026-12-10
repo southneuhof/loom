@@ -1,20 +1,16 @@
 <script setup lang="ts" generic="TRecord extends object, TContext extends object">
-import { nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { prepareDocument } from '@southneuhof/spool'
 import type { ExportControls, ExportOptions, ExportFormat } from './contracts'
 import type { ViewExportSnapshot } from './document'
-import ExportBody from './ExportBody.vue'
+import { ExportFields, ExportTable } from '@southneuhof/spool/vue'
+import DisplayValue from '../display/DisplayValue.vue'
 import { useFrameworkUiDefaults } from '../defaults/uiDefaults'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@southneuhof/loom-m3-vue'
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@southneuhof/loom-m3-vue'
+
 const props = defineProps<{ snapshot?: ViewExportSnapshot<TRecord, TContext>; configuration: ExportOptions; controls: ExportControls; outputFormats?: readonly ExportFormat[] }>()
+const entries = computed(() => props.snapshot?.entries.map(row => Object.fromEntries(row.map(entry => [entry.field.key, entry]))))
+const formats = computed(() => (props.outputFormats ?? props.controls.formats).filter(format => props.controls.formats.includes(format)))
 const emit = defineEmits<{ error: [error: Error] }>()
 const open = defineModel<boolean>({ default: false })
 const target = defineModel<HTMLElement>('target')
@@ -27,10 +23,10 @@ const tabButtons = ref<HTMLButtonElement[]>([])
 const ui = useFrameworkUiDefaults()
 const preparing = ref(false)
 watch(host, value => { target.value = value }, { flush: 'sync' })
-watch([host, open, () => props.configuration, () => props.snapshot], async ([element, visible, configuration], _, onCleanup) => {
+watch([host, previewHost, open, () => props.configuration, () => props.snapshot], async ([element, container, visible, configuration], _, onCleanup) => {
   sheets.value = []
   preparing.value = false
-  if (!visible || !element) return
+  if (!visible || !element || !container) return
   const controller = new AbortController()
   const { signal } = controller
   let prepared: Awaited<ReturnType<typeof prepareDocument>> | undefined
@@ -40,20 +36,9 @@ watch([host, open, () => props.configuration, () => props.snapshot], async ([ele
   })
   preparing.value = true
   try {
-    await nextTick()
-    if (!previewHost.value || signal.aborted) return
-    prepared = await prepareDocument({
-      target: element,
-      container: previewHost.value,
-      orientation: configuration.orientation,
-      styles: configuration.styles,
-      title: ui.exportPreviewLabel,
-      signal,
-    })
-    if (signal.aborted) {
-      prepared.dispose()
-      return
-    }
+    const { orientation, styles } = configuration
+    prepared = await prepareDocument({ target: element, container, orientation, styles, title: ui.exportPreviewLabel, signal })
+    if (signal.aborted) return prepared.dispose()
     prepared.frame.style.cssText = 'width:100%;height:60vh;border:0;position:static;visibility:visible'
     prepared.frame.removeAttribute('aria-hidden')
     sheets.value = Array.from(prepared.target.querySelectorAll<HTMLElement>('[data-xlsx-sheet]'))
@@ -86,7 +71,16 @@ function navigateSheets(event: KeyboardEvent) {
   <div style="position:fixed;left:-100000px;top:0;width:1000px;pointer-events:none" aria-hidden="true">
     <div v-if="snapshot" ref="host" class="loom-export-document">
       <component :is="configuration.component" v-if="configuration.component" v-bind="snapshot" :config="snapshot.config" />
-      <ExportBody v-else :snapshot="snapshot" />
+      <ExportTable v-else-if="snapshot.document.kind === 'table'" :document="snapshot.document">
+        <template #cell="{ column, index }">
+          <DisplayValue v-if="entries?.[index]?.[column.id]" :field="entries[index][column.id].field" :record="entries[index][column.id].record" :value="entries[index][column.id].value" :index="index" />
+        </template>
+      </ExportTable>
+      <ExportFields v-else :document="snapshot.document">
+        <template #value="{ index }">
+          <DisplayValue v-if="snapshot.entries[0]?.[index]" :field="snapshot.entries[0][index].field" :record="snapshot.entries[0][index].record" :value="snapshot.entries[0][index].value" :index="index" />
+        </template>
+      </ExportFields>
     </div>
   </div>
   <Dialog v-model:open="open">
@@ -102,8 +96,8 @@ function navigateSheets(event: KeyboardEvent) {
       <p v-if="preparing" role="status">{{ ui.loadingLabel }}</p>
       <p v-if="controls.error" role="alert">{{ controls.error.message }}</p>
       <DialogFooter>
-        <Button v-if="controls.formats.includes('pdf') && (!outputFormats || outputFormats.includes('pdf'))" variant="outlined" :disabled="controls.disabled || preparing" @click="controls.printPdf">{{ ui.exportPdfLabel }}</Button>
-        <Button v-if="controls.formats.includes('xlsx') && (!outputFormats || outputFormats.includes('xlsx'))" :disabled="controls.disabled || preparing" @click="controls.downloadXlsx">{{ ui.exportXlsxLabel }}</Button>
+        <Button v-if="formats.includes('pdf')" variant="outlined" :disabled="controls.disabled || preparing" @click="controls.printPdf">{{ ui.exportPdfLabel }}</Button>
+        <Button v-if="formats.includes('xlsx')" :disabled="controls.disabled || preparing" @click="controls.downloadXlsx">{{ ui.exportXlsxLabel }}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

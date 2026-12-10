@@ -1,15 +1,4 @@
-<script
-  setup
-  lang="ts"
-  generic="
-    TInput extends object = Record<string, unknown>,
-    TOutput extends object = Record<string, unknown>,
-    TResult = unknown,
-    TKeys extends string = Extract<keyof TInput, string>,
-    TContext extends object = Readonly<Record<string, unknown>>,
-    TFields extends object = {}
-  "
->
+<script setup lang="ts" generic="TInput extends object = Record<string, unknown>, TOutput extends object = Record<string, unknown>, TResult = unknown, TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {}">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -23,17 +12,7 @@ import { useFrameworkAdapters } from '../../adapters/projectAdapters'
 import { useLoader } from '../../query'
 import { stableValue } from '../../query/keys'
 import { recordCacheKey, instanceIdentity } from '../core/useCoreData'
-import {
-  Button,
-  Card,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@southneuhof/loom-m3-vue'
+import { Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@southneuhof/loom-m3-vue'
 import PageHeader from './PageHeader.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { withCurrentQuery } from './routeQuery'
@@ -42,65 +21,48 @@ const props = withDefaults(defineProps<FormViewProps<TInput, TOutput, TResult, T
 defineSlots<FormViewSlots<TInput, TOutput, TResult, TKeys, TContext, TFields>>()
 const source = computed(() => ('resolve' in props.form ? props.form : undefined))
 const owner = instanceIdentity('form-view')
-const scopeKey = computed(() => {
-  const binding = source.value
-  return recordCacheKey(binding?.resource ?? owner, binding?.id, 'edit-record', binding?.namespace, binding?.searchParameters ?? {}, binding?.load)
-})
+const scopeKey = computed(() => recordCacheKey(source.value?.resource ?? owner, source.value?.id,
+  'edit-record', source.value?.namespace, source.value?.searchParameters ?? {}, source.value?.load))
 const editorVersion = ref(0)
-watch(() => JSON.stringify(scopeKey.value), () => {
-  editorVersion.value += 1
-}, { flush: 'sync' })
+watch(() => JSON.stringify(scopeKey.value), () => { editorVersion.value++ }, { flush: 'sync' })
 const sourceKey = computed(() => [...scopeKey.value, owner, editorVersion.value])
 const reader = useLoader<RecordLoadContext, object | undefined>({
   key: sourceKey,
   context: computed(() => ({ id: source.value?.id, searchParameters: source.value?.searchParameters ?? {} })),
   load: computed(() => source.value?.load),
 })
-const resolved = shallowRef<{ record: object; form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> }>()
-const resolutionError = shallowRef<SubmitError>()
-const adapters = useFrameworkAdapters()
-watch(
-  () => JSON.stringify(sourceKey.value),
-  () => {
-    resolved.value = undefined
-    resolutionError.value = undefined
-  },
-  { flush: 'sync' }
-)
+const resolved = shallowRef<{ record: object; form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> } | { error: SubmitError }>()
+const { data } = useFrameworkAdapters()
+watch(editorVersion, () => { resolved.value = undefined }, { flush: 'sync' })
 function resolveRecord(record: object | undefined) {
-  if (!record || !source.value || resolved.value) return
+  if (!record || !source.value || (resolved.value && 'form' in resolved.value)) return
   try {
     resolved.value = { record, form: source.value.resolve(record) }
-    resolutionError.value = undefined
   } catch (error) {
-    resolutionError.value = adapters.data.normalizeError(error)
+    resolved.value = { error: data.normalizeError(error) }
   }
 }
 watch(reader.data, resolveRecord, { immediate: true })
-const loadError = computed(() => reader.error.value ?? resolutionError.value)
-const record = computed(() => resolved.value?.record)
+const editor = computed(() => resolved.value && 'form' in resolved.value ? resolved.value : undefined)
+const loadError = computed(() => reader.error.value ?? (resolved.value && 'error' in resolved.value ? resolved.value.error : undefined))
+const record = computed(() => editor.value?.record)
 const form = computed(() => 'resolve' in props.form
-  ? resolved.value && { ...resolved.value.form, disabled: props.form.disabled ?? resolved.value.form.disabled }
-  : props.form
-)
+  ? editor.value && { ...editor.value.form, disabled: props.form.disabled ?? editor.value.form.disabled }
+  : props.form)
 const saved = shallowRef<{ result: TResult; values: Readonly<Record<string, unknown>>; original?: object }>()
-const useDefaultCompletion = computed(() => props.completion !== undefined && props.afterSubmit === undefined && props.defaultTo !== false)
-const savedDestinations = computed(() => {
-  if (!saved.value) return []
-  const explicit = props.defaultTo
-  if (explicit !== undefined && explicit !== false) {
-    const target = typeof explicit === 'function' ? explicit(saved.value.result) : explicit
-    return target === undefined ? [] : [target]
-  }
-  return props.completion?.destinations(saved.value.result, saved.value.values, saved.value.original) ?? []
+function defaultTarget(result: TResult) {
+  const to = props.defaultTo
+  return typeof to === 'function' ? to(result) : to || undefined
+}
+const savedTarget = computed(() => {
+  const value = saved.value
+  if (!value) return
+  return props.defaultTo === undefined
+    ? props.completion?.destinations(value.result, value.values, value.original)[0]
+    : defaultTarget(value.result)
 })
-watch(
-  () => JSON.stringify(stableValue([sourceKey.value, props.form.resource, props.form.id, props.form.namespace, props.form.searchParameters])),
-  () => {
-    saved.value = undefined
-  },
-  { flush: 'sync' }
-)
+watch(() => JSON.stringify(stableValue([editorVersion.value, props.form.resource, props.form.id, props.form.namespace, props.form.searchParameters])),
+  () => { saved.value = undefined }, { flush: 'sync' })
 const emit = defineEmits<{
   (event: 'submitted', submission: FormSubmission<TOutput, TResult>): void
   (event: 'error', error: SubmitError): void
@@ -109,8 +71,6 @@ const slots = useSlots()
 const router = useRouter()
 const uiDefaults = useFrameworkUiDefaults()
 const submitLabel = computed(() => form.value?.submitLabel ?? uiDefaults.submitLabel)
-const submittingLabel = computed(() => form.value?.submittingLabel ?? submitLabel.value)
-const hasSubmit = computed(() => typeof form.value?.submit === 'function')
 const instance = shallowRef<FormExposed<TInput, TOutput, TResult, TContext> | null>(null)
 const draft = computed(() => instance.value?.draft)
 const dirty = computed(() => instance.value?.dirty ?? false)
@@ -120,22 +80,13 @@ const postWriteError = computed(() => instance.value?.postWriteError)
 const validating = computed(() => instance.value?.validating ?? false)
 const inputPending = computed(() => instance.value?.inputPending ?? false)
 const discardDialogOpen = ref(false)
-const allowNextLeave = ref(false)
+let allowNextLeave = false
 let resolvePendingLeave: ((allow: boolean) => void) | undefined
-
-const formSlotNames = () => Object.keys(slots).filter((name) => name === 'loading' || name === 'load-error' || name.startsWith('input:'))
-
-function validate() {
-  return instance.value?.validate()
-}
-
-function submit(options?: Parameters<FormExposed<TInput, TOutput, TResult, TContext>['submit']>[0]) {
-  return saved.value ? undefined : instance.value?.submit(options)
-}
-
-function reset() {
-  instance.value?.reset()
-}
+const formSlotNames = () => Object.keys(slots).filter(name => name === 'loading' || name === 'load-error' || name.startsWith('input:'))
+const validate = () => instance.value?.validate()
+const submit = (options?: Parameters<FormExposed<TInput, TOutput, TResult, TContext>['submit']>[0]) =>
+  saved.value ? undefined : instance.value?.submit(options)
+const reset = () => instance.value?.reset()
 
 async function refresh(): Promise<void> {
   if (source.value && !postWriteError.value) {
@@ -153,55 +104,36 @@ function settlePendingLeave(allow: boolean) {
   resolve?.(allow)
 }
 
+async function navigate(to: RouteTarget) {
+  allowNextLeave = true
+  try { await router.replace(to as RouteLocationRaw) }
+  finally { allowNextLeave = false }
+}
+
 async function retryNavigation() {
-  const target = savedDestinations.value[0]
-  if (!target) return
-  allowNextLeave.value = true
   try {
-    const navigation = await router.replace(withCurrentQuery(target, router.currentRoute.value.query, router) as RouteLocationRaw)
-    if (navigation) allowNextLeave.value = false
-  } catch {
-    allowNextLeave.value = false
-  }
+    if (savedTarget.value) await navigate(withCurrentQuery(savedTarget.value, router))
+  } catch {}
 }
 
 async function submitted(submission: FormSubmission<TOutput, TResult>) {
   const { result, values, refreshError } = submission
-  const complete = useDefaultCompletion.value
-  if (complete) {
+  if (props.completion && !props.afterSubmit && props.defaultTo !== false) {
     saved.value = { result, values: values as Readonly<Record<string, unknown>>, original: record.value }
   }
   emit('submitted', submission)
-  const successMessage = props.successMessage === undefined ? 'Changes saved.' : props.successMessage
-  if (successMessage && refreshError === undefined) toast.success(successMessage)
-  if (complete) {
-    await retryNavigation()
-    return
-  }
+  const message = props.successMessage ?? 'Changes saved.'
+  if (message && !refreshError) toast.success(message)
+  if (saved.value) return retryNavigation()
 
   let handled = false
-  const navigate = async (to: RouteTarget) => {
-    handled = true
-    allowNextLeave.value = true
-    try {
-      const navigation = await router.replace(to as RouteLocationRaw)
-      if (navigation) allowNextLeave.value = false
-    } catch (error) {
-      allowNextLeave.value = false
-      throw error
-    }
-  }
   try {
-    const target = props.defaultTo
-    const destination = target === false ? undefined : typeof target === 'function' ? target(result) : target
-    const defaultTo = destination === undefined ? undefined : withCurrentQuery(destination, router.currentRoute.value.query, router)
+    const target = defaultTarget(result)
     const context: AfterSubmitContext<TResult> = {
       result,
-      defaultTo,
-      navigate,
-      preventDefaultNavigation: () => {
-        handled = true
-      },
+      defaultTo: target === undefined ? undefined : withCurrentQuery(target, router),
+      navigate: to => { handled = true; return navigate(to) },
+      preventDefaultNavigation: () => { handled = true },
     }
     await props.afterSubmit?.(context)
     if (!handled && context.defaultTo) await navigate(context.defaultTo)
@@ -211,12 +143,13 @@ async function submitted(submission: FormSubmission<TOutput, TResult>) {
 }
 
 onBeforeRouteLeave(() => {
-  if (allowNextLeave.value) {
-    allowNextLeave.value = false
+  if (allowNextLeave) {
+    allowNextLeave = false
     return true
   }
   if (saved.value || !instance.value?.dirty) return true
 
+  settlePendingLeave(false)
   discardDialogOpen.value = true
   return new Promise<boolean>((resolve) => {
     resolvePendingLeave = resolve
@@ -229,20 +162,13 @@ function beforeUnload(event: BeforeUnloadEvent) {
 }
 
 onMounted(() => {
-  watch(
-    () => !saved.value && (instance.value?.dirty ?? false),
-    (dirty) => {
-      if (dirty) window.addEventListener('beforeunload', beforeUnload)
-      else window.removeEventListener('beforeunload', beforeUnload)
-    },
-    { immediate: true }
-  )
+  watch(() => !saved.value && dirty.value, (dirty, _, cleanup) => {
+    if (!dirty) return
+    window.addEventListener('beforeunload', beforeUnload)
+    cleanup(() => window.removeEventListener('beforeunload', beforeUnload))
+  }, { immediate: true })
 })
-
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', beforeUnload)
-  settlePendingLeave(false)
-})
+onBeforeUnmount(() => settlePendingLeave(false))
 </script>
 
 <template>
@@ -257,7 +183,7 @@ onBeforeUnmount(() => {
         <slot v-if="saved" name="saved" :result="saved.result" :values="saved.values" :retry-navigation="retryNavigation">
           <div class="flex flex-col gap-3" role="status">
             <p>Changes saved.</p>
-            <Button v-if="savedDestinations.length" type="button" variant="text" @click="retryNavigation()">Continue</Button>
+            <Button v-if="savedTarget" type="button" variant="text" @click="retryNavigation()">Continue</Button>
           </div>
         </slot>
         <template v-else-if="!form">
@@ -277,8 +203,8 @@ onBeforeUnmount(() => {
               <slot name="actions" v-bind="{ ...actions, refresh }">
                 <div class="is-form-view-controls flex flex-col gap-2 border-t border-outline-variant pt-5 sm:flex-row sm:justify-end">
                   <Button type="button" variant="text" class="w-full sm:w-auto" :disabled="instance?.submitting || instance?.validating" @click="router.back()">Cancel</Button>
-                  <Button v-if="hasSubmit" type="submit" class="w-full sm:w-auto" :disabled="form.disabled === true || actions.submitPending || postWriteError !== undefined || actions.inputPending">{{
-                    instance?.submitting ? submittingLabel : submitLabel
+                  <Button v-if="form.submit" type="submit" class="w-full sm:w-auto" :disabled="form.disabled === true || actions.submitPending || postWriteError !== undefined || actions.inputPending">{{
+                    submitting ? form.submittingLabel ?? submitLabel : submitLabel
                   }}</Button>
                 </div>
               </slot>
@@ -288,8 +214,7 @@ onBeforeUnmount(() => {
       </div>
     </Card>
 
-    <Dialog v-model:open="discardDialogOpen" @update:open="(value) => { if (!value) settlePendingLeave(false) }">
-      <DialogTrigger as-child><button type="button" class="sr-only" aria-hidden="true" tabindex="-1">Open discard changes dialog</button></DialogTrigger>
+    <Dialog :open="discardDialogOpen" @update:open="(value) => { if (!value) settlePendingLeave(false) }">
       <DialogContent show-close class="min-w-0 max-h-[95vh]">
         <DialogHeader>
           <DialogTitle>Discard unsaved changes?</DialogTitle>
@@ -302,8 +227,6 @@ onBeforeUnmount(() => {
       </DialogContent>
     </Dialog>
 
-    <footer>
-      <slot name="footer" :draft="draft" />
-    </footer>
+    <footer><slot name="footer" :draft="draft" /></footer>
   </section>
 </template>

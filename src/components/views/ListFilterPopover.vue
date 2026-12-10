@@ -8,16 +8,14 @@ import FormRendering from '../core/FormRendering.vue'
 
 type FormProps = Parameters<typeof FormRendering<TInput, TKeys>>[0]
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   session?: FormProps['session']
   sections?: FormProps['sections']
   context?: FormProps['context']
   activeFilterKeys: readonly string[]
   resetLabel?: string
   apply: () => Promise<boolean>
-}>(), {
-  resetLabel: 'Reset filter',
-})
+}>()
 
 const emit = defineEmits<{ reset: [] }>()
 const open = ref(false)
@@ -44,11 +42,9 @@ async function applyFilters() {
           {{ filter.label }}
         </StatusChip>
       </div>
-      <div v-if="session" class="flex flex-col gap-5">
-        <FormRendering :session="session" :sections="sections" :context="context" />
-      </div>
+      <FormRendering v-if="session" :session="session" :sections="sections" :context="context" />
       <div class="flex justify-end gap-2">
-        <Button type="button" variant="text" @click="emit('reset')">{{ resetLabel }}</Button>
+        <Button type="button" variant="text" @click="emit('reset')">{{ resetLabel ?? 'Reset filter' }}</Button>
         <Button type="button" @click="applyFilters">Apply filters</Button>
       </div>
     </PopoverContent>
