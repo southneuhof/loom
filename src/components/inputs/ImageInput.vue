@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="TMode extends FileInputMode = 'asset', TMulti extends boolean = false">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import type { FileInputMode, FileInputModelValue, ImageInputProps } from './fileInput.types'
 import type { FileInputRow } from './useFileInputController'
 import { progressPercentage, useUploadInput } from './useFileAcquisition'
@@ -7,7 +7,6 @@ import { useFieldAttrs } from './useFieldAttrs'
 import FileManagerPickerDialog from '../../file-manager/FileManagerPickerDialog.vue'
 import { useFileObjectUrls } from './useFileObjectUrls'
 import ImagePreview from '../base/ImagePreview.vue'
-import Draggable from 'vuedraggable'
 import BaseInput from './BaseInput.vue'
 import {
   Button,
@@ -22,6 +21,8 @@ import Icon from '../base/Icon.vue'
 import Loader from '../base/Loader.vue'
 
 defineOptions({ inheritAttrs: false })
+
+const Draggable = defineAsyncComponent(() => import('vuedraggable'))
 
 const props = defineProps<ImageInputProps<TMode, TMulti>>()
 const modelValue = defineModel<FileInputModelValue<TMode, TMulti>>()

@@ -1,5 +1,4 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
-import { getOutsideInteractionSelectors } from "../../utilities/outside-interaction";
 import { computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
 import type {
@@ -20,7 +19,6 @@ import { stableValue } from "../../query/keys";
 import { checkIdentityValue } from "../../resources/identity";
 import { resourceLoaderIdentity } from "../../resources/sourceMetadata";
 import Table from "../core/Table.vue";
-import FormRendering from "../core/FormRendering.vue";
 import { useFormDraft } from "../../forms/useFormDraft";
 import { equalValue, snapshotDraft } from "../../forms/draftValues";
 import {
@@ -38,10 +36,6 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Switch,
 } from '@southneuhof/loom-m3-vue'
 import Icon from "../base/Icon.vue";
 import SearchBox from "../inputs/SearchBox.vue";
@@ -55,6 +49,8 @@ import ExportPreview from '../../exports/ExportPreview.vue';
 import { useTablePreferences } from "../core/useTablePreferences";
 import { WriteRefreshError } from "../../contracts/results";
 import PageHeader from "./PageHeader.vue";
+import ListFilterPopover from "./ListFilterPopover.vue";
+import ListColumnsDialog from "./ListColumnsDialog.vue";
 import { useFrameworkUiDefaults } from "../../defaults/uiDefaults";
 import { withCurrentQuery } from "./routeQuery";
 import { useDeleteAction } from "./useDeleteAction";
@@ -217,6 +213,10 @@ function filterField<K extends Extract<keyof TFilterInput, string>>(key: K): Lis
 
 const hasFilterFields = computed(() => Boolean(props.filters && Object.keys(props.filters.fields).length > 0));
 const showFilterPopover = computed(() => Boolean(props.filters && filterQueryReady.value && props.filterControls !== "slot" && hasFilterFields.value));
+const activeFilterKeys = computed(() => {
+  const query = currentQuery.value;
+  return [...declaredFilterQueryKeys()].filter((key) => Object.hasOwn(query, key) && query[key] !== undefined);
+});
 const hasCreateAction = computed(() => Boolean(surface.value.createRoute && (surface.value.can?.("create") ?? true)));
 
 const emptyDraft = snapshotDraft<TFilterInput>({});
@@ -278,14 +278,14 @@ function rowReorder(payload: RowReorderPayload<TRecord>) {
   emit("row-reorder", payload);
 }
 
-async function validateAndCommitFilters() {
-  if (!props.filters) return;
+async function validateAndCommitFilters(skipUnchanged = false) {
+  if (!props.filters) return false;
   const validation = ++filterValidation;
   await nextTick();
-  if (validation !== filterValidation) return;
+  if (validation !== filterValidation) return false;
   filterSession?.settle();
   const result = await filterSession?.validate();
-  if (!result?.success || validation !== filterValidation) return;
+  if (!result?.success || validation !== filterValidation) return false;
 
   const queryKeys = declaredFilterQueryKeys();
   const undeclaredKey = Object.keys(result.data).find((key) => !queryKeys.has(key));
@@ -298,9 +298,11 @@ async function validateAndCommitFilters() {
   for (const [key, value] of Object.entries(result.data)) {
     if (value !== undefined) query[key] = value;
   }
+  if (skipUnchanged && equalValue(query, currentQuery.value)) return true;
   query.page = 1;
   pendingFilterQuery = coerceQueryValues(query, { page: 1, limit: props.table.defaultPageSize ?? 10 });
   tableRef.value?.replaceQuery(query);
+  return true;
 }
 
 async function resetFilters() {
@@ -311,7 +313,7 @@ async function resetFilters() {
 }
 
 if (filterSession) {
-  watch(filterSession.editVersion, validateAndCommitFilters, { flush: "sync" });
+  watch(filterSession.editVersion, () => validateAndCommitFilters(), { flush: "sync" });
   filterSession.start();
 }
 
@@ -596,71 +598,26 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
               applyQuery({ search: search || undefined, page: 1 })
           "
         />
-        <Popover v-if="showFilterPopover">
-          <PopoverTrigger as-child>
-            <IconButton variant="standard" ariaLabel="Filter">
-              <Icon name="filter" />
-            </IconButton>
-          </PopoverTrigger>
-          <PopoverContent align="start" :side-offset="4" :preserve-outside-interaction="getOutsideInteractionSelectors()">
-            <div v-if="filterSession" class="flex flex-col gap-5">
-              <FormRendering :session="filterSession" :sections="filters?.sections" :context="surface.table.context" />
-            </div>
-            <Button
-              type="button"
-              variant="text"
-              @click="resetFilters"
-              >{{ filters?.resetLabel ?? "Reset filter" }}</Button
-            >
-          </PopoverContent>
-        </Popover>
-        <Dialog>
-          <DialogTrigger as-child>
-            <IconButton variant="standard" ariaLabel="Columns">
-              <Icon name="table" />
-            </IconButton>
-          </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
-            <DialogHeader>
-              <DialogTitle>Columns</DialogTitle>
-              <DialogDescription class="sr-only" />
-            </DialogHeader>
-            <slot
-              name="column-dialog"
-              :columns="columnFields"
-              :reset="resetColumns"
-            >
-              <label
-                v-for="column in columnFields"
-                :key="column.key"
-                class="flex items-center justify-between gap-4"
-              >
-                <span>{{ column.label ?? column.key }}</span>
-                <Switch
-                  :model-value="
-                    columnPreferences.visibleKeys.value.includes(column.key)
-                  "
-                  @update:model-value="
-                    (visible) =>
-                      setVisibleColumns(
-                        visible
-                          ? [
-                              ...columnPreferences.visibleKeys.value,
-                              column.key,
-                            ]
-                          : columnPreferences.visibleKeys.value.filter(
-                              (key) => key !== column.key,
-                            ),
-                      )
-                  "
-                />
-              </label>
-              <Button type="button" variant="text" @click="resetColumns"
-                >Reset columns</Button
-              >
-            </slot>
-          </DialogContent>
-        </Dialog>
+        <ListFilterPopover
+          v-if="showFilterPopover"
+          :session="filterSession"
+          :sections="filters?.sections"
+          :context="surface.table.context"
+          :active-filter-keys="activeFilterKeys"
+          :reset-label="filters?.resetLabel"
+          :apply="() => validateAndCommitFilters(true)"
+          @reset="resetFilters"
+        />
+        <ListColumnsDialog
+          :columns="columnFields"
+          :visible-columns="columnPreferences.visibleKeys.value"
+          @update:visible-columns="setVisibleColumns"
+          @reset="resetColumns"
+        >
+          <template v-if="$slots['column-dialog']" #default>
+            <slot name="column-dialog" :columns="columnFields" :reset="resetColumns" />
+          </template>
+        </ListColumnsDialog>
         <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
           <IconButton
             v-if="singleDownloadOption"

@@ -199,6 +199,7 @@ describe('LocationInput model form', () => {
     const view = mountLocation(operations)
     await flush()
 
+    await vi.dynamicImportSettled()
     expect(operations.mapConfig).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) })
     expect(view.host.querySelector('.location-map')?.getAttribute('data-api-key')).toBe('map-key')
 

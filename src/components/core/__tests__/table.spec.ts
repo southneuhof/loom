@@ -149,14 +149,22 @@ describe('Table core', () => {
     view.unmount()
   })
 
-  it('keeps pagination one-based and within normalized server bounds', async () => {
+  it('keeps pagination one-based, within server bounds, and resets it when the page size changes', async () => {
     const view = mountCore(Table, {
       columns,
       load: () => ({ data: rows, meta: { total: 20, pageSize: 10, totalPage: 2 } }),
+    }, {
+      slots: {
+        'page-size-control': ({ setPageSize }) => h('button', {
+          onClick: () => {
+            if (typeof setPageSize === 'function') setPageSize(5)
+          },
+        }, 'Show 5 rows'),
+      },
     })
     await flush()
 
-    const [previous, next] = view.all('nav button') as HTMLButtonElement[]
+    const [previous, next, showFive] = view.all('nav button') as HTMLButtonElement[]
     expect(previous.disabled).toBe(true)
     next.click()
     await flush()
@@ -165,6 +173,9 @@ describe('Table core', () => {
     view.all('nav button')[1].click()
     await flush()
     expect((view.exposed().query as Record<string, unknown>).page).toBe(2)
+    showFive.click()
+    await flush()
+    expect(view.exposed().query).toMatchObject({ page: 1, limit: 5 })
     view.unmount()
   })
 

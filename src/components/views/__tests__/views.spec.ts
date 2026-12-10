@@ -390,9 +390,9 @@ describe('ListView', () => {
     vi.useRealTimers()
   })
 
-  it('renders filter controls and resets filters without clearing search or limit', async () => {
+  it('shows active filters and preserves automatic apply, confirmation, and reset', async () => {
     const contexts: Record<string, unknown>[] = []
-    const { view } = mountControlledListView({
+    const { view, updates } = mountControlledListView({
       table: {
         schema: z.object({ name: z.string() }),
         columns: { name: { label: 'Nama', read: (record: { name: string }) => record.name } },
@@ -412,14 +412,24 @@ describe('ListView', () => {
     })
     await flush()
 
-    view.find<HTMLButtonElement>('[aria-label="Filter"]')!.click()
+    const trigger = view.find<HTMLButtonElement>('[aria-label="Filter"]')!
+    trigger.click()
     await flush()
     const filter = document.querySelector<HTMLInputElement>('[id$="-field-active"]')!
     filter.value = 'no'
     filter.dispatchEvent(new Event('input'))
     await flush()
     expect(contexts.at(-1)).toMatchObject({ active: 'no', search: 'admin', limit: 25, page: 1 })
+    expect(document.querySelector('[aria-label="Active filters"]')?.textContent).toBe('Aktif')
 
+    const appliedCount = updates.length
+    ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Apply filters')!.click()
+    await flush()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(updates).toHaveLength(appliedCount)
+
+    trigger.click()
+    await flush()
     ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Reset filter')!.dispatchEvent(new MouseEvent('click'))
     await flush()
     expect(contexts.at(-1)).toMatchObject({ active: 'yes', search: 'admin', limit: 25, page: 1 })

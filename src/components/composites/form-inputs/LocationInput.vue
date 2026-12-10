@@ -10,14 +10,15 @@ import {
 } from '@southneuhof/loom-m3-vue'
 import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import OpenStreetMap from '../../utils/OpenStreetMap.vue'
-import { GoogleMap, Marker } from 'vue3-google-map'
-import { computed, onBeforeUnmount, onMounted, ref, watch, useAttrs, useId, type InputHTMLAttributes, type PropType } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch, useAttrs, useId, type InputHTMLAttributes, type PropType } from 'vue'
 import type { Coordinate, LocationOperations, LocationPrediction } from '../../../contracts/location'
 import { commonProps } from '../../inputs/commonprops'
 import SearchBox from '../../inputs/SearchBox.vue'
 import BaseInput from '../../inputs/BaseInput.vue'
 import Icon from '../../base/Icon.vue'
 import LoadingState from '../../base/LoadingState.vue'
+
+const GoogleMapView = defineAsyncComponent(() => import('./GoogleMapView.vue'))
 
 const props = defineProps({
   ...commonProps,
@@ -71,7 +72,6 @@ function searchKeydown(event: KeyboardEvent) {
     if (prediction) void selectPrediction(prediction)
   }
 }
-const zoom = ref(14)
 const center = ref<Coordinate>(modelValue.value ?? { lat: -1.2100164677737193, lng: 117.56306695042623 })
 const predictions = ref<readonly LocationPrediction[]>([])
 const loading = ref(false)
@@ -245,11 +245,6 @@ function updateCoordinate(lat: number, lng: number) {
   emit('validation:touch')
 }
 
-function updateCoordinateFromMap(event: { latLng?: { lat: () => number; lng: () => number } | null }) {
-  if (!event.latLng) return
-  updateCoordinate(event.latLng.lat(), event.latLng.lng())
-}
-
 watch(query, (value) => {
   error.value = undefined
   searchOpen.value = Boolean(value.trim())
@@ -290,18 +285,13 @@ onBeforeUnmount(() => {
   <BaseInput v-bind="props" :id="inputId()" v-slot="{ controlBindings }">
     <div class="location-preview relative isolate overflow-hidden rounded-2xl border border-outline-variant bg-surface-container outline outline-1 outline-outline/[24%] -outline-offset-1">
       <OpenStreetMap v-if="mapProvider === 'openstreetmap'" :center="center" :location="modelValue" :disabled="props.disabled" @select="updateCoordinate($event.lat, $event.lng)" />
-      <GoogleMap
-        v-if="apiKey && mapProvider === 'google'"
-        class="h-[450px] w-full"
+      <GoogleMapView
+        v-else-if="apiKey"
         :api-key="apiKey"
         :center="center"
-        :zoom="zoom"
-        :disable-default-ui="true"
-        :zoom-control="true"
-        @click="updateCoordinateFromMap"
-      >
-        <Marker v-if="modelValue" :options="{ position: modelValue, draggable: true }" @dragend="updateCoordinateFromMap" />
-      </GoogleMap>
+        :location="modelValue"
+        @select="updateCoordinate($event.lat, $event.lng)"
+      />
 
       <div class="map-top-shade pointer-events-none absolute inset-x-0 top-0 z-[900] h-40" aria-hidden="true">
         <div />
