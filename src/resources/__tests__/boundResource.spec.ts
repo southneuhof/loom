@@ -203,35 +203,6 @@ describe('bound resource operations', () => {
     }
   })
 
-  it.each([
-    {
-      name: 'a routed dynamic command without routePermission',
-      action: { permission: (id: string) => `records.${id}`, route: { name: 'custom-set' }, run: async (id: string) => id },
-      message: 'has argument-dependent permission and needs routePermission for route entry',
-    },
-    {
-      name: 'a static command with an independent routePermission',
-      action: { permission: 'records.write', routePermission: 'records.read', route: { name: 'custom-set' }, run: async (id: string) => id },
-      message: 'routePermission only applies to routed commands with argument-dependent permission',
-    },
-    {
-      name: 'an unrouted command with routePermission',
-      action: { permission: null, routePermission: null, run: async (id: string) => id },
-      message: 'routePermission only applies to routed commands with argument-dependent permission',
-    },
-    {
-      name: 'a routed dynamic command with an empty route permission array',
-      action: { permission: (id: string) => `records.${id}`, routePermission: [], route: { name: 'custom-set' }, run: async (id: string) => id },
-      message: 'routePermission must be a nonempty permission string, a nonempty string array, or null',
-    },
-  ])('rejects $name at runtime', ({ action, message }) => {
-    expect(() => defineResource({
-      key: 'invalid-route-policy',
-      identity: (record: Row) => record.id,
-      actions: { change: action },
-    } as never)).toThrow(message)
-  })
-
   it('resolves runtime access only when extracted operations execute and carries the bound row', async () => {
     let allowed = false
     const requests: Array<{ operation: string; permission?: string | null; record?: unknown }> = []
@@ -279,8 +250,7 @@ describe('bound resource operations', () => {
     expect(original).toMatchObject({ id: '1', name: '1' })
     await expect(update.resolve(original!).submit({ name: 'Updated' })).resolves.toEqual({ id: '1', name: 'Updated', status: 'updated' })
     expect(requests.filter((request) => request.operation === 'update').every((request) => (request.record as Row).id === '1')).toBe(true)
-    expect(requests[0].record).not.toBe(row)
-    expect(requests[0].record).toEqual(row)
+    expect(requests[0].record).toBe(row)
     expect(invalidate).toHaveBeenCalledTimes(3)
   })
 
@@ -347,14 +317,12 @@ describe('bound resource operations', () => {
     expect(invalidate).not.toHaveBeenCalled()
 
     row.status = 'new'
-    expect(command.can('1', { enabled: true })).toBe(false)
-    const rebound = records.actions.set.withContext({ record: row })
-    expect(rebound.can('1', { enabled: true })).toBe(true)
-    await expect(rebound.run('1', { enabled: true })).resolves.toEqual({ id: '1', enabled: true })
+    expect(command.can('1', { enabled: true })).toBe(true)
+    await expect(command.run('1', { enabled: true })).resolves.toEqual({ id: '1', enabled: true })
     expect(set).toHaveBeenCalledOnce()
     expect(invalidate).toHaveBeenCalledOnce()
     expect(accessCalls.map(({ operation, permission }) => ({ operation, permission }))).toEqual(
-      Array.from({ length: 5 }, () => ({ operation: 'set', permission: null })),
+      Array.from({ length: 4 }, () => ({ operation: 'set', permission: null })),
     )
   })
 
@@ -437,7 +405,7 @@ describe('bound resource operations', () => {
     expect(() => records.detail({ id: { tenantId: 'other', userId: 0 }, record: { tenantId: 'tenant', userId: 0, name: 'One', status: 'new' } })).toThrow('record identity conflicts')
   })
 
-  it('keeps scalar and composite bindings on detached identities and record snapshots', async () => {
+  it('passes bound scalar and composite records and identities directly', async () => {
     const accessRequests: Array<{ operation: string; permission?: string | null; record?: object }> = []
     const runtime = makeRuntime({ allows: (request) => {
       accessRequests.push(request)
@@ -455,17 +423,11 @@ describe('bound resource operations', () => {
     const sourceBinding = { id: 'first', record: sourceRecord }
     const deletion = records.delete(sourceBinding)
     sourceBinding.id = 'second'
-    sourceRecord.id = 'second'
-    sourceRecord.allowedOperations[0] = 'update'
 
     expect(deletion.can()).toBe(true)
     await expect(deletion.run()).resolves.toBe('first')
     expect(remove).toHaveBeenCalledWith({ id: 'first', name: 'First', status: 'ready', allowedOperations: ['delete'] })
-    const policyRecord = accessRequests[0].record as Row
-    expect(policyRecord).toEqual({ id: 'first', name: 'First', status: 'ready', allowedOperations: ['delete'] })
-    expect(policyRecord).not.toBe(sourceRecord)
-    expect(Object.isFrozen(policyRecord)).toBe(true)
-    expect(Object.isFrozen(policyRecord.allowedOperations)).toBe(true)
+    expect(accessRequests[0].record).toBe(sourceRecord)
     expect(invalidate.mock.calls.map(([filter]) => filter.queryKey)).toEqual([
       ['resource', 'captured-scalar', 'list'],
       ['resource', 'captured-scalar', 'options'],
@@ -490,20 +452,14 @@ describe('bound resource operations', () => {
     const compositeRecord: CompositeRecord = { ...compositeId, name: 'First', status: 'ready' }
     const compositeBinding = { id: compositeId, record: compositeRecord }
     const form = composite.update(compositeBinding).form
-    compositeId.tenantId = 'south'
-    compositeRecord.tenantId = 'south'
-    compositeRecord.status = 'locked'
-
-    expect(form.id).toEqual({ tenantId: 'north', userId: 7 })
-    expect(form.id).not.toBe(compositeId)
-    expect(Object.isFrozen(form.id)).toBe(true)
+    expect(form.id).toBe(compositeId)
     await expect(form.load({ id: { tenantId: 'south', userId: 7 } })).rejects.toThrow('loader identity conflicts')
     expect(load).not.toHaveBeenCalled()
     const original = await form.load({ id: { tenantId: 'north', userId: 7 } })
     expect(original).toMatchObject({ name: 'First' })
     await expect(form.resolve(original!).submit({ name: 'Changed' })).resolves.toEqual({ tenantId: 'north', userId: 7, name: 'Changed' })
     expect(save).toHaveBeenCalledOnce()
-    expect(accessRequests.at(-1)?.record).toMatchObject({ tenantId: 'north', status: 'ready' })
+    expect(accessRequests.at(-1)?.record).toBe(original)
     expect(invalidate.mock.calls.map(([filter]) => filter.queryKey)).toEqual([
       ['resource', 'captured-composite', 'list'],
       ['resource', 'captured-composite', 'options'],

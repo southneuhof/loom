@@ -1,75 +1,46 @@
 import type { App } from 'vue'
 import { isCancelledError, type Query, type QueryCache, type QueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
-import type { SubmitError } from '../contracts/results'
+import type { DataAdapter } from '../adapters/projectAdapters'
 
 export const readFailureFeedbackMetaKey = 'loomReadFailureFeedback'
+type Feedback = { apps: number; unsubscribe?: () => void; suppressed: Map<Query, number> }
+const feedback = new WeakMap<QueryCache, Feedback>()
 
-export interface ReadFailureFeedbackMeta {
-  normalizeError: (error: unknown) => SubmitError
-}
-
-interface FeedbackOwner {
-  appCount: number
-  unsubscribe?: () => void
-  suppressedQueries: Map<Query, number>
-}
-
-const feedbackKey = Symbol()
-type FeedbackCache = QueryCache & { [feedbackKey]?: FeedbackOwner }
-
-function ownerFor(client: QueryClient): FeedbackOwner {
-  const cache: FeedbackCache = client.getQueryCache()
-  return cache[feedbackKey] ??= { appCount: 0, suppressedQueries: new Map() }
-}
-
-function readFeedbackMeta(value: unknown): ReadFailureFeedbackMeta | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const normalizeError = Reflect.get(value, 'normalizeError')
-  return typeof normalizeError === 'function' ? { normalizeError } : undefined
-}
-
-function startOwner(client: QueryClient, owner: FeedbackOwner): void {
-  if (owner.unsubscribe) return
-  owner.unsubscribe = client.getQueryCache().subscribe((event) => {
-    if (event.type !== 'updated' || event.action.type !== 'error') return
-    if (isCancelledError(event.action.error) || !event.query.isActive() || event.query.isStatic()) return
-    if (owner.suppressedQueries.has(event.query)) return
-    const meta = readFeedbackMeta(event.query.meta?.[readFailureFeedbackMetaKey])
-    if (!meta) return
-    toast.error(meta.normalizeError(event.action.error).message)
-  })
+function stateFor(cache: QueryCache) {
+  let state = feedback.get(cache)
+  if (!state) feedback.set(cache, state = { apps: 0, suppressed: new Map() })
+  return state
 }
 
 export function installReadFailureFeedback(app: App, client: QueryClient): void {
-  const owner = ownerFor(client)
-  owner.appCount += 1
-  startOwner(client, owner)
-  let active = true
+  const cache = client.getQueryCache()
+  const state = stateFor(cache)
+  state.apps++
+  state.unsubscribe ??= cache.subscribe(event => {
+    if (event.type !== 'updated' || event.action.type !== 'error') return
+    const { query, action: { error } } = event
+    if (isCancelledError(error) || !query.isActive() || query.isStatic() || state.suppressed.has(query)) return
+    const normalize = query.meta?.[readFailureFeedbackMetaKey] as DataAdapter['normalizeError'] | undefined
+    if (typeof normalize === 'function') toast.error(normalize(error).message)
+  })
   app.onUnmount(() => {
-    if (!active) return
-    active = false
-    owner.appCount -= 1
-    if (owner.appCount !== 0) return
-    owner.unsubscribe?.()
-    owner.unsubscribe = undefined
+    if (--state.apps !== 0) return
+    state.unsubscribe?.()
+    state.unsubscribe = undefined
   })
 }
 
-export async function withWriteRefreshFeedbackSuppressed<TResult>(
-  client: QueryClient,
-  queries: readonly Query[],
-  operation: () => Promise<TResult>,
-): Promise<TResult> {
-  const owner = ownerFor(client)
-  for (const query of queries) owner.suppressedQueries.set(query, (owner.suppressedQueries.get(query) ?? 0) + 1)
+export async function withWriteRefreshFeedbackSuppressed<T>(client: QueryClient, queries: readonly Query[], refresh: () => Promise<T>): Promise<T> {
+  const { suppressed } = stateFor(client.getQueryCache())
+  for (const query of queries) suppressed.set(query, (suppressed.get(query) ?? 0) + 1)
   try {
-    return await operation()
+    return await refresh()
   } finally {
     for (const query of queries) {
-      const count = owner.suppressedQueries.get(query) ?? 0
-      if (count <= 1) owner.suppressedQueries.delete(query)
-      else owner.suppressedQueries.set(query, count - 1)
+      const count = suppressed.get(query)!
+      if (count === 1) suppressed.delete(query)
+      else suppressed.set(query, count - 1)
     }
   }
 }

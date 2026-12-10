@@ -1,37 +1,25 @@
-import { onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
-import type { QueryNamespace, QueryValues } from './contracts'
+import { ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useFrameworkAdapters } from '../adapters/projectAdapters'
+import type { QueryNamespace, QueryValues } from './contracts'
 
 function coerceValue(raw: unknown, fallback: unknown): unknown {
-  if (raw === undefined || raw === null || raw === '') return fallback
+  if (raw == null || raw === '') return fallback
   if (typeof fallback === 'number') {
     const parsed = Number(raw)
     return Number.isFinite(parsed) ? parsed : fallback
   }
   if (typeof fallback === 'boolean') {
-    if (raw === true || raw === 'true') return true
-    if (raw === false || raw === 'false') return false
-    return fallback
+    return typeof raw === 'boolean' ? raw : raw === 'true' || raw === 'false' ? raw === 'true' : fallback
   }
-  if (Array.isArray(fallback)) return Array.isArray(raw) ? raw : [raw]
-  return raw
+  return Array.isArray(fallback) && !Array.isArray(raw) ? [raw] : raw
 }
 
 export function coerceQueryValues(raw: QueryValues, defaults: QueryValues): QueryValues {
-  const result: QueryValues = { ...defaults }
-  for (const [key, value] of Object.entries(raw)) {
-    result[key] = coerceValue(value, defaults[key])
-  }
-  return result
+  const result = Object.entries(raw).map(([key, value]) => [key, coerceValue(value, defaults[key])])
+  return { ...defaults, ...Object.fromEntries(result) }
 }
 
-function serialize(values: QueryValues): string {
-  return JSON.stringify(
-    Object.keys(values)
-      .sort()
-      .map((key) => [key, values[key]]),
-  )
-}
+const serialize = (values: QueryValues) => JSON.stringify(Object.keys(values).sort().map(key => [key, values[key]]))
 
 export interface NamespacedQueryOptions {
   namespace: MaybeRefOrGetter<QueryNamespace>
@@ -46,60 +34,28 @@ export interface NamespacedQuery {
 }
 
 export function useNamespacedQuery(options: NamespacedQueryOptions): NamespacedQuery {
-  const adapters = useFrameworkAdapters()
-  const readDefaults = () => ({ ...(toValue(options.defaults) ?? {}) })
-
-  const values = ref<QueryValues>(coerceQueryValues(adapters.query.read(toValue(options.namespace)), readDefaults()))
-  let applied = serialize(values.value)
-
-  const pull = (incoming: QueryValues) => {
-    const next = coerceQueryValues(incoming, readDefaults())
-    const serialized = serialize(next)
-    if (serialized === applied) return
-    applied = serialized
+  const { query } = useFrameworkAdapters()
+  const defaults = () => toValue(options.defaults) ?? {}
+  const values = ref<QueryValues>({})
+  let applied = ''
+  watch(() => toValue(options.namespace), (namespace, _, cleanup) => {
+    applied = ''
+    const pull = (incoming: QueryValues) => {
+      const next = coerceQueryValues(incoming, defaults())
+      const serialized = serialize(next)
+      if (serialized === applied) return
+      applied = serialized
+      values.value = next
+    }
+    cleanup(query.watch(namespace, pull))
+    pull(query.read(namespace))
+  }, { immediate: true })
+  function push(next: QueryValues) {
     values.value = next
-  }
-
-  const push = (next: QueryValues) => {
     const serialized = serialize(next)
     if (serialized === applied) return
     applied = serialized
-    adapters.query.write(toValue(options.namespace), next)
+    query.write(toValue(options.namespace), next)
   }
-
-  let unwatchLocation = adapters.query.watch(toValue(options.namespace), pull)
-
-  const stopNamespaceWatch = watch(
-    () => toValue(options.namespace),
-    (namespace) => {
-      unwatchLocation()
-      unwatchLocation = adapters.query.watch(namespace, pull)
-      applied = ''
-      pull(adapters.query.read(namespace))
-    },
-  )
-
-  onScopeDispose(() => {
-    unwatchLocation()
-    stopNamespaceWatch()
-  })
-
-  return {
-    values,
-    update: (patch) => {
-      const next = { ...values.value, ...patch }
-      values.value = next
-      push(next)
-    },
-    replace: (next) => {
-      const coerced = coerceQueryValues(next, readDefaults())
-      values.value = coerced
-      push(coerced)
-    },
-    reset: () => {
-      const next = readDefaults()
-      values.value = next
-      push(next)
-    },
-  }
+  return { values, update: patch => push({ ...values.value, ...patch }), replace: next => push(coerceQueryValues(next, defaults())), reset: () => push({ ...defaults() }) }
 }

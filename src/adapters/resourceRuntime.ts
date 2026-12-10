@@ -11,10 +11,8 @@ export interface ResourceRuntime {
 export const resourceRuntimeKey: InjectionKey<ResourceRuntime> = Symbol()
 
 export function createResourceRuntime(options: { adapters?: FrameworkAdaptersInput; queryClient?: QueryClient } = {}): ResourceRuntime {
-  return {
-    adapters: resolveFrameworkAdapters(options.adapters),
-    queryClient: options.queryClient ?? createFrameworkQueryClient(options.adapters?.queryDefaults),
-  }
+  const { adapters, queryClient } = options
+  return { adapters: resolveFrameworkAdapters(adapters), queryClient: queryClient ?? createFrameworkQueryClient(adapters?.queryDefaults) }
 }
 
 export function useResourceRuntime(): ResourceRuntime {

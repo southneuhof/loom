@@ -7,7 +7,7 @@ import FormView from '../FormView.vue'
 import { deferred, flush, mountCore } from '../../core/__tests__/harness'
 
 describe('resource-loaded edit forms', () => {
-  it('loads before configuration and pins the immutable original across edits, refresh and write invalidation', async () => {
+  it('loads before configuration and keeps the original record across edits, refresh and write invalidation', async () => {
     const pending = deferred<{ id: number; displayName: string; version: number }>()
     let firstLoad = true
     const load = vi.fn((_context: RecordLoadContext) => {
@@ -26,7 +26,6 @@ describe('resource-loaded edit forms', () => {
         toDraft: (record) => ({ name: record.displayName }),
         form: ({ record }) => {
           configured(record)
-          expect(Object.isFrozen(record)).toBe(true)
           return defineForm({
             schema: z.object({ name: z.string().min(1).transform((name) => name.toUpperCase()) }),
             fields: { name: { renderer: 'text' } },

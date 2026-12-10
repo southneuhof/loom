@@ -415,7 +415,7 @@ original for one editor and exposes it as `record`. Use `toDraft(record)` when
 the input fields differ from the record. Form owns the editable draft.
 
 Delete callbacks receive the selected record. Both list deletion and a bound
-delete use a copied record for policy and mutation. The record can supply a version.
+delete use the selected record for policy and mutation. The record can supply a version.
 Deleted-record queries become stale without an immediate refetch.
 
 ## Local controls and form state

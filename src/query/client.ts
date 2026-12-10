@@ -1,36 +1,13 @@
-import { inject, type InjectionKey } from 'vue'
-import { CancelledError, isCancelledError, QueryClient, useQueryClient } from '@tanstack/vue-query'
+import { CancelledError, isCancelledError, QueryClient, useQueryClient, type InvalidateQueryFilters, type Query } from '@tanstack/vue-query'
 import type { QueryRuntimeDefaults } from '../adapters/projectAdapters'
-import { withWriteRefreshFeedbackSuppressed } from './feedback'
-import { collectionKeyPrefix, isSameKey, recordKeyPrefix, resourceKey, resourceOptionsKeyPrefix } from './keys'
 import type { RecordIdentity } from '../contracts/load'
-import type { QueryKey } from './contracts'
+import { withWriteRefreshFeedbackSuppressed } from './feedback'
+import { collectionKeyPrefix, recordKeyPrefix, resourceKey, resourceOptionsKeyPrefix } from './keys'
 
-export const frameworkQueryClientKey: InjectionKey<QueryClient> = Symbol.for('loom-query-client')
-
-export const defaultQueryRuntimeDefaults: Required<QueryRuntimeDefaults> = {
-  staleTime: 30_000,
-  retry: 1,
-  refetchOnWindowFocus: false,
-}
+export { useQueryClient as useFrameworkQueryClient }
 
 export function createFrameworkQueryClient(defaults: QueryRuntimeDefaults = {}): QueryClient {
-  const resolved = { ...defaultQueryRuntimeDefaults, ...defaults }
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        staleTime: resolved.staleTime,
-        retry: resolved.retry,
-        refetchOnWindowFocus: resolved.refetchOnWindowFocus,
-      },
-    },
-  })
-}
-
-export function useFrameworkQueryClient(): QueryClient {
-  const client = inject(frameworkQueryClientKey, null)
-  if (client) return client
-  return useQueryClient()
+  return new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false, ...defaults } } })
 }
 
 export interface ResourceInvalidation {
@@ -39,33 +16,24 @@ export interface ResourceInvalidation {
   outcome?: 'refresh' | 'removed'
 }
 
-function selectResourceQueries(client: QueryClient, resource: string, id?: RecordIdentity) {
-  const prefixes = id === undefined
-    ? [resourceKey(resource)]
-    : [collectionKeyPrefix(resource), resourceOptionsKeyPrefix(resource), recordKeyPrefix(resource, id)]
-  const cache = client.getQueryCache()
-  const groups = prefixes.map((key) => ({ key, queries: cache.findAll({ queryKey: key }) }))
-  return groups
-}
+export async function invalidateResourceData(client: QueryClient, { resource, id, outcome }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
+  const collections = id === undefined ? [resourceKey(resource)] : [collectionKeyPrefix(resource), resourceOptionsKeyPrefix(resource)]
+  const filters: InvalidateQueryFilters[] = collections.map(queryKey => ({ queryKey, refetchType: 'active' }))
+  if (id !== undefined) filters.push({ queryKey: recordKeyPrefix(resource, id), refetchType: outcome === 'removed' ? 'none' : 'active' })
 
-export async function invalidateResourceData(client: QueryClient, { resource, id, outcome = 'refresh' }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
-  const groups = selectResourceQueries(client, resource, id)
-  const retiredPrefix = outcome === 'removed' && id !== undefined ? recordKeyPrefix(resource, id) : undefined
-  const retires = (key: QueryKey): boolean => retiredPrefix !== undefined && isSameKey(key, retiredPrefix)
-  const activeQueries = new Map(groups.filter(({ key }) => !retires(key)).flatMap(({ queries }) => queries)
-    .filter((query) => query.isActive() && !query.isStatic())
-    .map((query) => [query, query.state.dataUpdateCount]))
-  const invalidate = () => Promise.allSettled(groups.flatMap((group) => {
-    const refetchType = retires(group.key) ? 'none' as const : 'active' as const
-    return group.queries.length > 0
-      ? group.queries.map((query) => client.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType }, { throwOnError: true }))
-      : [client.invalidateQueries({ queryKey: group.key, refetchType }, { throwOnError: true })]
-  }))
-  const results = await (suppressFeedback ? withWriteRefreshFeedbackSuppressed(client, [...activeQueries.keys()], invalidate) : invalidate())
-  const errors = results.flatMap((result) => result.status === 'rejected' ? [result.reason] : [])
-  const failedRead = errors.findIndex((error) => !isCancelledError(error))
-  if (failedRead >= 0) throw errors[failedRead]
-  const canceledRead = errors.some(isCancelledError)
-    || [...activeQueries].some(([query, dataUpdateCount]) => query.state.dataUpdateCount === dataUpdateCount)
-  if (canceledRead) throw new CancelledError()
+  const active = new Map<Query, number>()
+  const targets = filters.flatMap(filter => {
+    const queries = client.getQueryCache().findAll(filter)
+    if (!queries.length) return [filter]
+    return queries.map(query => {
+      if (filter.refetchType !== 'none' && query.isActive() && !query.isStatic()) active.set(query, query.state.dataUpdateCount)
+      return { ...filter, queryKey: query.queryKey, exact: true }
+    })
+  })
+  const refresh = () => Promise.allSettled(targets.map(filter => client.invalidateQueries(filter, { throwOnError: true })))
+  const results = await (suppressFeedback ? withWriteRefreshFeedbackSuppressed(client, [...active.keys()], refresh) : refresh())
+  const failures = results.filter(result => result.status === 'rejected')
+  const failure = failures.find(result => !isCancelledError(result.reason))
+  if (failure) throw failure.reason
+  if (failures.length || [...active].some(([query, count]) => query.state.dataUpdateCount === count)) throw new CancelledError()
 }

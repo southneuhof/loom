@@ -214,14 +214,15 @@ Install `FileManagerPlugin` after `FrameworkPlugin` with `root`, `operations`, `
 - Create one runtime with `createResourceRuntime({ adapters, queryClient })` and pass it to `FrameworkPlugin`. In setup, call `definition.bind(useResourceRuntime())` and keep that binding for the page callbacks.
 - Pass the route definitions to `createResourceRouteAccess(resources)` before navigation. Each definition supplies its own `routeAccess` metadata.
 - In `defineResource`, declare writes as command objects (`{ permission, run }`) and read-only loaders as functions in `actions`.
-- Command options `run`, `permission`, `routePermission`, `visible`, `route`, `invalidates`. Use the bound command at `resource.actions.name`.
+- Command options `visible`, `run`, `invalidates`, `permission`, `route`, `routePermission`. Use the bound command at `resource.actions.name`.
+- A routed command with a permission callback must declare `routePermission` for route entry.
 - Bound command members `can`, `run`, `route`, `withContext`. Call `withContext({ record })` for record access checks. Pass the same operation arguments to `can(...args)` and `run(...args)`. `run` checks access and invalidates queries after success.
 - Set `exports.list.downloads` for custom downloads in the list export menu. Type `downloads?: readonly ExportDownloadOption<TQuery>[]`. Each entry has `label: string`, `run(context: { query: TQuery; signal: AbortSignal }): MaybePromise<void>`.
 
 ## Resource and web transport helpers
 
 - `@southneuhof/loom` resource API: `defineResource(definition)`, `createResourceRouteAccess(resources)`, `createResourceRuntime(options?)`, `useResourceRuntime()`
-  - `defineResource` keys: `key`, `identity`, `list`, `create`, `detail`, `update`, `delete`, `exports`, `actions`
+  - `defineResource` keys: `key`, `identity`, `list`, `create`, `detail`, `update`, `delete`, `actions`, `exports`
   - `create` / `update` / `delete` write options include: `successMessage`, `backTo`, `defaultTo`, `permission`, `route`, `visible`, `invalidates`
   - `update` options: `title`, `description`, `completion`, `afterSubmit`, `successMessage`, `backTo`, `defaultTo`, `visible`, `permission`, `route`, `invalidates`, `load`, `form`, `toDraft`. Load a record by ID, then use `toDraft` when the form input shape differs.
 - `@/framework/hono`: `runHonoMutation(operation, request)`, `createHonoResourceActions(route, options?)`, `parseHonoResponse(response)`

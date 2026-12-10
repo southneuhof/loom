@@ -1,10 +1,10 @@
 import { computed, toValue, unref, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { CancelledError, useQuery } from '@tanstack/vue-query'
-import type { Load, LoadSignalContext } from '../contracts/load'
-import type { QueryKey } from './contracts'
-import type { SubmitError } from '../contracts/results'
 import { useFrameworkAdapters } from '../adapters/projectAdapters'
+import type { Load, LoadSignalContext } from '../contracts/load'
+import type { SubmitError } from '../contracts/results'
 import { useFrameworkQueryClient } from './client'
+import type { QueryKey } from './contracts'
 import { readFailureFeedbackMetaKey } from './feedback'
 import { isSameKey } from './keys'
 import { usePageReadiness } from './readiness'
@@ -16,7 +16,6 @@ export interface LoaderOptions<TContext extends LoadSignalContext, TResult> {
   data?: MaybeRef<TResult | undefined>
   enabled?: MaybeRefOrGetter<boolean>
 }
-
 export interface LoaderState<TResult> {
   data: Ref<TResult | undefined>
   error: Ref<SubmitError | undefined>
@@ -26,65 +25,38 @@ export interface LoaderState<TResult> {
 
 const missingResult = Symbol('loom-missing-result')
 
-export function useLoader<TContext extends LoadSignalContext, TResult>(
-  options: LoaderOptions<TContext, TResult>,
-): LoaderState<TResult> {
-  const adapters = useFrameworkAdapters()
-  const queryClient = useFrameworkQueryClient()
-  const externalData = computed(() => unref(options.data))
+export function useLoader<TContext extends LoadSignalContext, TResult>(options: LoaderOptions<TContext, TResult>): LoaderState<TResult> {
+  const { data: { normalizeError } } = useFrameworkAdapters()
+  const client = useFrameworkQueryClient()
+  const external = computed(() => unref(options.data))
   const loader = computed(() => unref(options.load))
-  const queryKey = computed(() => toValue(options.key) as unknown[])
+  if (external.value !== undefined && loader.value) throw new Error('[loom] `data` and `load` are alternatives; supply only one.')
 
-  if (externalData.value !== undefined && loader.value) {
-    throw new Error('[loom] `data` and `load` are alternatives; supply only one.')
-  }
-
-  const enabled = computed(() => {
-    if (externalData.value !== undefined) return false
-    if (!loader.value) return false
-    return toValue(options.enabled) ?? true
-  })
-
-  const query = useQuery<TResult, unknown>({
+  const enabled = computed(() => external.value === undefined && !!loader.value && (toValue(options.enabled) ?? true))
+  const queryKey = computed(() => toValue(options.key))
+  const query = useQuery<TResult | typeof missingResult>({
     queryKey,
     enabled,
-    meta: { [readFailureFeedbackMetaKey]: { normalizeError: adapters.data.normalizeError } },
+    meta: { [readFailureFeedbackMetaKey]: normalizeError },
     queryFn: async ({ signal }) => {
-      const load = unref(options.load)
-      if (!load) throw new Error('[loom] No loader supplied.')
-      const context = { ...toValue(options.context), signal } as TContext
-      const result = await load(context)
-      // The cache rejects `undefined`, but "no record" is a legitimate result.
-      return (result ?? missingResult) as TResult
+      if (!loader.value) throw new CancelledError()
+      return await loader.value({ ...toValue(options.context), signal } as TContext) ?? missingResult
     },
   })
+  const data = computed(() => external.value !== undefined ? external.value : query.data.value === missingResult ? undefined : query.data.value)
+  const error = computed(() => enabled.value && query.error.value ? normalizeError(query.error.value) : undefined)
+  const loading = computed(() => enabled.value && query.isPending.value)
+  usePageReadiness()?.track(computed(() => enabled.value && (query.isPending.value || query.isFetching.value)), error)
 
-  const data = computed(() => {
-    if (externalData.value !== undefined) return externalData.value
-    const value = query.data.value as TResult | typeof missingResult | undefined
-    return value === missingResult ? undefined : value
-  }) as Ref<TResult | undefined>
-  const error = computed(() =>
-    enabled.value && query.error.value ? adapters.data.normalizeError(query.error.value) : undefined,
-  ) as Ref<SubmitError | undefined>
-  const loading = computed(() => enabled.value && query.isPending.value) as Ref<boolean>
-  usePageReadiness()?.track(computed(() => loading.value || (enabled.value && query.isFetching.value)), error)
-
-  return {
-    data,
-    error,
-    loading,
-    refresh: async () => {
-      const key = queryKey.value
-      const activeQuery = queryClient.getQueryCache().find({ queryKey: key, exact: true })
-      const updateCount = activeQuery?.state.dataUpdateCount
-      const result = await query.refetch({ throwOnError: true })
-      if (result.isError) throw result.error
-      if (!isSameKey(queryKey.value, key)) throw new CancelledError()
-      if (activeQuery && (
-        activeQuery.state.dataUpdateCount === updateCount
-        || activeQuery.state.isInvalidated
-      )) throw new CancelledError()
-    },
+  async function refresh() {
+    const key = queryKey.value
+    const active = client.getQueryCache().find({ queryKey: key, exact: true })
+    const count = active?.state.dataUpdateCount
+    await query.refetch({ throwOnError: true })
+    if (!isSameKey(queryKey.value, key) || active && (active.state.dataUpdateCount === count || active.state.isInvalidated)) {
+      throw new CancelledError()
+    }
   }
+
+  return { data, error, loading, refresh }
 }

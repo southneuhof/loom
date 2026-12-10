@@ -385,6 +385,23 @@ defineResource(twoArgumentDefinition, {})
 // @ts-expect-error standard operations do not belong inside custom actions
 defineResource({ key: 'invalid-action', identity: (record: Row) => record.id, actions: { list: { permission: null, run: async () => ({ data: [] }) } } })
 
+// @ts-expect-error Resource identities are derived from records.
+defineResource({ key: 'invalid-identity', identity: (id: string) => id })
+
+const archive = { run: async (id: string) => id, permission: (id: string) => `rows.archive.${id}` }
+const archiveRoute = { name: 'archive' } as const
+const archiveDefinition = { key: 'archive', identity: (record: Row) => record.id }
+// @ts-expect-error A routed dynamic policy needs an entry permission.
+defineResource({ ...archiveDefinition, actions: { archive: { ...archive, route: archiveRoute } } })
+// @ts-expect-error A static policy already supplies the route permission.
+defineResource({ ...archiveDefinition, actions: { archive: { ...archive, permission: null, route: archiveRoute, routePermission: 'rows.read' } } })
+// @ts-expect-error Permission receives the command's arguments.
+defineResource({ ...archiveDefinition, actions: { archive: { ...archive, permission: (id: number) => String(id) } } })
+
+const unsupportedSortTable = { schema: rowSchema, columns: { status: { sortable: true } }, load: loadSortedRows } as const
+// @ts-expect-error The loader query does not allow sorting by status.
+defineResource({ ...archiveDefinition, list: { permission: null, table: unsupportedSortTable } })
+
 const listOnly = defineResource({
   key: 'list-only',
   identity: (record: Row) => record.id,

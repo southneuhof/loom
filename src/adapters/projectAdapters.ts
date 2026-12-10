@@ -1,8 +1,7 @@
 import { inject, type InjectionKey } from 'vue'
 import type { AccessAdapter } from '../contracts/access'
-import type { QueryLocationAdapter, QueryNamespace, QueryValues } from '../query/contracts'
-import { WriteRefreshError, type CollectionResult, type RecordResult, type SubmitError } from '../contracts/results'
-import type { SchemaIssue } from '../contracts/results'
+import type { QueryLocationAdapter, QueryValues } from '../query/contracts'
+import { WriteRefreshError, type CollectionResult, type RecordResult, type SchemaIssue, type SubmitError } from '../contracts/results'
 import type { AssetAdapter } from '../assets/contracts'
 
 export interface DataAdapter {
@@ -10,17 +9,8 @@ export interface DataAdapter {
   normalizeRecord: <TRecord extends object>(payload: unknown) => RecordResult<TRecord>
   normalizeError: (error: unknown) => SubmitError
 }
-
-export interface UiAdapter {
-  colorPreference(): { value: 'light' | 'dark' }
-}
-
-export interface QueryRuntimeDefaults {
-  staleTime?: number
-  retry?: number
-  refetchOnWindowFocus?: boolean
-}
-
+export type UiAdapter = { colorPreference(): { value: 'light' | 'dark' } }
+export type QueryRuntimeDefaults = { staleTime?: number; retry?: number; refetchOnWindowFocus?: boolean }
 export interface FrameworkAdaptersInput {
   data?: Partial<DataAdapter>
   query?: QueryLocationAdapter
@@ -29,138 +19,74 @@ export interface FrameworkAdaptersInput {
   ui?: UiAdapter
   assets?: AssetAdapter
 }
+export type ResolvedFrameworkAdapters = Required<Pick<FrameworkAdaptersInput, 'query' | 'access' | 'ui'>> & { data: DataAdapter; assets?: AssetAdapter }
 
-export interface ResolvedFrameworkAdapters {
-  data: DataAdapter
-  query: QueryLocationAdapter
-  access: AccessAdapter
-  ui: UiAdapter
-  assets?: AssetAdapter
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function readNumber(source: Record<string, unknown>, key: string): number | undefined {
-  const value = source[key]
-  return typeof value === 'number' ? value : undefined
-}
-
-function collectMeta(source: Record<string, unknown>) {
-  const total = readNumber(source, 'total')
-  const page = readNumber(source, 'page')
-  const pageSize = readNumber(source, 'limit') ?? readNumber(source, 'pageSize')
-  const declaredTotalPage = readNumber(source, 'totalPage')
-  const totalPage = declaredTotalPage ?? (total != null && pageSize ? Math.ceil(total / pageSize) : undefined)
-  const meta = { total, page, pageSize, totalPage }
-  return Object.values(meta).some((value) => value !== undefined) ? meta : undefined
-}
-
-function isSchemaIssue(value: unknown): value is SchemaIssue {
-  if (!isRecord(value) || !Array.isArray(value.path) || typeof value.message !== 'string') return false
-  return value.path.every((part) => typeof part === 'string' || typeof part === 'number')
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const number = (value: unknown) => typeof value === 'number' ? value : undefined
+function isIssue(value: unknown): value is SchemaIssue {
+  return isRecord(value) && typeof value.message === 'string' && Array.isArray(value.path)
+    && value.path.every(part => typeof part === 'string' || typeof part === 'number')
     && (value.kind === undefined || value.kind === 'operational')
 }
 
-function readSchemaIssues(value: unknown): SchemaIssue[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const issues = value.filter(isSchemaIssue)
-  return issues.length > 0 ? issues : undefined
-}
-
-function submitErrorMetadata(error: unknown): Pick<SubmitError, 'code' | 'operation' | 'retryable' | 'postWrite' | 'writeOutcome'> {
-  if (!isRecord(error)) return {}
-  return {
-    ...(typeof error.code === 'string' ? { code: error.code } : {}),
-    ...(typeof error.operation === 'string' ? { operation: error.operation } : {}),
-    ...(typeof error.retryable === 'boolean' ? { retryable: error.retryable } : {}),
-    ...(typeof error.postWrite === 'boolean' ? { postWrite: error.postWrite } : {}),
-    ...(error.writeOutcome === 'uncertain' ? { writeOutcome: error.writeOutcome } : {}),
-  }
-}
-
-export function normalizeWriteError(error: unknown, normalize: DataAdapter['normalizeError']): SubmitError {
-  return error instanceof WriteRefreshError ? error : normalize(error)
-}
+export const normalizeWriteError = (error: unknown, normalize: DataAdapter['normalizeError']): SubmitError =>
+  error instanceof WriteRefreshError ? error : normalize(error)
 
 export const defaultDataAdapter: DataAdapter = {
-  normalizeCollection: <TRecord extends object>(payload: unknown): CollectionResult<TRecord> => {
+  normalizeCollection<TRecord extends object>(payload: unknown) {
     if (Array.isArray(payload)) return { data: payload as TRecord[] }
-    if (isRecord(payload) && Array.isArray(payload.data)) {
-      const nestedMeta = isRecord(payload.meta) ? payload.meta : undefined
-      const source = nestedMeta ? { ...payload, ...nestedMeta } : payload
-      const meta = collectMeta(source)
-      return meta ? { data: payload.data as TRecord[], meta } : { data: payload.data as TRecord[] }
-    }
-    return { data: [] }
+    if (!isRecord(payload) || !Array.isArray(payload.data)) return { data: [] }
+    const source = { ...payload, ...(isRecord(payload.meta) && payload.meta) }
+    const total = number(source.total)
+    const pageSize = number(source.limit) ?? number(source.pageSize)
+    const meta = { total, page: number(source.page), pageSize, totalPage: number(source.totalPage) ?? (total != null && pageSize ? Math.ceil(total / pageSize) : undefined) }
+    return { data: payload.data as TRecord[], ...(Object.values(meta).some(value => value !== undefined) && { meta }) }
   },
-  normalizeRecord: <TRecord extends object>(payload: unknown): RecordResult<TRecord> => {
-    if (!isRecord(payload)) return undefined
-    if (isRecord(payload.data)) return payload.data as TRecord
-    return payload as TRecord
-  },
-  normalizeError: (error: unknown): SubmitError => {
+  normalizeRecord: <TRecord extends object>(payload: unknown) =>
+    isRecord(payload) ? (isRecord(payload.data) ? payload.data : payload) as TRecord : undefined,
+  normalizeError(error) {
     if (error instanceof WriteRefreshError) return error
-    if (isRecord(error) && typeof error.message === 'string') {
-      const issues = readSchemaIssues(error.issues)
-      return { message: error.message, ...submitErrorMetadata(error), ...(issues ? { issues } : {}) }
+    if (!isRecord(error) || typeof error.message !== 'string') return { message: 'Request failed.' }
+    const { message, code, operation, retryable, postWrite, writeOutcome } = error
+    const issues = Array.isArray(error.issues) ? error.issues.filter(isIssue) : []
+    return {
+      message,
+      ...(typeof code === 'string' && { code }),
+      ...(typeof operation === 'string' && { operation }),
+      ...(typeof retryable === 'boolean' && { retryable }),
+      ...(typeof postWrite === 'boolean' && { postWrite }),
+      ...(writeOutcome === 'uncertain' && { writeOutcome }),
+      ...(issues.length > 0 && { issues }),
     }
-    return { message: 'Request failed.' }
   },
 }
-
 export function createMemoryQueryLocationAdapter(): QueryLocationAdapter {
-  const values = new Map<QueryNamespace, QueryValues>()
-  const listeners = new Map<QueryNamespace, Set<(values: QueryValues) => void>>()
-
+  const values = new Map<string, QueryValues>()
+  const listeners = new Map<string, Set<(values: QueryValues) => void>>()
   return {
-    read: (namespace) => ({ ...(values.get(namespace) ?? {}) }),
-    write: (namespace, next) => {
+    read: namespace => ({ ...values.get(namespace) }),
+    write(namespace, next) {
       values.set(namespace, { ...next })
-      listeners.get(namespace)?.forEach((listener) => listener({ ...next }))
+      listeners.get(namespace)?.forEach(listener => listener({ ...next }))
     },
-    watch: (namespace, onChange) => {
-      const registered = listeners.get(namespace) ?? new Set()
-      registered.add(onChange)
-      listeners.set(namespace, registered)
-      return () => registered.delete(onChange)
+    watch(namespace, listener) {
+      const group = listeners.get(namespace) ?? new Set()
+      listeners.set(namespace, group.add(listener))
+      return () => group.delete(listener)
     },
   }
 }
 
 export const defaultAccessAdapter: AccessAdapter = { allows: () => true }
-
-export const defaultUiAdapter: UiAdapter = {
-  colorPreference: () => ({ value: 'light' }),
-}
-
-export function resolveFrameworkAdapters(input: FrameworkAdaptersInput = {}): ResolvedFrameworkAdapters {
-  if (input.assets !== undefined && (
-    !input.assets
-    || typeof input.assets.read !== 'function'
-    || typeof input.assets.preview !== 'function'
-    || typeof input.assets.upload !== 'function'
-  )) {
-    throw new Error('[loom] Asset adapter must provide read, preview, and upload functions.')
-  }
-  return {
-    data: { ...defaultDataAdapter, ...input.data },
-    query: input.query ?? createMemoryQueryLocationAdapter(),
-    access: input.access ?? defaultAccessAdapter,
-    ui: input.ui ?? defaultUiAdapter,
-    ...(input.assets ? { assets: input.assets } : {}),
-  }
+const defaultUiAdapter: UiAdapter = { colorPreference: () => ({ value: 'light' }) }
+export function resolveFrameworkAdapters({ data, query = createMemoryQueryLocationAdapter(), access = defaultAccessAdapter, ui = defaultUiAdapter, assets }: FrameworkAdaptersInput = {}): ResolvedFrameworkAdapters {
+  return { data: { ...defaultDataAdapter, ...data }, query, access, ui, ...(assets && { assets }) }
 }
 
 export const frameworkAdaptersKey: InjectionKey<ResolvedFrameworkAdapters> = Symbol.for('loom-adapters')
-
 export function useFrameworkAdapters(): ResolvedFrameworkAdapters {
   const adapters = inject(frameworkAdaptersKey)
   if (!adapters) throw new Error('[loom] FrameworkPlugin is not installed.')
   return adapters
 }
-
-export function useFrameworkUi(): UiAdapter {
-  return inject(frameworkAdaptersKey)?.ui ?? defaultUiAdapter
-}
+export const useFrameworkUi = (): UiAdapter => inject(frameworkAdaptersKey)?.ui ?? defaultUiAdapter
