@@ -1,5 +1,4 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { downloadXlsx, print } from '@southneuhof/spool'
 import type { ExportControls, ExportOptions, ExportFormat } from './contracts'
 
 const defaultExportStyles: NonNullable<ExportOptions['styles']> = {
@@ -75,6 +74,8 @@ export function useExport<TSnapshot>(options: {
     if (!formats.value.includes(format)) return Promise.resolve()
     return run(async (signal) => {
       const element = await prepare(signal)
+      const { downloadXlsx, print } = await import('@southneuhof/spool')
+      signal.throwIfAborted()
       const { orientation, filename, styles } = configuration.value
       if (format === 'pdf') await print({ target: element, orientation, title: filename, styles, signal })
       else await downloadXlsx(element, { orientation, filename, styles })

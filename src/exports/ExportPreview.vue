@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="TRecord extends object, TContext extends object">
 import { computed, ref, shallowRef, useId, watch } from 'vue'
-import { prepareDocument } from '@southneuhof/spool'
+import type { PreparedPrint } from '@southneuhof/spool'
 import type { ExportControls, ExportOptions, ExportFormat } from './contracts'
 import type { ViewExportSnapshot } from './document'
 import { ExportFields, ExportTable } from '@southneuhof/spool/vue'
@@ -29,13 +29,15 @@ watch([host, previewHost, open, () => props.configuration, () => props.snapshot]
   if (!visible || !element || !container) return
   const controller = new AbortController()
   const { signal } = controller
-  let prepared: Awaited<ReturnType<typeof prepareDocument>> | undefined
+  let prepared: PreparedPrint | undefined
   onCleanup(() => {
     controller.abort()
     prepared?.dispose()
   })
   preparing.value = true
   try {
+    const { prepareDocument } = await import('@southneuhof/spool')
+    signal.throwIfAborted()
     const { orientation, styles } = configuration
     prepared = await prepareDocument({ target: element, container, orientation, styles, title: ui.exportPreviewLabel, signal })
     if (signal.aborted) return prepared.dispose()
