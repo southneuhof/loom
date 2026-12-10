@@ -73,7 +73,7 @@ export function useDeleteAction<TRecord extends object>(options: {
       } catch (cause) {
         if (!owns()) throw stale()
         const error = normalizeWriteError(cause, data.normalizeError)
-        if (error.postWrite) outcomes.set(key, { error: Object.freeze(error) })
+        if (error.postWrite) outcomes.set(key, { error })
         throw current() ? error : stale()
       }
       if (detail || (owns() && current())) return result

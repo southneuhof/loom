@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="TInput extends object, TOutput extends object, TResult, TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {}">
-import { computed, getCurrentInstance } from 'vue'
+import { computed } from 'vue'
 import type { FormDraftSnapshot, FormSlots, FormSubmission } from '../../forms/contracts'
 import { WriteRefreshError, type SubmitError } from '../../contracts/results'
 import type { FormProps } from '../../forms/props'
@@ -19,8 +19,7 @@ const emit = defineEmits<{
   (event: 'reset'): void
 }>()
 
-const bindings = getCurrentInstance()?.vnode.props ?? {}
-const controlled = Object.hasOwn(bindings, 'modelValue') || Object.hasOwn(bindings, 'model-value')
+const controlled = props.modelValue !== undefined || props['onUpdate:modelValue'] !== undefined || !props.submit
 const session = useFormSession<TInput, TOutput, TResult, TKeys, TContext, TFields>(props, {
   updateModel: (value) => emit('update:modelValue', value),
   submitted: (submission) => emit('submitted', submission),

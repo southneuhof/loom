@@ -22,11 +22,11 @@ export function createDerivedRuntime<TInput extends object>(options: {
       get(target, key) {
         const writer = typeof key === 'string' ? writers.get(key) : undefined
         if (writer) execute(writer)
-        return copyValue(Reflect.get(target, key), true)
+        return copyValue(Reflect.get(target, key))
       },
       getOwnPropertyDescriptor(target, key) {
         const descriptor = Reflect.getOwnPropertyDescriptor(target, key)
-        return descriptor && { ...descriptor, value: copyValue(descriptor.value, true) }
+        return descriptor && { ...descriptor, value: copyValue(descriptor.value) }
       },
       set: preventMutation, deleteProperty: preventMutation, defineProperty: preventMutation,
     }) as FormDraftSnapshot<TInput>

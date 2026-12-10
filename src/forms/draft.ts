@@ -19,15 +19,14 @@ export function plainRecord(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
-export function copyValue(value: unknown, freeze = false): unknown {
+export function copyValue(value: unknown): unknown {
   if (value instanceof Date) return new Date(value.getTime())
-  if (!Array.isArray(value) && !plainRecord(value)) return value
-  const copy = Array.isArray(value) ? value.map((item) => copyValue(item, freeze))
-    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyValue(item, freeze)]))
-  return freeze ? Object.freeze(copy) : copy
+  if (Array.isArray(value)) return value.map(copyValue)
+  if (!plainRecord(value)) return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyValue(item)]))
 }
 
-export const snapshotDraft = <TInput extends object>(value: object) => copyValue(value, true) as FormDraftSnapshot<TInput>
+export const snapshotDraft = <TInput extends object>(value: object) => copyValue(value) as FormDraftSnapshot<TInput>
 
 export function equalValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true
@@ -52,14 +51,14 @@ export interface RuntimeBinding {
 type BindingTarget = { key: string; binding?: RuntimeBinding }
 export const fieldKeys = (field: BindingTarget): readonly string[] => field.binding?.keys ?? [field.key]
 export function fieldValue(field: BindingTarget, draft: Record<string, unknown>): unknown {
-  return copyValue(field.binding ? field.binding.read(snapshotDraft(draft)) : draft[field.key], true)
+  return copyValue(field.binding ? field.binding.read(snapshotDraft(draft)) : draft[field.key])
 }
 
 export function fieldPatch(field: BindingTarget, value: unknown): Record<string, unknown> {
   const { key, binding } = field
   if (!binding) return { [key]: copyValue(value) }
   if (value == null) return Object.fromEntries(binding.keys.map((name) => [name, null]))
-  const patch = binding.write(copyValue(value, true))
+  const patch = binding.write(copyValue(value))
   if (!plainRecord(patch) || Object.keys(patch).length !== binding.keys.length || binding.keys.some((name) => !Object.hasOwn(patch, name))) {
     throw new Error(`[loom][FORM_BINDING_WRITE] Form field "${key}" binding.write must return exactly: ${binding.keys.join(', ')}.`)
   }
@@ -79,14 +78,14 @@ export interface FormOutput<T> {
 }
 export interface FormOutputs { get<T>(output: FormOutput<T>): T | undefined }
 export interface FormPublisher { <T>(output: FormOutput<T>, value: NoInfer<T> | undefined): void }
-export const defineFormOutput = <T>(): FormOutput<T> => Object.freeze({ key: Symbol('form-output') })
+export const defineFormOutput = <T>(): FormOutput<T> => ({ key: Symbol('form-output') })
 
 export function createFormOutputs() {
   const values = shallowReactive(new Map<symbol, unknown>())
   const outputs: FormOutputs = { get: <T>(output: FormOutput<T>) => values.get(output.key) as T | undefined }
   const publish: FormPublisher = (output, value) => {
     if (value === undefined) values.delete(output.key)
-    else values.set(output.key, copyValue(value, true))
+    else values.set(output.key, copyValue(value))
   }
   return { outputs, publish, clear: () => values.clear() }
 }

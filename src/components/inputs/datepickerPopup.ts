@@ -12,10 +12,10 @@ export const datepickerTeleportProp = {
 
 export const datepickerPopupClass = 'pointer-events-auto'
 
-export const datepickerPopupConfig = Object.freeze({
+export const datepickerPopupConfig = {
   allowPreventDefault: false,
   allowStopPropagation: true,
-})
+} as const
 
 export function datepickerInputBindings({ value, isMenuOpen, onInput, onBlur, onFocus, onKeypress, onPaste }: DatepickerInputSlot) {
   return { value, isMenuOpen, onInput, onBlur, onFocus, onKeypress, onPaste }

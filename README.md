@@ -433,13 +433,9 @@ props and model values remain checked through Form, DialogForm, and FormView.
 One control can still bind several schema keys. Slots receive `setError` and the
 same effective disabled state as managed renderers.
 
-Submit callbacks receive parsed values and a second scope with caller `context`
-and form-local `outputs`. `submit({ values })` supplies values for one attempt
-before visibility and validation. It does not change the displayed draft.
-
-Use `defineFormOutput<T>()` for a transient component result used by other fields.
-Field resolvers receive `publish` and `outputs`. Outputs stay outside write values
-and dirty state. Reset clears this transient session. Components own their requests.
+Submit callbacks receive parsed values and a second scope with caller `context`.
+`submit({ values })` supplies values for one attempt before visibility and
+validation. It does not change the displayed draft.
 
 Inline TableInput uses `mode: 'inline'`, `fields`, and `createRow`. The parent
 schema validates rows. Loom owns temporary UI identities, indexed errors, touched

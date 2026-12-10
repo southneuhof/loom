@@ -23,7 +23,6 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
   },
   controlled: boolean,
 ) {
-  if (!props.submit && !controlled) throw new Error('[loom][FORM_BINDING_REQUIRED] Form requires a function-valued submit prop or a present modelValue prop.')
   const adapters = useFrameworkAdapters()
   const inputPending = provideFormInputPending().pending
   const fallbackOwner = instanceIdentity('form')
@@ -93,7 +92,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
       if (request && !await new Promise<boolean>((resolve) => { confirmation.value = { ...request, resolve } })) return
       if (!current()) return
       attempt.value = { promise, writing: true }
-      const accepted = copyValue(result.data, true) as Readonly<TOutput>
+      const accepted = copyValue(result.data) as Readonly<TOutput>
       try {
         const resultValue = await run(result.data, { outputs: draft.outputs, context: context() })
         if (ownsAttempt()) events.submitted({ result: resultValue, values: accepted })

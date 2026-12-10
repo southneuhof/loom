@@ -1,5 +1,5 @@
 import type { ClassValue, StyleValue } from 'vue'
-import type { FormSubmitOptions, FormSubmitContext, FormActionSlotProps, FormDefinition, FormDraft, FormSlots } from './contracts'
+import type { FormSubmitOptions, FormSubmitContext, FormActionSlotProps, FormDefinition, FormDraft, FormDraftSnapshot, FormSlots } from './contracts'
 import type { MaybePromise, RecordIdentity, RecordLoadContext } from '../contracts/load'
 import type { QueryNamespace } from '../query/contracts'
 import type { SubmitError } from '../contracts/results'
@@ -9,6 +9,7 @@ export type FormSubmit<TOutput extends object, TResult, TContext extends object 
 
 export interface FormRuntimeProps<TInput extends object, TContext extends object = Readonly<Record<string, unknown>>> {
   modelValue?: FormDraft<TInput> | undefined
+  'onUpdate:modelValue'?: (value: FormDraftSnapshot<TInput>) => void
   initialData?: FormDraft<TInput>
   load?: (context: RecordLoadContext) => MaybePromise<FormDraft<TInput> | undefined>
   id?: RecordIdentity

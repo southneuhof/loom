@@ -25,9 +25,10 @@ const emit = defineEmits<{
 
 const form = shallowRef<FormExposed<TInput, TOutput, TResult, TContext> | null>(null)
 const controlled = computed(() => props.modelValue !== undefined || props['onUpdate:modelValue'] !== undefined || !props.submit)
+const updateModel = (value: FormDraftSnapshot<TInput>) => emit('update:modelValue', value)
 const formProps = computed(() => {
   const { open: dialogOpen, title, description, closeOnSubmitted, beforeClose, cancelLabel, class: dialogClass, style, modelValue, submit, 'onUpdate:modelValue': update, ...rest } = props
-  if (controlled.value) return { ...rest, modelValue, submit }
+  if (controlled.value) return { ...rest, modelValue, submit, 'onUpdate:modelValue': updateModel }
   return { ...rest, submit }
 })
 const slotNames = () => Object.keys(slots).filter((name) => name === 'loading' || name === 'load-error' || name.startsWith('input:'))
@@ -101,7 +102,7 @@ defineExpose({
       <div class="flex flex-col gap-5">
         <slot name="header" :request-close="requestClose" />
         <Form :key="`${session}-${controlled}`" ref="form" v-bind="{ ...$attrs, ...formProps } as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>" @submit.capture="submittedAt++"
-          @update:model-value="emit('update:modelValue', $event)" @submitted="onSubmitted" @error="emit('error', $event)" @reset="emit('reset')">
+          @submitted="onSubmitted" @error="emit('error', $event)" @reset="emit('reset')">
           <template v-for="name in slotNames()" :key="name" #[name]="scope"><slot :name="name" v-bind="scope" /></template>
           <template #actions="scope">
             <slot name="actions" v-bind="{ ...scope, submit, requestClose }">
