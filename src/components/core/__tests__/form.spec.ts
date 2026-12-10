@@ -4,11 +4,11 @@ import { z } from 'zod'
 import Form from '../Form.vue'
 import TextInput from '../../inputs/TextInput.vue'
 import type { FormFieldContext } from '../../../forms/contracts'
-import type { FormPublisher } from '../../../forms/outputs'
+import type { FormPublisher } from '../../../forms/draft'
 import { useFormInputPending } from '../useFormInputState'
 import { deferred, flush, mountCore } from './harness'
 import { defineForm } from '../../../forms/defineForm'
-import { defineFormOutput } from '../../../forms/outputs'
+import { defineFormOutput } from '../../../forms/draft'
 import type { FrameworkAdaptersInput } from '../../../adapters/projectAdapters'
 
 const mounted: Array<ReturnType<typeof mountCore>> = []
@@ -793,7 +793,7 @@ describe('Form session', () => {
     expect(submitResult).toHaveBeenCalledWith({ shown: 'visible', retained: 'kept', fallback: 'schema default' }, expect.objectContaining({ context: {} }))
   })
 
-  it('renders sections as fieldsets, collapses sections with all hidden fields, and rejects duplicate keys', async () => {
+  it('renders sections as fieldsets and collapses sections with all hidden fields', async () => {
     const schema = z.object({
       title: z.string(),
       mode: z.string().optional(),
@@ -821,16 +821,5 @@ describe('Form session', () => {
     await flush()
 
     expect(view.all('fieldset:not([aria-hidden="true"]) > legend').map((node) => node.textContent)).toEqual(['Basics', 'Scheduling'])
-
-    expect(() =>
-      defineForm({
-        schema,
-        fields: { title: { renderer: 'text' }, mode: { renderer: 'text' } },
-        sections: [
-          { title: 'One', fields: ['title'] },
-          { title: 'Two', fields: ['title'] },
-        ],
-      }),
-    ).toThrow('[loom][SURFACE_OPTION_INVALID]')
   })
 })

@@ -249,6 +249,15 @@ const goodSpreadTable = defineTable({ schema: schemaUser, columns: { ...sharedTa
 const sharedDetailFields = { name: {} } as const
 const goodSpreadDetail = defineDetail({ schema: schemaUser, fields: { ...sharedDetailFields } })
 
+// @ts-expect-error A detail section can only name selected fields.
+defineDetail({ schema: schemaUser, fields: sharedDetailFields, sections: [{ title: 'Identity', fields: ['id'] }] })
+
+// @ts-expect-error Form controls own validation props.
+defineForm({ schema: schemaUser, fields: { name: { renderer: 'text', props: { required: true } } } })
+
+// @ts-expect-error A display renderer cannot receive its managed value through props.
+defineTable({ schema: schemaUser, columns: { name: { renderer: 'badge', props: { value: 'Name' } } } })
+
 const userRoleReadSchema = z4.object({
   id: z4.string(),
   roleIds: z4.array(z4.string()),

@@ -15,7 +15,7 @@ import { checkIdentityValue } from "../../resources/identity";
 import { resourceLoaderIdentity } from "../../resources/sourceMetadata";
 import Table from "../core/Table.vue";
 import { useFormDraft } from "../../forms/useFormDraft";
-import { equalValue, snapshotDraft } from "../../forms/draftValues";
+import { equalValue, snapshotDraft } from "../../forms/draft";
 import {
   Button,
   Card,

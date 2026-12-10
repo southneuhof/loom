@@ -2,8 +2,8 @@
 import { computed, provide } from 'vue'
 import type { FormInputSlotProps, FormSection, BaseInputControlBindings } from '../../forms/contracts'
 import { groupSections } from '../../display/sections'
-import type { RuntimeFormField } from '../../forms/definitionTypes'
-import { formArrayContextKey } from '../../forms/arrayField'
+import type { RuntimeField } from '../../forms/behavior'
+import { formArrayContextKey } from '../../forms/draft'
 import type { useFormDraft } from '../../forms/useFormDraft'
 import { useRendererRegistry } from '../../renderers/registry'
 import BaseInput from '../inputs/BaseInput.vue'
@@ -21,28 +21,19 @@ const session = rendering.session
 provide(formArrayContextKey, session.arrayFields)
 const renderers = useRendererRegistry('form')
 
-function fieldComponentKey(field: RuntimeFormField<TInput, TKeys>): string {
+function fieldComponentKey(field: RuntimeField<TInput, TKeys>): string {
   return `${typeof field.renderer === 'string' ? field.renderer : field.key}:${session.controlGeneration(field.key)}`
 }
 
-function fieldSpan(field: RuntimeFormField<TInput, TKeys>): number {
-  return Math.min(12, Math.max(1, field.span ?? 12))
+function fieldBindings(field: RuntimeField<TInput, TKeys>) {
+  return {
+    id: typeof field.props.id === 'string' ? field.props.id : session.arrayFields.id([field.key]),
+    error: session.issueFor(field.key), required: field.required,
+    disabled: session.arrayFields.disabled.value || Boolean(field.behavior?.derived) || field.props.disabled === true,
+  }
 }
 
-function fieldValue<TKey extends TKeys>(key: TKey): FormInputSlotProps<TInput, TKey>['value'] {
-  return session.controlValue(key) as FormInputSlotProps<TInput, TKey>['value']
-}
-
-function fieldId(field: RuntimeFormField<TInput, TKeys>): string {
-  const configured = field.props.id
-  return typeof configured === 'string' ? configured : session.arrayFields.id([field.key])
-}
-
-function fieldDisabled(field: RuntimeFormField<TInput, TKeys>): boolean {
-  return session.arrayFields.disabled.value || typeof field.behavior?.derived === 'function' || field.props.disabled === true
-}
-
-function rendererProps(field: RuntimeFormField<TInput, TKeys>): Readonly<Record<string, unknown>> {
+function rendererProps(field: RuntimeField<TInput, TKeys>): Readonly<Record<string, unknown>> {
   const base = { ...field.props, label: field.label }
   if (field.renderer === 'table') return { ...base, field: field.key, context: field.props.context ?? rendering.context }
   if (field.renderer !== 'lookup') return base
@@ -50,47 +41,34 @@ function rendererProps(field: RuntimeFormField<TInput, TKeys>): Readonly<Record<
   return { ...base, context: rendering.context }
 }
 
-function helperMessageFor(field: RuntimeFormField<TInput, TKeys>): string | undefined {
-  const helperMessage: unknown = Reflect.get(field.props, 'helperMessage')
-  return typeof helperMessage === 'string' ? helperMessage : undefined
-}
-
-function authoredAriaAttribute(field: RuntimeFormField<TInput, TKeys>, attribute: 'aria-describedby'): string | undefined
-function authoredAriaAttribute(field: RuntimeFormField<TInput, TKeys>, attribute: 'aria-invalid'): BaseInputControlBindings['aria-invalid']
-function authoredAriaAttribute(field: RuntimeFormField<TInput, TKeys>, attribute: 'aria-required'): BaseInputControlBindings['aria-required']
-function authoredAriaAttribute(field: RuntimeFormField<TInput, TKeys>, attribute: 'aria-describedby' | 'aria-invalid' | 'aria-required'): unknown {
-  return Reflect.get(field.props, attribute)
-}
-
-function inputSlotProps<TKey extends TKeys>(field: RuntimeFormField<TInput, TKey>, controlBindings: BaseInputControlBindings): FormInputSlotProps<TInput, TKey> {
+function slotBindings(field: RuntimeField<TInput, TKeys>) {
+  const { helperMessage, 'aria-invalid': ariaInvalid, 'aria-required': ariaRequired, 'aria-describedby': ariaDescribedby } = field.props
   return {
-    value: fieldValue(field.key),
+    ...fieldBindings(field), label: field.label, helperMessage: helperMessage as string | undefined,
+    ariaInvalid: ariaInvalid as BaseInputControlBindings['aria-invalid'],
+    ariaRequired: ariaRequired as BaseInputControlBindings['aria-required'], ariaDescribedby: ariaDescribedby as string | undefined,
+  }
+}
+
+function inputSlotProps<TKey extends TKeys>(field: RuntimeField<TInput, TKey>, controlBindings: BaseInputControlBindings): FormInputSlotProps<TInput, TKey> {
+  return {
+    value: session.controlValue(field.key) as FormInputSlotProps<TInput, TKey>['value'],
     draft: session.draft.value,
-    field: {
-      key: field.key,
-      renderer: field.renderer,
-      label: field.label,
-      required: field.required,
-      props: { ...field.props },
-      span: field.span,
-    },
+    field: { key: field.key, renderer: field.renderer, label: field.label, required: field.required, props: { ...field.props }, span: field.span },
     setValue: (value) => session.setValue(field.key, value),
     setError: (message) => session.setControlError(field.key, message),
     error: session.issueFor(field.key),
     controlBindings,
     touched: session.touchedField(field.key),
-    disabled: fieldDisabled(field),
+    disabled: fieldBindings(field).disabled,
     validating: session.validatingField(field.key),
     formValidating: session.validating.value,
   }
 }
 
-const formIssues = computed(() =>
-  session.issues.value.filter((issue) => {
-    const key = issue.path[0]
-    return issue.path.length === 0 || typeof key !== 'string' || !session.visibleKeys.value.has(key)
-  })
-)
+const formIssues = computed(() => session.issues.value.filter(({ path: [key] }) =>
+  typeof key !== 'string' || !session.visibleKeys.value.has(key),
+))
 
 const fieldGroups = computed(() => groupSections(session.visibleFields.value, (field) => field.key, rendering.sections))
 </script>
@@ -114,19 +92,11 @@ const fieldGroups = computed(() => groupSections(session.visibleFields.value, (f
     <p v-if="group.title && group.description" class="-mt-2 text-sm leading-5 text-on-surface-variant">{{ group.description }}</p>
 
     <div class="grid grid-cols-12 gap-x-4 gap-y-5">
-      <div v-for="field in group.entries" :key="field.key" class="is-form-field min-w-0" :style="{ gridColumn: `span ${fieldSpan(field)} / span ${fieldSpan(field)}` }">
+      <div v-for="field in group.entries" :key="field.key" class="is-form-field min-w-0" :style="{ gridColumn: `span ${Math.min(12, Math.max(1, field.span ?? 12))}` }">
         <BaseInput
           v-if="$slots[`input:${field.key}`]"
           :key="fieldComponentKey(field)"
-          :id="fieldId(field)"
-          :label="field.label"
-          :helper-message="helperMessageFor(field)"
-          :error="session.issueFor(field.key)"
-          :required="field.required"
-          :disabled="fieldDisabled(field)"
-          :ariaInvalid="authoredAriaAttribute(field, 'aria-invalid')"
-          :ariaRequired="authoredAriaAttribute(field, 'aria-required')"
-          :ariaDescribedby="authoredAriaAttribute(field, 'aria-describedby')"
+          v-bind="slotBindings(field)"
           v-slot="{ controlBindings }"
           @validation:touch="session.touch(field.key)"
         >
@@ -137,13 +107,9 @@ const fieldGroups = computed(() => groupSections(session.visibleFields.value, (f
           v-else
           :is="typeof field.renderer === 'string' ? renderers.require(field.renderer) : field.renderer"
           :key="fieldComponentKey(field)"
-          v-bind="rendererProps(field)"
+          v-bind="{ ...rendererProps(field), ...fieldBindings(field) }"
           :model-value="session.controlValue(field.key)"
           @update:model-value="session.setValue(field.key, $event)"
-          :id="fieldId(field)"
-          :error="session.issueFor(field.key)"
-          :required="field.required"
-          :disabled="fieldDisabled(field)"
           @validation:touch="session.touch(field.key)"
           @validation:error="session.setControlError(field.key, $event)"
         />

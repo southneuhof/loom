@@ -6,8 +6,7 @@ import type { DetailProps, TableProps } from '../components/core/contracts'
 import type { DetailViewActions, DetailViewProps, FormViewProps, ListFilters, ListViewProps, RecordFormSource } from '../components/views/contracts'
 import type { DetailFieldsContext } from '../details/contracts'
 import type { DetailExportConfiguration, ListExportConfiguration } from '../exports/contracts'
-import type { CompactFormDefinition } from '../forms/definitionTypes'
-import type { FormDraft, FormFieldsContext, FormValidatorDescriptor } from '../forms/contracts'
+import type { FormDefinition, FormDraft, FormFieldsContext, FormValidatorDescriptor } from '../forms/contracts'
 import type { FormProps, FormSubmit } from '../forms/props'
 import type { RawSchema } from '../schemas/contracts'
 import type { TableColumnsContext } from '../tables/contracts'
@@ -172,9 +171,9 @@ type BoundSource<T, TContext> = Omit<T, 'schema' | 'load' | 'context' | 'resourc
 }
 
 type BoundForm<T extends ResourceForm, TContext extends object = ContextWithDefault<FieldsContext<T>>> =
-  CompactFormDefinition<FormInputOf<T>, SchemaRecord<T>, T['fields'], TContext> &
+  Omit<FormDefinition<FormInputOf<T>, SchemaRecord<T>, unknown, string, TContext>, 'fields' | 'submit'> & { readonly fields: T['fields'] } &
   Omit<T, 'schema' | 'fields' | 'sections' | 'labels' | 'validators' | 'submit' | 'context' | 'load' | 'initialData' | 'resource' | 'namespace'> & {
-    submit: (output: SchemaRecord<T>, scope?: { outputs: import('../forms/outputs').FormOutputs }) => Promise<Result<T['submit']>>
+    submit: (output: SchemaRecord<T>, scope?: { outputs: import('../forms/draft').FormOutputs }) => Promise<Result<T['submit']>>
     context?: TContext
     initialData?: FormDraft<FormInputOf<T>>
     namespace: string
@@ -190,7 +189,7 @@ type Factory<TContext, TOptions, TPage> = [TContext] extends [never]
   : (options: TOptions & ContextBinding<TContext>) => TPage
 
 type BoundFilters<T> = T extends { fields: infer TFields extends object }
-  ? CompactFormDefinition<FormInputOf<T>, SchemaRecord<T>, TFields, ContextWithDefault<FieldsContext<T>>> & Omit<T, 'schema' | 'fields' | 'sections' | 'labels' | 'validators'> & { submit?: never }
+  ? Omit<FormDefinition<FormInputOf<T>, SchemaRecord<T>, unknown, string, ContextWithDefault<FieldsContext<T>>>, 'fields' | 'submit'> & { readonly fields: TFields } & Omit<T, 'schema' | 'fields' | 'sections' | 'labels' | 'validators'> & { submit?: never }
   : T
 type ListContext<TList, TTable> = ContextRequirements<ColumnsContext<TTable> | FieldsContext<NonNullable<Member<TList, 'filters'>>>>
 type ListPage<TList, TTable, TDelete> = Omit<TList, 'permission' | 'route' | 'visible' | 'table' | 'filters'> &

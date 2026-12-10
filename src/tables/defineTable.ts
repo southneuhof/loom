@@ -1,130 +1,40 @@
+import { snapshotDisplayEntries, type Configuration, type DisplayOptions, type DisplayValueConfiguration } from '../display/contracts'
 import type { LabelDictionary } from '../contracts/labels'
-import type { CompactDisplayField, DisplayFieldGuard, DisplayFieldValue } from '../display/compatibility'
 import type { RawSchema, RawSchemaOutput } from '../schemas/contracts'
-import type { TableColumn, TableColumnContext, TableColumnsContext, TableDefinition } from './contracts'
-import type { DisplayValueConfiguration } from '../display/contracts'
-import { assertDisplayDefinition, snapshotDisplayEntries } from '../display/assertDisplayDefinition'
+import type { TableColumn, TableColumnEntry, TableColumnsContext, TableDefinition } from './contracts'
 
-type UnsafeKey = '__proto__' | 'prototype' | 'constructor' | `${number}`
-type FiniteRecordGuard<TRecord extends object> = string extends Extract<keyof TRecord, string> ? never : unknown
-type TableSchemaGuard<TSchema extends RawSchema<object, object>> = FiniteRecordGuard<RawSchemaOutput<TSchema>>
-type AllowedColumnMember = keyof TableColumn
-type KeysOfUnion<TValue> = TValue extends unknown ? keyof TValue : never
+type InvalidCell<TRecord extends object, TKey, TCell> = TCell extends unknown
+  ? TCell extends DisplayValueConfiguration<TRecord> & DisplayOptions<TRecord, TKey, TCell>
+    ? Exclude<keyof TCell, keyof DisplayValueConfiguration> : TCell
+  : never
 
-type SortMemberValid<TRecord extends object, TKey extends string, TColumn> = TColumn extends { sortable?: infer TSortable }
+type InvalidSort<TRecord, TKey, TColumn> = TColumn extends { sortable?: infer TSortable }
   ? true extends TSortable
-    ? TColumn extends { read: (record: TRecord) => unknown }
-      ? TColumn extends { sortKey: infer TSortKey }
-        ? [TSortKey] extends [Extract<keyof TRecord, string>]
-          ? true
-          : false
-        : false
-      : TColumn extends { sortKey: infer TSortKey }
-        ? [TSortKey] extends [Extract<keyof TRecord, string>]
-          ? true
-          : false
-        : TKey extends Extract<keyof TRecord, string>
-          ? true
-          : false
-    : TColumn extends { sortKey: infer TSortKey }
-      ? [TSortKey] extends [Extract<keyof TRecord, string>]
-        ? true
-        : false
-      : true
-  : true
-
-type TableSortKeyGuard<TRecord extends object, TKey extends string, TColumn> = EveryTrue<SortMemberValid<TRecord, TKey, TColumn>>
-
-type EveryTrue<TValue> = [TValue] extends [true] ? unknown : never
-
-type TableColumnConfig<TColumn> = TColumn extends (...args: never[]) => unknown ? ReturnType<TColumn> : TColumn
-
-type TableColumnCellConfig<TCell> = TCell extends (...args: never[]) => unknown ? ReturnType<TCell> : TCell
-type AllowedCellMember = keyof DisplayValueConfiguration
-type CellGuard<TRecord extends object, TKey extends string, TCell> = EveryTrue<TableColumnCellConfig<TCell> extends infer TConfig
-  ? TConfig extends unknown
-    ? [TConfig] extends [DisplayValueConfiguration<TRecord>]
-      ? Exclude<KeysOfUnion<TConfig>, AllowedCellMember> extends never
-        ? [DisplayFieldGuard<TRecord, TKey, TConfig>] extends [never] ? false : true
-        : false
-      : false
-    : never
-  : never>
-
-type TableColumnMemberGuard<TRecord extends object, TKey extends string, TConfig> = [TConfig] extends [TableColumn<TRecord, DisplayFieldValue<TRecord, TKey, TConfig>, any>]
-  ? Exclude<KeysOfUnion<TConfig>, AllowedColumnMember> extends never
-    ? TableSortKeyGuard<TRecord, TKey, TConfig> & (TConfig extends { readonly cell: infer TCell }
-        ? CellGuard<TRecord, TKey, TCell>
-        : DisplayFieldGuard<TRecord, TKey, TConfig>)
+    ? TColumn extends { sortKey: keyof TRecord } ? never
+      : TColumn extends { read: unknown } ? TColumn : TKey extends keyof TRecord ? never : TColumn
     : never
   : never
 
-type TableColumnMemberValid<TRecord extends object, TKey extends string, TColumn> = TableColumnConfig<TColumn> extends infer TConfig
-  ? TConfig extends unknown
-    ? [TableColumnMemberGuard<TRecord, TKey, TConfig>] extends [never] ? false : true
-    : never
-  : never
+type InvalidColumn<TRecord extends object, TKey, TColumn> = TColumn extends TableColumn<TRecord, unknown, any>
+  ? Exclude<keyof TColumn, keyof TableColumn> |
+    InvalidSort<TRecord, TKey, TColumn> |
+    (TColumn extends { cell: infer TCell }
+      ? InvalidCell<TRecord, TKey, Configuration<TCell>>
+      : TColumn extends DisplayOptions<TRecord, TKey, TColumn> ? never : TColumn)
+  : TColumn
 
-type TableColumnGuard<TRecord extends object, TKey extends string, TColumn> = EveryTrue<TableColumnMemberValid<TRecord, TKey, TColumn>>
-
-type TableColumnsGuard<TRecord extends object, TColumns> = TColumns extends object
-  ? TColumns extends readonly unknown[]
-    ? never
-    : Extract<keyof TColumns, UnsafeKey> extends never
-      ? { [TKey in keyof TColumns]: TKey extends string ? TableColumnGuard<NoInfer<TRecord>, TKey, TColumns[TKey]> : never }
-      : never
-  : never
-
-type CompactSortable<TColumn> = 'sortable' extends keyof TColumn
-  ? TColumn extends { sortable: infer TSortable }
-    ? { readonly sortable: TSortable }
-    : TColumn extends { sortable?: infer TSortable }
-      ? { readonly sortable?: TSortable }
-      : {}
-  : {}
-
-type CompactTableCell<TColumn> = TColumn extends { readonly cell: infer TCell } ? { readonly cell: TCell } : {}
-
-type CompactTableColumn<TRecord extends object, TKey extends string, TColumn> = CompactDisplayField<TRecord, DisplayFieldValue<TRecord, TKey, TColumn>, TColumn> & CompactSortable<TColumn> & CompactTableCell<TColumn> & {
-  readonly sortKey?: TColumn extends { sortKey: infer TSortKey extends Extract<keyof TRecord, string> } ? TSortKey : never
-  readonly align?: 'start' | 'center' | 'end'
-  readonly class?: string
-  readonly headerClass?: string
-}
-
-type CompactTableEntry<TRecord extends object, TKey extends string, TColumn> = TColumn extends (...args: never[]) => unknown
-  ? TColumn
-  : CompactTableColumn<TRecord, TKey, TColumn>
-
-type CompactTableColumns<TRecord extends object, TColumns extends object> = {
-  readonly [TKey in keyof TColumns]: TKey extends string ? CompactTableEntry<TRecord, TKey, TColumns[TKey]> : never
-}
-
-type DefinedTable<TSchema extends RawSchema<object, object>, TColumns extends object> = TableDefinition<RawSchemaOutput<TSchema>, CompactTableColumns<RawSchemaOutput<TSchema>, TColumns>, Extract<TableColumnsContext<TColumns>, object>>
-
-type TableColumnArgument<TRecord extends object> = TableColumn<TRecord, unknown, any> | ((scope: TableColumnContext<any>) => TableColumn<TRecord, unknown, any>)
-
-type TableColumnsArgument<TRecord extends object, TColumns extends object> = {
-  readonly [TKey in keyof TColumns]: TableColumnArgument<TRecord>
-}
-
-type TableArgument<TSchema extends RawSchema<object, object>, TColumns extends object> = {
-  readonly schema: TSchema & TableSchemaGuard<TSchema>
-  readonly columns: TColumns & TableColumnsArgument<RawSchemaOutput<TSchema>, TColumns> & NoInfer<TableColumnsGuard<RawSchemaOutput<TSchema>, TColumns>>
-  readonly labels?: LabelDictionary
-}
-
-export function defineTable<
-  TSchema extends RawSchema<object, object>,
-  const TColumns extends object,
-  const TLabels extends LabelDictionary | undefined = undefined,
->(definition: TableArgument<TSchema, TColumns> & { readonly labels?: TLabels }): DefinedTable<TSchema, TColumns> {
-  assertDisplayDefinition('table', definition)
-
-  const result = {
+export function defineTable<TSchema extends RawSchema<object, object>, const TColumns extends object>(
+  definition: {
+    labels?: LabelDictionary
+    schema: TSchema & (string extends keyof RawSchemaOutput<TSchema> ? never : unknown)
+    columns: TColumns & { [K in keyof TColumns]: TableColumnEntry<RawSchemaOutput<TSchema>, any> } & NoInfer<{
+      [K in keyof TColumns]: InvalidColumn<RawSchemaOutput<TSchema>, K, Configuration<TColumns[K]>> extends never ? unknown : never
+    }>
+  },
+): TableDefinition<RawSchemaOutput<TSchema>, Readonly<TColumns>, Extract<TableColumnsContext<TColumns>, object>> {
+  return {
     schema: definition.schema,
-    columns: snapshotDisplayEntries(definition.columns),
-    ...(definition.labels !== undefined ? { labels: { ...definition.labels } } : {}),
-  } as DefinedTable<TSchema, TColumns>
-  return result
+    columns: snapshotDisplayEntries<TColumns>(definition.columns),
+    ...(definition.labels && { labels: { ...definition.labels } }),
+  }
 }

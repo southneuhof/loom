@@ -2,7 +2,9 @@ import type { Component, FunctionalComponent } from 'vue'
 import type { builtInFormRenderers } from './form'
 import type { TableInputProps } from '../components/composites/form-inputs/tableInput.types'
 import type { LookupInputProps } from '../components/composites/form-inputs/lookupInput.types'
-import type { TextInputDataAttributes } from '../components/inputs/textInput.types'
+import type { TextInputConstraint, TextInputDataAttributes, TextInputModelValue } from '../components/inputs/textInput.types'
+import type { TextareaInputConstraint, TextareaInputModelValue } from '../components/inputs/textareaInput.types'
+import type { CheckboxGroupInputModelValue, RadioInputModelValue, SelectInputModelValue } from '../components/inputs/selectInput.types'
 import type { DrawingCanvasProps, FileInputMode, FileInputModelValue, FileInputProps, ImageInputProps } from '../components/inputs/fileInput.types'
 
 type PublicFormProps<T> = T extends abstract new (...args: infer _TArgs) => infer TInstance
@@ -98,3 +100,34 @@ export type FormRendererModelValue<TRenderer extends FormRenderer> = TRenderer e
       : TRenderer extends FormRendererKey
         ? MatchingModelValue<FormRendererComponents[TRenderer]>
         : ModelUpdateValue<TRenderer>
+
+type Mode<TProps> = 'mode' extends keyof TProps ? TProps extends { mode?: infer TMode extends FileInputMode }
+  ? TMode | (undefined extends TProps['mode'] ? 'asset' : never) : 'asset' : 'asset'
+type Multi<TProps> = 'multi' extends keyof TProps ? TProps extends { multi?: infer TMulti extends boolean } ? TMulti | Extract<TProps['multi'], undefined> : false : false
+
+export type ConfiguredFormModel<TRenderer extends FormRenderer, TProps> =
+  TRenderer extends 'text' ? TextInputModelValue<TProps extends { constraint: infer C extends readonly TextInputConstraint[] } ? C : readonly ['decimal', 'text']>
+  : TRenderer extends 'textarea' ? TextareaInputModelValue<'constraint' extends keyof TProps ? Extract<TProps['constraint'], readonly TextareaInputConstraint[] | undefined> : undefined>
+  : TRenderer extends 'select' | 'lookup' ? SelectInputModelValue<TProps>
+  : TRenderer extends 'radio' ? RadioInputModelValue<TProps>
+  : TRenderer extends 'checkbox-group' ? CheckboxGroupInputModelValue<TProps>
+  : TRenderer extends 'file' | 'image' ? FileInputModelValue<Mode<TProps>, Multi<TProps>>
+  : TRenderer extends 'canvas' ? FileInputModelValue<Mode<TProps>, false>
+  : TRenderer extends 'table' ? TProps extends { mode: 'inline'; createRow: () => infer TRow extends object } ? TRow[] : FormRendererModelValue<TRenderer>
+  : FormRendererModelValue<TRenderer>
+
+export type FormModelOptions<TRenderer extends FormRenderer, TProps, TValue> =
+  [NonNullable<ConfiguredFormModel<TRenderer, TProps>>] extends [NonNullable<TValue>]
+    ? TRenderer extends FormRendererKey ? unknown
+      : [ConfiguredFormModel<TRenderer, TProps>] extends [never] ? never
+      : [NonNullable<TValue>] extends [NonNullable<FormComponentModelInput<TRenderer>>] ? unknown : never
+    : never
+
+export type FormPropOptions<TRenderer extends FormRenderer, TProps, TContext extends object> =
+  TProps extends FormRendererProps<TRenderer, TContext>
+    ? Exclude<keyof TProps, keyof FormRendererProps<TRenderer, TContext> | { [K in keyof TProps]-?: TProps[K] extends undefined ? K : never }[keyof TProps]> extends never
+      ? TRenderer extends 'file' | 'image' | 'canvas'
+        ? Mode<TProps> extends 'asset' ? unknown : { destination?: never; upload?: never } extends Pick<TProps, Extract<keyof TProps, 'destination' | 'upload'>> ? unknown : never
+        : unknown
+      : never
+    : never

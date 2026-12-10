@@ -1,5 +1,5 @@
 import type { AriaAttributes } from 'vue'
-import type { FormOutputs, FormPublisher } from './outputs'
+import type { FormOutputs, FormPublisher } from './draft'
 import type { FormRenderer, FormRendererModelValue, FormRendererNeedsProps, FormRendererProps } from '../renderers/formContracts'
 import type { Label, LabelDictionary } from '../contracts/labels'
 import type { MaybePromise } from '../contracts/load'
@@ -7,47 +7,92 @@ import type { RawSchema, SchemaParseResult } from '../schemas/contracts'
 import type { SchemaIssue, SubmitError } from '../contracts/results'
 import type { CallbackScopeContext, ContextRequirements } from '../contracts/contextRequirements'
 
-export type FormValidationTrigger = 'blur' | 'submit'
-
-export type FormDraft<TInput extends object> = {
-  [TKey in keyof TInput]?: TInput[TKey] | null
-}
-
-type SnapshotValue<TValue> = TValue extends Date | Blob
-  ? TValue
-  : TValue extends (...args: never[]) => unknown
-    ? TValue
-    : TValue extends readonly (infer TItem)[]
-      ? readonly SnapshotValue<TItem>[]
-      : TValue extends object
-        ? { readonly [TKey in keyof TValue]: SnapshotValue<TValue[TKey]> }
-        : TValue
-
-export type FormDraftSnapshot<TInput extends object> = Readonly<{
-  [TKey in keyof FormDraft<TInput>]: SnapshotValue<FormDraft<TInput>[TKey]>
-}>
-
-export interface FormFieldContext<TInput extends object, TContext extends object = {}> {
+type DefaultContext = Readonly<Record<string, unknown>>
+type InputKeys<T> = Extract<keyof T, string>
+export type FormDraft<TInput extends object> = { [K in keyof TInput]?: TInput[K] | null }
+type Snapshot<T> = T extends Date | Blob | ((...args: never[]) => unknown) ? T
+  : T extends readonly (infer Item)[] ? readonly Snapshot<Item>[]
+  : T extends object ? { readonly [K in keyof T]: Snapshot<T[K]> } : T
+export type FormDraftSnapshot<TInput extends object> = { readonly [K in keyof FormDraft<TInput>]: Snapshot<FormDraft<TInput>[K]> }
+export type FormSubmitContext<TContext extends object = DefaultContext> = Readonly<{ outputs: FormOutputs; context: TContext }>
+export interface FormFieldContext<TInput extends object, TContext extends object = {}> extends FormSubmitContext<TContext> {
   readonly draft: FormDraftSnapshot<TInput>
-  readonly outputs: FormOutputs
   readonly publish: FormPublisher
+}
+export interface FormBehaviorContext<TInput extends object, TValue, TContext extends object = DefaultContext> {
+  readonly draft: FormDraftSnapshot<TInput>
+  readonly value: TValue | null | undefined
   readonly context: TContext
 }
-
-export type FormInputSlotField<TKey extends string> = {
-  readonly key: TKey
-  readonly renderer: FormRenderer
-  readonly label: string
-  readonly required: boolean
-  readonly props: Readonly<Record<string, unknown>>
-  readonly span?: number
+export type FormBehavior<TInput extends object = Record<string, unknown>, TValue = unknown, TContext extends object = DefaultContext> =
+  { readonly derived?: (context: FormBehaviorContext<TInput, TValue, TContext>) => TValue }
+export type FormInput<TInput extends object = Record<string, unknown>, TValue = unknown, R extends FormRenderer = FormRenderer, C extends object = DefaultContext> =
+  R extends FormRenderer ? {
+    readonly renderer: R
+    readonly label?: Label
+    readonly span?: number
+    readonly visible?: boolean
+    readonly required?: boolean
+    readonly initialValue?: TValue | null | (() => TValue | null | undefined)
+    readonly behavior?: FormBehavior<TInput, TValue, C>
+  } & (FormRendererNeedsProps<R, C> extends true ? { readonly props: FormRendererProps<R, C> } : { readonly props?: FormRendererProps<R, C> }) : never
+export type FormFieldResolver<TInput extends object, TValue, R extends FormRenderer, C extends object = {}> =
+  (scope: FormFieldContext<TInput, C>) => FormInput<TInput, TValue, R, C>
+export type FormFieldEntry<TInput extends object, TValue, C extends object = {}, R extends FormRenderer = FormRenderer> =
+  FormInput<TInput, TValue, R, C> | FormFieldResolver<TInput, TValue, R, C>
+export interface FormFieldBinding<TInput extends object, TValue, K extends InputKeys<TInput> = InputKeys<TInput>> {
+  readonly keys: readonly K[]
+  readonly read: (values: FormDraftSnapshot<Pick<TInput, K>>) => TValue | null | undefined
+  readonly write: (value: NonNullable<TValue>) => Partial<Pick<TInput, K>>
 }
-
-export interface FormInputSlotProps<TInput extends object, TKey extends string> {
-  readonly value: TKey extends keyof TInput ? FormDraftSnapshot<TInput>[TKey] : unknown
-  readonly draft: FormDraftSnapshot<TInput>
-  readonly field: FormInputSlotField<TKey>
-  readonly setValue: (value: TKey extends keyof TInput ? FormDraft<TInput>[TKey] : unknown) => void
+export type BoundFormInput<TInput extends object, R extends FormRenderer = FormRenderer, C extends object = {}> = R extends FormRenderer
+  ? FormInput<TInput, FormRendererModelValue<R>, R, C> & { readonly binding: FormFieldBinding<TInput, FormRendererModelValue<R>> } : never
+export type BoundFormInputResolver<TInput extends object, C extends object = {}, R extends FormRenderer = FormRenderer> =
+  (scope: FormFieldContext<TInput, C>) => BoundFormInput<TInput, R, C>
+type FieldRenderer<T> = T extends (...args: never[]) => infer Config ? FieldRenderer<Config> : T extends { renderer: infer R extends FormRenderer } ? R : FormRenderer
+type RendererFor<TFields, K> = K extends keyof TFields ? FieldRenderer<TFields[K]> : FormRenderer
+export type FormFields<TInput extends object, TKeys extends string = InputKeys<TInput>, C extends object = {}, TFields extends object = {}> =
+  keyof TInput extends never ? object : { readonly [K in TKeys]?: K extends keyof TInput
+    ? FormFieldEntry<TInput, TInput[K], C, RendererFor<TFields, K>>
+    : BoundFormInput<TInput, RendererFor<TFields, K>, C> | BoundFormInputResolver<TInput, C, RendererFor<TFields, K>> }
+export type FormFieldsContext<TFields extends object> = ContextRequirements<CallbackScopeContext<TFields[keyof TFields]>>
+export type FormSection<K extends string = string> = Readonly<{ title: string; description?: string; fields: readonly K[] }>
+export interface FormDefinition<I extends object = Record<string, unknown>, O extends object = Record<string, unknown>, R = unknown,
+  K extends string = InputKeys<I>, C extends object = DefaultContext, F extends object = {}> {
+  readonly schema: RawSchema<I, O>
+  readonly fields: F & FormFields<I, K, C, F>
+  readonly sections?: readonly FormSection[]
+  readonly labels?: LabelDictionary
+  readonly validators?: readonly FormValidatorDescriptor<I, O, C>[]
+  readonly submit?: (output: O, scope: FormSubmitContext<C>) => MaybePromise<R>
+}
+export type FormValidationTrigger = 'blur' | 'submit'
+export type FormDefinitionValidatorResult = void | SchemaIssue | readonly SchemaIssue[]
+export interface FormDefinitionValidatorContext<I extends object, O extends object, C extends object = DefaultContext> {
+  data: O
+  draft: FormDraftSnapshot<I>
+  initial: FormDraftSnapshot<I>
+  context: C
+  field?: string
+  signal: AbortSignal
+}
+export interface FormValidatorDescriptor<I extends object, O extends object, C extends object = DefaultContext> {
+  readonly validate: (scope: FormDefinitionValidatorContext<I, O, C>) => MaybePromise<FormDefinitionValidatorResult>
+  readonly triggers?: readonly FormValidationTrigger[]
+  readonly path?: readonly (string | number)[]
+}
+export type BaseInputControlBindings = Readonly<Pick<AriaAttributes, 'aria-describedby' | 'aria-invalid' | 'aria-required'> & { id: string; disabled: boolean; required: boolean }>
+export type FormInputSlotField<K extends string> = Pick<FormInput, 'renderer' | 'span'> & Readonly<{
+  key: K
+  label: string
+  required: boolean
+  props: Readonly<Record<string, unknown>>
+}>
+export interface FormInputSlotProps<I extends object, K extends string> {
+  readonly value: K extends keyof I ? FormDraftSnapshot<I>[K] : unknown
+  readonly draft: FormDraftSnapshot<I>
+  readonly field: FormInputSlotField<K>
+  readonly setValue: (value: K extends keyof I ? FormDraft<I>[K] : unknown) => void
   readonly setError: (message: string | undefined) => void
   readonly error?: string
   readonly controlBindings: BaseInputControlBindings
@@ -56,20 +101,13 @@ export interface FormInputSlotProps<TInput extends object, TKey extends string> 
   readonly validating: boolean
   readonly formValidating: boolean
 }
-
-export interface FormSubmitContext<TContext extends object = Readonly<Record<string, unknown>>> {
-  readonly outputs: FormOutputs
-  readonly context: TContext
-}
-
-export interface FormSubmitOptions<TInput extends object, TOutput extends object = TInput, TResult = unknown, TContext extends object = Readonly<Record<string, unknown>>> {
-  readonly values?: Partial<TInput>
-  readonly run?: (output: TOutput, scope: FormSubmitContext<TContext>) => MaybePromise<TResult>
+export interface FormSubmitOptions<I extends object, O extends object = I, R = unknown, C extends object = DefaultContext> {
+  readonly values?: Partial<I>
+  readonly run?: (output: O, scope: FormSubmitContext<C>) => MaybePromise<R>
   readonly confirm?: { readonly title: string; readonly message: string }
 }
-
-export interface FormActionSlotProps<TInput extends object = Record<string, unknown>, TOutput extends object = TInput, TResult = unknown, TContext extends object = Readonly<Record<string, unknown>>> {
-  readonly submit: (options?: FormSubmitOptions<TInput, TOutput, TResult, TContext>) => Promise<void>
+export interface FormActionSlotProps<I extends object = Record<string, unknown>, O extends object = I, R = unknown, C extends object = DefaultContext> {
+  readonly submit: (options?: FormSubmitOptions<I, O, R, C>) => Promise<void>
   readonly reset: () => void
   readonly refresh: () => Promise<void>
   readonly submitting: boolean
@@ -79,149 +117,14 @@ export interface FormActionSlotProps<TInput extends object = Record<string, unkn
   readonly dirty: boolean
   readonly inputPending: boolean
 }
-
-export interface FormSubmission<TOutput extends object, TResult> {
-  readonly result: TResult
-  readonly values: Readonly<TOutput>
-  readonly refreshError?: SubmitError
+export type FormSubmission<O extends object, R> = Readonly<{ result: R; values: Readonly<O>; refreshError?: SubmitError }>
+export interface FormExposed<I extends object, O extends object, R = unknown, C extends object = DefaultContext> extends FormActionSlotProps<I, O, R, C> {
+  readonly draft: FormDraftSnapshot<I>
+  readonly validate: () => Promise<SchemaParseResult<O>>
 }
-
-export interface FormExposed<TInput extends object, TOutput extends object, TResult = unknown, TContext extends object = Readonly<Record<string, unknown>>> extends FormActionSlotProps<TInput, TOutput, TResult, TContext> {
-  readonly draft: FormDraftSnapshot<TInput>
-  readonly validate: () => Promise<SchemaParseResult<TOutput>>
-}
-
-export type FormSlots<TInput extends object, TKeys extends string = Extract<keyof TInput, string>, TOutput extends object = TInput, TResult = unknown, TContext extends object = Readonly<Record<string, unknown>>> = {
-  [TKey in TKeys as `input:${TKey}`]?: (props: FormInputSlotProps<TInput, TKey>) => unknown
-} & {
-  loading?: () => unknown
-  'load-error'?: (props: { readonly error: SubmitError; readonly refresh: () => Promise<void> }) => unknown
-  actions?: (props: FormActionSlotProps<TInput, TOutput, TResult, TContext>) => unknown
-}
-
-type FormInputBase<TInput extends object, TValue, TRenderer extends FormRenderer, TContext extends object> = {
-  readonly label?: Label
-  readonly span?: number
-  readonly visible?: boolean
-  readonly required?: boolean
-  readonly initialValue?: TValue | null | (() => TValue | null | undefined)
-  readonly behavior?: FormBehavior<TInput, TValue, TContext>
-}
-
-type RendererPropsMember<TRenderer extends FormRenderer, TContext extends object> =
-  FormRendererNeedsProps<TRenderer, TContext> extends true ? { readonly props: FormRendererProps<TRenderer, TContext> } : { readonly props?: FormRendererProps<TRenderer, TContext> }
-
-type FormInputForRenderer<TInput extends object, TValue, TRenderer extends FormRenderer, TContext extends object> = FormInputBase<TInput, TValue, TRenderer, TContext> & {
-  readonly renderer: TRenderer
-} & RendererPropsMember<TRenderer, TContext>
-
-export type FormInput<
-  TInput extends object = Record<string, unknown>,
-  TValue = unknown,
-  TRenderer extends FormRenderer = FormRenderer,
-  TContext extends object = Readonly<Record<string, unknown>>,
-> = TRenderer extends FormRenderer ? FormInputForRenderer<TInput, TValue, TRenderer, TContext> : never
-
-export type FormFieldResolver<TInput extends object, TValue, TRenderer extends FormRenderer, TContext extends object = {}> = (
-  context: FormFieldContext<TInput, TContext>
-) => FormInput<TInput, TValue, TRenderer, TContext>
-
-export type FormFieldEntry<TInput extends object, TValue, TContext extends object = {}> = FormInput<TInput, TValue, FormRenderer, TContext> | FormFieldResolver<TInput, TValue, FormRenderer, TContext>
-
-export interface FormFieldBinding<TInput extends object, TValue, TKey extends Extract<keyof TInput, string> = Extract<keyof TInput, string>> {
-  readonly keys: readonly TKey[]
-  readonly read: (values: FormDraftSnapshot<Pick<TInput, TKey>>) => TValue | null | undefined
-  readonly write: (value: NonNullable<TValue>) => Partial<Pick<TInput, TKey>>
-}
-
-export type BoundFormInput<TInput extends object, TRenderer extends FormRenderer = FormRenderer, TContext extends object = {}> = TRenderer extends FormRenderer
-  ? FormInput<TInput, FormRendererModelValue<TRenderer>, TRenderer, TContext> & {
-      readonly binding: FormFieldBinding<TInput, FormRendererModelValue<TRenderer>>
-    }
-  : never
-
-export type BoundFormInputResolver<TInput extends object, TContext extends object = {}, TRenderer extends FormRenderer = FormRenderer> = (
-  context: FormFieldContext<TInput, TContext>
-) => BoundFormInput<TInput, TRenderer, TContext>
-
-type FieldRenderer<TEntry> = TEntry extends (...args: never[]) => infer TConfig ? FieldRenderer<TConfig> : TEntry extends { renderer: infer TRenderer extends FormRenderer } ? TRenderer : FormRenderer
-
-type RendererForField<TFields extends object, TKey> = TKey extends keyof TFields ? FieldRenderer<TFields[TKey]> : FormRenderer
-
-export type FormFields<TInput extends object, TKeys extends string = Extract<keyof TInput, string>, TContext extends object = {}, TFields extends object = {}> = keyof TInput extends never
-  ? object
-  : {
-      readonly [TKey in TKeys]?: TKey extends keyof TInput
-        ? FormInput<TInput, TInput[TKey], RendererForField<TFields, TKey>, TContext> | FormFieldResolver<TInput, TInput[TKey], RendererForField<TFields, TKey>, TContext>
-        : BoundFormInput<TInput, RendererForField<TFields, TKey>, TContext> | BoundFormInputResolver<TInput, TContext, RendererForField<TFields, TKey>>
-    }
-
-export type FormFieldContextValue<TEntry> = CallbackScopeContext<TEntry>
-
-export type FormFieldsContext<TFields extends object> = ContextRequirements<
-  {
-    [TKey in keyof TFields]: FormFieldContextValue<Exclude<TFields[TKey], undefined>>
-  }[keyof TFields]
->
-
-export interface FormBehaviorContext<TInput extends object, TValue, TContext extends object = Readonly<Record<string, unknown>>> {
-  readonly draft: FormDraftSnapshot<TInput>
-  readonly value: TValue | null | undefined
-  readonly context: TContext
-}
-
-export interface FormBehavior<
-  TInput extends object = Record<string, unknown>,
-  TValue = unknown,
-  TContext extends object = Readonly<Record<string, unknown>>,
-> {
-  readonly derived?: (context: FormBehaviorContext<TInput, TValue, TContext>) => TValue
-}
-
-export interface FormDefinitionValidatorContext<TInput extends object, TOutput extends object, TContext extends object = Readonly<Record<string, unknown>>> {
-  data: TOutput
-  draft: FormDraftSnapshot<TInput>
-  initial: FormDraftSnapshot<TInput>
-  context: TContext
-  field?: string
-  signal: AbortSignal
-}
-
-export type FormDefinitionValidatorResult = void | SchemaIssue | readonly SchemaIssue[]
-
-export interface FormValidatorDescriptor<TInput extends object, TOutput extends object, TContext extends object = Readonly<Record<string, unknown>>> {
-  readonly validate: (context: FormDefinitionValidatorContext<TInput, TOutput, TContext>) => MaybePromise<FormDefinitionValidatorResult>
-  readonly triggers?: readonly FormValidationTrigger[]
-  readonly path?: readonly (string | number)[]
-}
-
-export interface FormSection<TKey extends string = string> {
-  readonly title: string
-  readonly description?: string
-  readonly fields: readonly TKey[]
-}
-
-export interface FormDefinition<
-  TInput extends object = Record<string, unknown>,
-  TOutput extends object = Record<string, unknown>,
-  TResult = unknown,
-  TKeys extends string = Extract<keyof TInput, string>,
-  TContext extends object = Readonly<Record<string, unknown>>,
-  TFields extends object = {},
-> {
-  readonly schema: RawSchema<TInput, TOutput>
-  readonly fields: TFields & FormFields<TInput, TKeys, TContext, TFields>
-  readonly sections?: readonly FormSection<string>[]
-  readonly labels?: LabelDictionary
-  readonly validators?: readonly FormValidatorDescriptor<TInput, TOutput, TContext>[]
-  readonly submit?: (output: TOutput, scope: FormSubmitContext<TContext>) => MaybePromise<TResult>
-}
-
-export interface BaseInputControlBindings {
-  readonly id: string
-  readonly disabled: boolean
-  readonly required: boolean
-  readonly 'aria-describedby'?: string
-  readonly 'aria-invalid'?: AriaAttributes['aria-invalid']
-  readonly 'aria-required'?: AriaAttributes['aria-required']
-}
+export type FormSlots<I extends object, K extends string = InputKeys<I>, O extends object = I, R = unknown, C extends object = DefaultContext> =
+  { [Key in K as `input:${Key}`]?: (props: FormInputSlotProps<I, Key>) => unknown } & {
+    loading?: () => unknown
+    'load-error'?: (props: { readonly error: SubmitError; readonly refresh: () => Promise<void> }) => unknown
+    actions?: (props: FormActionSlotProps<I, O, R, C>) => unknown
+  }

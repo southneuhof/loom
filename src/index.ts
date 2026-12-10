@@ -81,8 +81,8 @@ export type {
   FormSubmit,
 } from './forms/props'
 export { defineForm } from './forms/defineForm'
-export { defineFormOutput } from './forms/outputs'
-export type { FormOutput, FormOutputs, FormPublisher } from './forms/outputs'
+export { defineFormOutput } from './forms/draft'
+export type { FormOutput, FormOutputs, FormPublisher } from './forms/draft'
 
 export type {
   TableColumn,

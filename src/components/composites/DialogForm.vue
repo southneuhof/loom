@@ -74,7 +74,7 @@ function forwardedFormProps(): FormProps<TInput, TOutput, TResult, TKeys, TConte
     throw new Error('[loom][FORM_BINDING_REQUIRED] DialogForm requires a function-valued submit prop or a present modelValue prop.')
   }
   return {
-    ...Object.fromEntries(Object.entries(attrs).filter(([name]) => name.startsWith('data-'))),
+    ...attrs,
     ...formProps,
     ...(hasDraftModel.value ? { modelValue } : {}),
   } as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>

@@ -1,19 +1,8 @@
-<script
-  setup
-  lang="ts"
-  generic="
-    TInput extends object,
-    TOutput extends object,
-    TResult,
-    TKeys extends string = Extract<keyof TInput, string>,
-    TContext extends object = Readonly<Record<string, unknown>>,
-    TFields extends object = {}
-  "
->
-import { computed, getCurrentInstance, onBeforeUpdate, ref, useAttrs } from 'vue'
+<script setup lang="ts" generic="TInput extends object, TOutput extends object, TResult, TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {}">
+import { computed, getCurrentInstance } from 'vue'
 import type { FormDraftSnapshot, FormSlots, FormSubmission } from '../../forms/contracts'
 import { WriteRefreshError, type SubmitError } from '../../contracts/results'
-import { formNativeAttributeNames, type FormProps } from '../../forms/props'
+import type { FormProps } from '../../forms/props'
 import { useFormSession } from '../../forms/useFormSession'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@southneuhof/loom-m3-vue'
@@ -30,12 +19,6 @@ const emit = defineEmits<{
   (event: 'reset'): void
 }>()
 
-const attrs = useAttrs()
-for (const member of ['run', 'form']) {
-  if (Object.hasOwn(attrs, member)) {
-    throw new Error(`[loom][SURFACE_OPTION_INVALID] Form member "${member}" was removed; expected a flat Form prop bag.`)
-  }
-}
 const bindings = getCurrentInstance()?.vnode.props ?? {}
 const controlled = Object.hasOwn(bindings, 'modelValue') || Object.hasOwn(bindings, 'model-value')
 const session = useFormSession<TInput, TOutput, TResult, TKeys, TContext, TFields>(props, {
@@ -48,32 +31,11 @@ const { confirmation, submitting, submitPending, postWriteError, inputPending, l
 const { dirty, validating, draft } = session.draft
 const { submitLabel: defaultSubmitLabel } = useFrameworkUiDefaults()
 const submitLabel = computed(() => props.submitLabel ?? defaultSubmitLabel)
-const attrsRevision = ref(0)
-
-const nativeFormBindings = computed<Record<string, unknown>>(() => {
-  attrsRevision.value
-  const declared: Record<string, unknown> = {}
-  for (const name of [...formNativeAttributeNames, ...Object.keys(props).filter((name) => name.startsWith('aria'))]) {
-    const prop = name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase())
-    const attribute = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
-    const value = Reflect.get(props, prop)
-    if (value !== undefined) declared[attribute] = value
-  }
-  for (const [name, value] of Object.entries(attrs)) {
-    if (name === 'class' || name === 'style' || name.startsWith('data-') || name.startsWith('onSubmit')) declared[name] = value
-  }
-  return declared
-})
-
-onBeforeUpdate(() => {
-  attrsRevision.value += 1
-})
-
 defineExpose({ draft, dirty, submitting, submitPending, postWriteError, validating, inputPending, validate, submit, reset, refresh })
 </script>
 
 <template>
-  <form v-bind="nativeFormBindings" :id="session.draft.formId" :novalidate="props.novalidate === '' ? true : (props.novalidate ?? true)" class="flex flex-col gap-5" @submit.prevent="submit()">
+  <form novalidate v-bind="$attrs" :id="session.draft.formId" class="flex flex-col gap-5" @submit.prevent="submit()">
     <div v-if="postWriteError" role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container px-4 py-3 text-sm leading-5 text-on-error-container">
       <p v-if="postWriteError instanceof WriteRefreshError">Changes saved. The data could not be refreshed.</p>
       <p v-else>The save may have completed. Check the record before starting another save.</p>
@@ -100,18 +62,7 @@ defineExpose({ draft, dirty, submitting, submitPending, postWriteError, validati
         </template>
       </FormRendering>
 
-      <slot
-        name="actions"
-        :submit="submit"
-        :reset="reset"
-        :refresh="session.refresh"
-        :submitting="submitting"
-        :submit-pending="submitPending"
-        :post-write-error="postWriteError"
-        :validating="validating"
-        :dirty="dirty"
-        :input-pending="inputPending"
-      >
+      <slot name="actions" v-bind="{ submit, reset, refresh, submitting, submitPending, postWriteError, validating, dirty, inputPending }">
         <div v-if="typeof props.submit === 'function'" class="flex justify-end">
           <Button type="submit" :disabled="props.disabled === true || loading || submitPending || submitting || inputPending || postWriteError !== undefined" @mousedown.left.prevent>
             {{ submitting ? (props.submittingLabel ?? submitLabel) : submitLabel }}

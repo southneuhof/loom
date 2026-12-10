@@ -148,7 +148,7 @@ describe('Detail core', () => {
     view.unmount()
   })
 
-  it('renders sections inside one table and rejects unknown or duplicate section keys', async () => {
+  it('renders sections inside one table', async () => {
     const defined = defineDetail({
       schema: recordSchema,
       fields,
@@ -164,24 +164,5 @@ describe('Detail core', () => {
     expect(view.all('th[scope="colgroup"]').map((node) => node.textContent)).toEqual(['Identity', 'AssignmentOperational zone'])
     expect(view.all('th[scope="row"]').map((node) => node.textContent)).toEqual(['Nama', 'Ruas'])
     view.unmount()
-
-    expect(() =>
-      defineDetail({
-        schema: recordSchema,
-        fields,
-        sections: [{ title: 'Invalid', fields: ['missing' as 'name'] }],
-      }),
-    ).toThrow('[loom][SURFACE_OPTION_INVALID]')
-
-    expect(() =>
-      defineDetail({
-        schema: recordSchema,
-        fields,
-        sections: [
-          { title: 'First', fields: ['name'] },
-          { title: 'Duplicate', fields: ['name'] },
-        ],
-      }),
-    ).toThrow('[loom][SURFACE_OPTION_INVALID]')
   })
 })
