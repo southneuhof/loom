@@ -1,13 +1,12 @@
 <script setup lang="ts" generic="TInput extends object, TKeys extends string">
 import { computed, provide } from 'vue'
-import type { FormInputSlotProps, FormSection } from '../../contracts/forms'
-import { groupSections } from '../../contracts/sections'
+import type { FormInputSlotProps, FormSection, BaseInputControlBindings } from '../../forms/contracts'
+import { groupSections } from '../../display/sections'
 import type { RuntimeFormField } from '../../forms/definitionTypes'
 import { formArrayContextKey } from '../../forms/arrayField'
 import type { useFormDraft } from '../../forms/useFormDraft'
 import { useRendererRegistry } from '../../renderers/registry'
 import BaseInput from '../inputs/BaseInput.vue'
-import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
 
 const rendering = defineProps<{
   sections?: readonly FormSection<TKeys>[]

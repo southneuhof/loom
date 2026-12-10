@@ -1,7 +1,7 @@
 import type { CollectionLoadContext, Load, RecordIdentity, RecordLoadContext } from '../../../contracts/load'
-import type { QueryNamespace } from '../../../contracts/query'
+import type { QueryNamespace } from '../../../query/contracts'
 import type { CollectionResult, RecordResult } from '../../../contracts/results'
-import type { TableColumnEntry, TableDefinition } from '../../../contracts/tables'
+import type { TableColumnEntry, TableDefinition } from '../../../tables/contracts'
 
 export type LookupModelValue<TValue extends object> = string | number | TValue | TValue[] | null
 

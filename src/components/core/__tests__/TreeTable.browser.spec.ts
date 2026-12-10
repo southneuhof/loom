@@ -5,7 +5,7 @@ import { z } from 'zod'
 import TreeTable from '../TreeTable.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
-import type { TreeRowScope } from '../../../contracts'
+import type { TreeRowScope } from '../contracts'
 import './browser.css'
 
 type TreeRecord = { id: string; name: string; children: TreeRecord[] }

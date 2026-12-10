@@ -6,9 +6,11 @@ import { z } from 'zod'
 import ListView from '../ListView.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
-import type { CollectionLoadContext, CollectionResult, CollectionSlotProps, QueryLocationAdapter, QueryValues, TableProps } from '../../../contracts'
+import type { CollectionLoadContext, CollectionResult } from '../../../contracts'
+import type { CollectionSlotProps, TableProps } from '../../core/contracts'
+import type { QueryLocationAdapter, QueryValues } from '../../../query/contracts'
 import type { ExportControls } from '../../../exports/contracts'
-import type { ListViewActions } from '../../../contracts/views'
+import type { ListViewActions } from '../contracts'
 import toolbarStyles from '../../../test/tailwind.browser.css?inline'
 
 type Role = { name: string }

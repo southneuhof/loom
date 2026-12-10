@@ -1,5 +1,5 @@
 import type { DisplayRendererKey, DisplayRendererProps } from '../renderers/displayContracts'
-import type { Label } from './labels'
+import type { Label } from '../contracts/labels'
 
 export type ReadonlySurfaceConfiguration<T> = T extends (...args: never[]) => unknown
   ? T

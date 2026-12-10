@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
 import { computed, defineAsyncComponent, getCurrentScope, h, ref, shallowRef, useSlots, watch, type FunctionalComponent, type PropType } from 'vue'
 import { FlexRender, getCoreRowModel, getExpandedRowModel, useVueTable, type Column, type ColumnDef, type ColumnSizingInfoState, type ColumnSizingState, type ExpandedState, type Header, type Row, type VisibilityState } from '@tanstack/vue-table'
-import type { QueryValues, RowReorderPayload, SubtreeFooterRows, TableContentProps, TableFooterRow, TreeRowScope } from '../../contracts'
+import type { QueryValues } from '../../query/contracts'
+import type { RowReorderPayload, SubtreeFooterRows, TableContentProps, TableFooterRow, TreeRowScope } from './contracts'
 import { createSchemaRuntime, schemaOutputKeys, schemaSortByValues } from '../../schemas/schemaRuntime'
 import { displayFieldForRecord, formatDisplayValue, readDisplayValue, resolveDisplayFields, type ResolvedDisplayField } from '../../display/resolveDisplay'
 import DisplayValue from '../../display/DisplayValue.vue'

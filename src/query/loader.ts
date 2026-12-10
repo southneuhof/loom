@@ -1,7 +1,7 @@
 import { computed, toValue, unref, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { CancelledError, useQuery } from '@tanstack/vue-query'
 import type { Load, LoadSignalContext } from '../contracts/load'
-import type { QueryKey } from '../contracts/query'
+import type { QueryKey } from './contracts'
 import type { SubmitError } from '../contracts/results'
 import { useFrameworkAdapters } from '../adapters/projectAdapters'
 import { useFrameworkQueryClient } from './client'

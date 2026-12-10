@@ -1,12 +1,11 @@
 import type { VNodeChild } from 'vue'
-import type { CollectionLoadContext, Load, RecordIdentity, RecordLoadContext } from './load'
-import type { RawSchema } from './schema'
-import type { CollectionMeta, CollectionResult, RecordResult } from './results'
-import type { QueryNamespace, QueryValues } from './query'
-import type { DetailDefinition, DetailFieldEntry } from './details'
-import type { TableColumnEntry, TableDefinition } from './tables'
-import type { SubmitError } from './results'
-import type { SourceGuard } from '../resources/sourceGuard'
+import type { CollectionLoadContext, Load, RecordIdentity, RecordLoadContext } from '../../contracts/load'
+import type { RawSchema } from '../../schemas/contracts'
+import type { CollectionMeta, CollectionResult, RecordResult, SubmitError } from '../../contracts/results'
+import type { QueryNamespace, QueryValues } from '../../query/contracts'
+import type { DetailDefinition, DetailFieldEntry } from '../../details/contracts'
+import type { TableColumnEntry, TableDefinition } from '../../tables/contracts'
+import type { SourceGuard } from '../../resources/sourceGuard'
 
 interface CollectionQueryOptions<TQuery extends object> {
   namespace?: QueryNamespace

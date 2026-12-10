@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TableFooterCell, TableFooterRow } from '../../contracts/components'
+import type { TableFooterCell, TableFooterRow } from './contracts'
 
 type Column = { key: string; align?: TableFooterCell['align']; class?: string }
 const props = defineProps<{

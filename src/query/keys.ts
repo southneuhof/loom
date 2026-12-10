@@ -1,5 +1,5 @@
 import type { RecordIdentity } from '../contracts/load'
-import type { QueryKey, QueryNamespace, QueryValues } from '../contracts/query'
+import type { QueryKey, QueryNamespace, QueryValues } from './contracts'
 
 export function normalizeQueryFilters(filters: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== null && value !== undefined && value !== ''))

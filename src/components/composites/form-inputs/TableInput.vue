@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="TRow extends object = Record<string, unknown>, TInput extends object = TRow, TContext extends object = Readonly<Record<string, unknown>>">
 import { computed, inject, nextTick, onBeforeUpdate, useAttrs, useId, ref, watch } from 'vue'
-import type { RowReorderPayload } from '../../../contracts/components'
-import type { FormDraft } from '../../../contracts/forms'
+import type { RowReorderPayload } from '../../core/contracts'
+import type { FormDraft } from '../../../forms/contracts'
 import BaseInput from '../../inputs/BaseInput.vue'
 import Table from '../../core/Table.vue'
 import { Button, IconButton } from '@southneuhof/loom-m3-vue'

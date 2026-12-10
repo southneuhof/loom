@@ -1,6 +1,6 @@
-import { assertSections } from '../contracts/sections'
+import { assertSections } from '../display/sections'
 import { bindingFor, fieldKeys } from './fieldBinding'
-import type { FormDefinition } from '../contracts/forms'
+import type { FormDefinition } from './contracts'
 import { assertSafeFieldKey, createSchemaRuntime, type SchemaRuntime } from '../schemas/schemaRuntime'
 import { assertFormInput, isFormInputRecord } from './props'
 

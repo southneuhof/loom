@@ -1,7 +1,7 @@
-import type { DisplayField } from './display'
-import type { LabelDictionary } from './labels'
-import type { RawSchema } from './schema'
-import type { CallbackScopeContext, ContextRequirements } from './contextRequirements'
+import type { DisplayField } from '../display/contracts'
+import type { LabelDictionary } from '../contracts/labels'
+import type { RawSchema } from '../schemas/contracts'
+import type { CallbackScopeContext, ContextRequirements } from '../contracts/contextRequirements'
 
 export interface DetailFieldContext<TRecord extends object, TContext extends object = {}> {
   readonly record: TRecord

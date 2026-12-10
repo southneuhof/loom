@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
-import type { RouteTarget } from '../../contracts/views'
+import type { RouteTarget } from './contracts'
 import { Card, IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'

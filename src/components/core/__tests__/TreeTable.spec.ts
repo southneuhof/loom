@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { z } from 'zod'
 import TreeTable from '../TreeTable.vue'
-import type { TreeRowScope } from '../../../contracts'
+import type { TreeRowScope } from '../contracts'
 import { flush, mountCore } from './harness'
 
 type TreeRecord = {

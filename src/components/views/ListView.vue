@@ -1,17 +1,12 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>">
 import { computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
-import type {
-  CollectionSlotProps,
-  FormDraft,
-  QueryValues,
-  RowReorderPayload,
-  SchemaParseResult,
-  SchemaIssue,
-  TableProps,
-} from "../../contracts";
-import type { FormDefinition, FormDraftSnapshot } from "../../contracts/forms";
-import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "../../contracts/views";
+import type { CollectionSlotProps, RowReorderPayload, TableProps } from "../core/contracts";
+import type { FormDraft, FormDefinition, FormDraftSnapshot } from "../../forms/contracts";
+import type { QueryValues } from "../../query/contracts";
+import type { SchemaParseResult } from "../../schemas/contracts";
+import type { SchemaIssue } from "../../contracts/results";
+import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "./contracts";
 import { useRouter, type RouteLocationRaw } from "vue-router";
 import { resolveDisplayFields } from "../../display/resolveDisplay";
 import { coerceQueryValues } from "../../query";

@@ -1,4 +1,5 @@
-import type { RawSchema, RawSchemaOutput, SchemaIssue, SchemaParseResult } from '../contracts/schema'
+import type { RawSchema, RawSchemaOutput, SchemaParseResult } from './contracts'
+import type { SchemaIssue } from '../contracts/results'
 import type { ZodType } from 'zod'
 
 type ZodParseContext = NonNullable<Parameters<ZodType['parseAsync']>[1]>

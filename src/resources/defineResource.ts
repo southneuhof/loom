@@ -2,7 +2,7 @@ import { prepareResource } from './bindResource'
 import { bindResourceRead } from './sourceMetadata'
 import { invalidateResourceData } from '../query/client'
 import type { ContextRequirements } from '../contracts/contextRequirements'
-import type { FormDraft, FormFieldsContext } from '../contracts/forms'
+import type { FormDraft, FormFieldsContext } from '../forms/contracts'
 import type { ResourceRuntime } from '../adapters/resourceRuntime'
 import type {
   BoundCustomActions,

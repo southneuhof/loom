@@ -1,11 +1,11 @@
-import type { FormOutputs, FormPublisher } from '../forms/outputs'
+import type { AriaAttributes } from 'vue'
+import type { FormOutputs, FormPublisher } from './outputs'
 import type { FormRenderer, FormRendererModelValue, FormRendererNeedsProps, FormRendererProps } from '../renderers/formContracts'
-import type { Label, LabelDictionary } from './labels'
-import type { MaybePromise } from './load'
-import type { RawSchema, SchemaIssue, SchemaParseResult } from './schema'
-import type { SubmitError } from './results'
-import type { BaseInputControlBindings } from './formControlBindings'
-import type { CallbackScopeContext, ContextRequirements } from './contextRequirements'
+import type { Label, LabelDictionary } from '../contracts/labels'
+import type { MaybePromise } from '../contracts/load'
+import type { RawSchema, SchemaParseResult } from '../schemas/contracts'
+import type { SchemaIssue, SubmitError } from '../contracts/results'
+import type { CallbackScopeContext, ContextRequirements } from '../contracts/contextRequirements'
 
 export type FormValidationTrigger = 'blur' | 'submit'
 
@@ -215,4 +215,13 @@ export interface FormDefinition<
   readonly labels?: LabelDictionary
   readonly validators?: readonly FormValidatorDescriptor<TInput, TOutput, TContext>[]
   readonly submit?: (output: TOutput, scope: FormSubmitContext<TContext>) => MaybePromise<TResult>
+}
+
+export interface BaseInputControlBindings {
+  readonly id: string
+  readonly disabled: boolean
+  readonly required: boolean
+  readonly 'aria-describedby'?: string
+  readonly 'aria-invalid'?: AriaAttributes['aria-invalid']
+  readonly 'aria-required'?: AriaAttributes['aria-required']
 }

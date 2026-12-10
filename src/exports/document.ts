@@ -1,7 +1,7 @@
 import type { ExportCell, ExportDocument } from '@southneuhof/spool'
 import { displayFieldForRecord, formatDisplayValue, readDisplayValue, resolveDisplayFields, type ResolvedDisplayField } from '../display/resolveDisplay'
-import type { TableColumnEntry } from '../contracts/tables'
-import type { DetailFieldEntry } from '../contracts/details'
+import type { TableColumnEntry } from '../tables/contracts'
+import type { DetailFieldEntry } from '../details/contracts'
 import type { LabelDictionary } from '../contracts'
 import type { ExportValueConfiguration } from './contracts'
 

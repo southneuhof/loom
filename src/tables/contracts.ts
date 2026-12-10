@@ -1,7 +1,7 @@
-import type { DisplayField, DisplayValueConfiguration } from './display'
-import type { LabelDictionary } from './labels'
-import type { RawSchema } from './schema'
-import type { CallbackScopeContext, ContextRequirements } from './contextRequirements'
+import type { DisplayField, DisplayValueConfiguration } from '../display/contracts'
+import type { LabelDictionary } from '../contracts/labels'
+import type { RawSchema } from '../schemas/contracts'
+import type { CallbackScopeContext, ContextRequirements } from '../contracts/contextRequirements'
 
 export interface TableColumnContext<TContext extends object = {}> {
   readonly context: TContext

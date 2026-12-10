@@ -1,6 +1,6 @@
-import type { FormInput, FormInputSlotField, FormSection, FormValidatorDescriptor } from '../contracts/forms'
+import type { FormInput, FormInputSlotField, FormSection, FormValidatorDescriptor } from './contracts'
 import type { LabelDictionary } from '../contracts/labels'
-import type { RawSchema } from '../contracts/schema'
+import type { RawSchema } from '../schemas/contracts'
 import type { FormRenderer } from '../renderers/formContracts'
 
 export type FormFieldRenderers<TFields extends object> = {
@@ -41,7 +41,7 @@ export type RuntimeFormField<
   & Pick<FormInputSlotField<TKeys>, 'key' | 'label' | 'props' | 'required'>
   & { readonly visible: boolean }
 
-export type { FormFieldsContext } from '../contracts/forms'
+export type { FormFieldsContext } from './contracts'
 
 declare const formDefinitionError: unique symbol
 

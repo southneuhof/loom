@@ -1,6 +1,3 @@
-import type { SchemaIssue } from './schema'
-
-
 export interface CollectionMeta {
   total?: number
   totalPage?: number
@@ -15,6 +12,12 @@ export interface CollectionResult<TRecord extends object = Record<string, unknow
 }
 
 export type RecordResult<TRecord extends object = Record<string, unknown>> = TRecord | undefined
+
+export interface SchemaIssue {
+  path: readonly (string | number)[]
+  message: string
+  kind?: 'operational'
+}
 
 export interface SubmitError {
   message: string

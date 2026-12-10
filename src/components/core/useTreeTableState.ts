@@ -1,5 +1,5 @@
 import { computed, getCurrentInstance, onBeforeUpdate, ref, shallowRef, toRaw } from 'vue'
-import type { TreePresentationOptions } from '../../contracts'
+import type { TreePresentationOptions } from './contracts'
 
 export interface TreeTableIndex<TRecord extends object> {
   branchKeys: readonly string[]

@@ -11,7 +11,7 @@
   "
 >
 import { computed, getCurrentInstance, onBeforeUpdate, ref, useAttrs } from 'vue'
-import type { FormDraftSnapshot, FormSlots, FormSubmission } from '../../contracts/forms'
+import type { FormDraftSnapshot, FormSlots, FormSubmission } from '../../forms/contracts'
 import { WriteRefreshError, type SubmitError } from '../../contracts/results'
 import { formNativeAttributeNames, type FormProps } from '../../forms/props'
 import { useFormSession } from '../../forms/useFormSession'

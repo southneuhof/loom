@@ -1,4 +1,4 @@
-import type { FormDraftSnapshot } from '../contracts/forms'
+import type { FormDraftSnapshot } from './contracts'
 
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false

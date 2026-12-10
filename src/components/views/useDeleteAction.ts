@@ -2,7 +2,8 @@ import { computed, onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
 import { isCancelledError } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import { normalizeWriteError, useFrameworkAdapters } from '../../adapters/projectAdapters'
-import type { ListViewDeleteState, SubmitError } from '../../contracts'
+import type { ListViewDeleteState } from './contracts'
+import type { SubmitError } from '../../contracts'
 import { WriteRefreshError } from '../../contracts/results'
 
 type DeleteOutcome =

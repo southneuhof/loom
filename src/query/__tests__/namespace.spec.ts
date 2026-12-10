@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coerceQueryValues, useNamespacedQuery } from '../namespace'
-import type { QueryLocationAdapter, QueryValues } from '../../contracts'
+import type { QueryLocationAdapter, QueryValues } from '../contracts'
 import { flush, withApp } from './harness'
 
 function createUrlAdapter(initial: Record<string, string> = {}) {

@@ -1,6 +1,8 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
 import { computed, onBeforeUpdate, useAttrs, useSlots } from 'vue'
-import type { CollectionSlotProps, QueryValues, RowReorderPayload, SubmitError, TreeRowContext, TreeTableContentProps } from '../../contracts'
+import type { CollectionSlotProps, RowReorderPayload, TreeRowContext, TreeTableContentProps } from './contracts'
+import type { QueryValues } from '../../query/contracts'
+import type { SubmitError } from '../../contracts'
 import type { ResolvedDisplayField } from '../../display/resolveDisplay'
 import TableContent from './TableContent.vue'
 import { buildTreeTableIndex, useTreeTableState } from './useTreeTableState'

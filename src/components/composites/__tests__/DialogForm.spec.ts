@@ -1,7 +1,7 @@
 import { defineComponent, h, ref, type Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { FormFields } from '../../../contracts/forms'
+import type { FormFields } from '../../../forms/contracts'
 import type { DialogFormCloseContext, DialogFormCloseReason } from '../../../forms/props'
 import { defineForm } from '../../../forms/defineForm'
 import { useResourceRuntime } from '../../../adapters/resourceRuntime'

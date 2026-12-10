@@ -12,8 +12,8 @@
 >
 import { getOutsideInteractionSelectors } from '../../utilities/outside-interaction'
 import { computed, getCurrentInstance, inject, onBeforeUnmount, onBeforeUpdate, ref, useAttrs, watch } from 'vue'
-import type { FormDraftSnapshot, FormExposed, FormSubmission } from '../../contracts/forms'
-import type { SchemaParseResult } from '../../contracts/schema'
+import type { FormDraftSnapshot, FormExposed, FormSubmission } from '../../forms/contracts'
+import type { SchemaParseResult } from '../../schemas/contracts'
 import type { SubmitError } from '../../contracts/results'
 import type { DialogFormCloseContext, DialogFormCloseReason, DialogFormProps, DialogFormSlots, FormProps } from '../../forms/props'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'

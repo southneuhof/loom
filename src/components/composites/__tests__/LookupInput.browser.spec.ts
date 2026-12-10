@@ -7,7 +7,7 @@ import type { CollectionLoadContext, CollectionResult, Load } from '../../../con
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query'
 import { defineTable } from '../../../tables/defineTable'
-import type { TableColumnContext } from '../../../contracts/tables'
+import type { TableColumnContext } from '../../../tables/contracts'
 
 const apps: App[] = []
 

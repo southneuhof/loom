@@ -321,7 +321,7 @@ export function prepareResource<TIdentity extends ResourceIdentityFunction>(defi
     bind(runtime: ResourceRuntime) {
       const actions = Object.fromEntries(Object.entries(commands).map(([name, action]) =>
         [name, customHandle(runtime, key, name, action, identity)]))
-      return { key, routeAccess: routes, permissions, actions: { ...reads, ...actions }, ...bindOperations(runtime, definition) }
+      return { key, routeAccess: routes, permissions, actions: { ...reads, ...actions }, ...bindOperations<TIdentity>(runtime, definition) }
     },
   }
 }

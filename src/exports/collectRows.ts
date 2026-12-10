@@ -1,4 +1,4 @@
-import type { RawSchema } from '../contracts/schema'
+import type { RawSchema } from '../schemas/contracts'
 import { stableValue } from '../query/keys'
 import { createSchemaRuntime } from '../schemas/schemaRuntime'
 import type { SourceGuard } from '../resources/sourceGuard'

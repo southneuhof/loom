@@ -2,7 +2,7 @@
 import { computed, ref, watch, type PropType } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import type { OptionLoad } from '../../contracts/load'
-import type { QueryNamespace } from '../../contracts/query'
+import type { QueryNamespace } from '../../query/contracts'
 import { hasOptionSelection, sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
 import { commonProps } from './commonprops'
 import type { SelectModelValue } from './selectInput.types'

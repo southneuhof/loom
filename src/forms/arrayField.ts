@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue'
-import type { SchemaIssue } from '../contracts/schema'
+import type { SchemaIssue } from '../contracts/results'
 
 export interface FormArrayContext {
   readonly disabled: ComputedRef<boolean>

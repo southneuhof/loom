@@ -2,7 +2,7 @@
 import { normalizeClass, ref } from 'vue'
 import { twMerge } from 'tailwind-merge'
 import { useFieldAttrs } from './useFieldAttrs'
-import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
+import type { BaseInputControlBindings } from '../../forms/contracts'
 
 defineOptions({ inheritAttrs: false })
 

@@ -1,5 +1,7 @@
 import { computed, getCurrentInstance, nextTick, onBeforeUpdate, ref, toRef, watch, type Ref } from 'vue'
-import type { CollectionLoadContext, CollectionMeta, CollectionSourceOptions, CollectionResult, QueryValues, SubmitError } from '../../contracts'
+import type { CollectionLoadContext, CollectionMeta, CollectionResult, SubmitError } from '../../contracts'
+import type { CollectionSourceOptions } from './contracts'
+import type { QueryValues } from '../../query/contracts'
 import { coerceQueryValues, useLoader, useNamespacedQuery } from '../../query'
 import { collectionKey } from '../../query/keys'
 import { instanceIdentity } from './useCoreData'

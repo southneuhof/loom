@@ -1,5 +1,5 @@
 import { computed, watch } from 'vue'
-import type { FormBehaviorContext, FormDraftSnapshot } from '../contracts/forms'
+import type { FormBehaviorContext, FormDraftSnapshot } from './contracts'
 import { fieldKeys, fieldPatch, formFieldValue } from './fieldBinding'
 import { equalValue, snapshotEditable } from './draftValues'
 import type { RuntimeFormField } from './definitionTypes'

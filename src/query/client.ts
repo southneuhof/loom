@@ -4,7 +4,7 @@ import type { QueryRuntimeDefaults } from '../adapters/projectAdapters'
 import { withWriteRefreshFeedbackSuppressed } from './feedback'
 import { collectionKeyPrefix, isSameKey, recordKeyPrefix, resourceKey, resourceOptionsKeyPrefix } from './keys'
 import type { RecordIdentity } from '../contracts/load'
-import type { QueryKey } from '../contracts/query'
+import type { QueryKey } from './contracts'
 
 export const frameworkQueryClientKey: InjectionKey<QueryClient> = Symbol.for('loom-query-client')
 

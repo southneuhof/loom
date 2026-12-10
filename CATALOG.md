@@ -2,6 +2,8 @@
 
 Generated from source by `node scripts/generate-framework-catalog.mjs`. Do not edit by hand.
 
+See the [public Loom entry point](src/index.ts) for the complete root export list.
+
 ## Views and core components
 
 | Component | Models and props | Slots | Source |

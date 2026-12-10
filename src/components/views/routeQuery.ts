@@ -1,5 +1,5 @@
 import type { LocationQuery, RouteLocationRaw, Router } from 'vue-router'
-import type { RouteTarget } from '../../contracts/views'
+import type { RouteTarget } from './contracts'
 
 export function withCurrentQuery(target: RouteTarget, currentQuery: LocationQuery, router: Router): RouteTarget {
   if (Object.keys(currentQuery).length === 0) return target

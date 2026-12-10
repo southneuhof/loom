@@ -1,7 +1,7 @@
 import { computed, nextTick, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { isCancelledError } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
-import type { FormDefinition, FormDraft, FormDraftSnapshot, FormSubmission, FormSubmitOptions } from '../contracts/forms'
+import type { FormDefinition, FormDraft, FormDraftSnapshot, FormSubmission, FormSubmitOptions } from './contracts'
 import type { RecordLoadContext } from '../contracts/load'
 import { WriteRefreshError, type SubmitError } from '../contracts/results'
 import { normalizeWriteError, useFrameworkAdapters } from '../adapters/projectAdapters'

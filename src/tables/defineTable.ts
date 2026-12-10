@@ -1,8 +1,8 @@
 import type { LabelDictionary } from '../contracts/labels'
 import type { CompactDisplayField, DisplayFieldGuard, DisplayFieldValue } from '../display/compatibility'
-import type { RawSchema, RawSchemaOutput } from '../contracts/schema'
-import type { TableColumn, TableColumnContext, TableColumnsContext, TableDefinition } from '../contracts/tables'
-import type { DisplayValueConfiguration } from '../contracts/display'
+import type { RawSchema, RawSchemaOutput } from '../schemas/contracts'
+import type { TableColumn, TableColumnContext, TableColumnsContext, TableDefinition } from './contracts'
+import type { DisplayValueConfiguration } from '../display/contracts'
 import { assertDisplayDefinition, snapshotDisplayEntries } from '../display/assertDisplayDefinition'
 
 type UnsafeKey = '__proto__' | 'prototype' | 'constructor' | `${number}`

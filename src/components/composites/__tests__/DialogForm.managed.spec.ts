@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { FormFields } from '../../../contracts/forms'
+import type { FormFields } from '../../../forms/contracts'
 import DialogForm from '../DialogForm.vue'
 import { deferred, flush, mountCore } from '../../core/__tests__/harness'
 

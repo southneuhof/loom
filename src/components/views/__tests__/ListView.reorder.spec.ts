@@ -2,7 +2,7 @@ import { defineComponent, h, onMounted } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-import type { RowReorderPayload } from '../../../contracts'
+import type { RowReorderPayload } from '../../core/contracts'
 import { flush, mountCore } from '../../core/__tests__/harness'
 import ListView from '../ListView.vue'
 

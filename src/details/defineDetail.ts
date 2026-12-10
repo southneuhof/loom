@@ -1,7 +1,7 @@
-import type { DetailField, DetailFieldContext, DetailFieldsContext, DetailSection, DetailDefinition } from '../contracts/details'
+import type { DetailField, DetailFieldContext, DetailFieldsContext, DetailSection, DetailDefinition } from './contracts'
 import type { CompactDisplayField, DisplayFieldGuard, DisplayFieldValue } from '../display/compatibility'
 import type { LabelDictionary } from '../contracts/labels'
-import type { RawSchema, RawSchemaOutput } from '../contracts/schema'
+import type { RawSchema, RawSchemaOutput } from '../schemas/contracts'
 import { assertDisplayDefinition, snapshotDisplayEntries } from '../display/assertDisplayDefinition'
 
 type UnsafeKey = '__proto__' | 'prototype' | 'constructor' | `${number}`

@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="TRecord extends object, TContext extends object">
 import { computed } from 'vue'
-import { groupSections } from '../../contracts/sections'
-import type { DetailDefinition, DetailFieldEntry } from '../../contracts/details'
+import { groupSections } from '../../display/sections'
+import type { DetailDefinition, DetailFieldEntry } from '../../details/contracts'
 import DisplayValue from '../../display/DisplayValue.vue'
 import { resolveDisplayFields, resolveDisplayValue } from '../../display/resolveDisplay'
 import { schemaOutputKeys } from '../../schemas/schemaRuntime'

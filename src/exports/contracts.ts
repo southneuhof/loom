@@ -1,9 +1,19 @@
-import type { CollectionLoadContext, CollectionResult, LabelDictionary, Load, MaybePromise, RawSchema, RecordIdentity, RecordLoadContext, RecordResult } from '../contracts'
+import type {
+  CollectionLoadContext,
+  CollectionResult,
+  LabelDictionary,
+  Load,
+  MaybePromise,
+  RecordIdentity,
+  RecordLoadContext,
+  RecordResult,
+} from '../contracts'
+import type { RawSchema } from '../schemas/contracts'
 import type { ResolvedDisplayField } from '../display/resolveDisplay'
 import type { Component } from 'vue'
 import type { ExportStyles, XlsxValue, PageOrientation } from '@southneuhof/spool'
-import type { TableColumn, TableColumnContext } from '../contracts/tables'
-import type { DetailField, DetailFieldContext } from '../contracts/details'
+import type { TableColumn, TableColumnContext } from '../tables/contracts'
+import type { DetailField, DetailFieldContext } from '../details/contracts'
 import type { SourceGuard } from '../resources/sourceGuard'
 
 export type ExportFormat = 'xlsx' | 'pdf'

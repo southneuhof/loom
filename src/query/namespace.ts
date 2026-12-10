@@ -1,5 +1,5 @@
 import { onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
-import type { QueryNamespace, QueryValues } from '../contracts/query'
+import type { QueryNamespace, QueryValues } from './contracts'
 import { useFrameworkAdapters } from '../adapters/projectAdapters'
 
 function coerceValue(raw: unknown, fallback: unknown): unknown {

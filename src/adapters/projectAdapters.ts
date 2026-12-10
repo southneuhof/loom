@@ -1,8 +1,8 @@
 import { inject, type InjectionKey } from 'vue'
 import type { AccessAdapter } from '../contracts/access'
-import type { QueryLocationAdapter, QueryNamespace, QueryValues } from '../contracts/query'
+import type { QueryLocationAdapter, QueryNamespace, QueryValues } from '../query/contracts'
 import { WriteRefreshError, type CollectionResult, type RecordResult, type SubmitError } from '../contracts/results'
-import type { SchemaIssue } from '../contracts/schema'
+import type { SchemaIssue } from '../contracts/results'
 import type { AssetAdapter } from '../assets/contracts'
 
 export interface DataAdapter {

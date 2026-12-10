@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
 import { getCurrentInstance, onBeforeUpdate, useSlots } from 'vue'
-import type { DetailProps } from '../../contracts'
+import type { DetailProps } from './contracts'
 import DetailFields from './DetailFields.vue'
 import LoadingState from '../base/LoadingState.vue'
 import { useRecord } from './useRecord'

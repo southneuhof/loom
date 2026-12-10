@@ -1,5 +1,6 @@
-import type { FormValidationTrigger, FormValidatorDescriptor } from '../contracts/forms'
-import type { SchemaIssue, SchemaParseResult } from '../contracts/schema'
+import type { FormValidationTrigger, FormValidatorDescriptor } from './contracts'
+import type { SchemaIssue } from '../contracts/results'
+import type { SchemaParseResult } from '../schemas/contracts'
 import type { SchemaRuntime } from '../schemas/schemaRuntime'
 import { cloneEditable, snapshotDraft } from './draftValues'
 

@@ -4,7 +4,8 @@ import { z } from 'zod'
 import Table from '../Table.vue'
 import { deferred, flush, mountCore } from './harness'
 import { collectExportRows } from '../../../exports/collectRows'
-import type { CollectionResult, CollectionSlotProps } from '../../../contracts'
+import type { CollectionResult } from '../../../contracts'
+import type { CollectionSlotProps } from '../contracts'
 
 const schema = z.object({ id: z.number(), name: z.string() })
 const columns = { name: { label: 'Name' } }

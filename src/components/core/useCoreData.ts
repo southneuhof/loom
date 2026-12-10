@@ -1,6 +1,6 @@
 import { getCurrentInstance } from 'vue'
 import type { RecordIdentity } from '../../contracts/load'
-import type { QueryKey, QueryNamespace, QueryValues } from '../../contracts/query'
+import type { QueryKey, QueryNamespace, QueryValues } from '../../query/contracts'
 import { recordKey, stableValue, type RecordKeyInput } from '../../query/keys'
 import { resourceLoaderParameters, resourceLoaderIdentity } from '../../resources/sourceMetadata'
 

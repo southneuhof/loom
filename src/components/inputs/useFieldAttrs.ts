@@ -1,5 +1,5 @@
 import { useAttrs, useId, type AriaAttributes } from 'vue'
-import type { BaseInputControlBindings } from '../../contracts/formControlBindings'
+import type { BaseInputControlBindings } from '../../forms/contracts'
 import type { TextInputNativeAttributes } from './textInput.types'
 
 type FieldProps = {

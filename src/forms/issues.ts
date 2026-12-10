@@ -1,4 +1,4 @@
-import type { SchemaIssue } from '../contracts/schema'
+import type { SchemaIssue } from '../contracts/results'
 
 export type FormPath = SchemaIssue['path']
 export type IssueSource = 'control' | 'schema' | 'server'

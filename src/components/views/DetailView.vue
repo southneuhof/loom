@@ -2,7 +2,8 @@
 import { computed, useSlots } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
 import { toast } from 'vue-sonner'
-import type { DetailViewControls, DetailViewProps, DetailViewReadyProps, RouteTarget, RawSchema, RawSchemaOutput } from '../../contracts'
+import type { DetailViewControls, DetailViewProps, DetailViewReadyProps, RouteTarget } from './contracts'
+import type { RawSchema, RawSchemaOutput } from '../../schemas/contracts'
 import { useRecord } from '../core/useRecord'
 import DetailFields from '../core/DetailFields.vue'
 import {

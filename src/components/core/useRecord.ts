@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
-import type { DetailProps, RecordLoadContext, RecordResult, SubmitError } from '../../contracts'
+import type { DetailProps } from './contracts'
+import type { RecordLoadContext, RecordResult, SubmitError } from '../../contracts'
 import { useLoader } from '../../query'
 import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
 import { recordCacheKey, instanceIdentity, assertSingleDataSource } from './useCoreData'

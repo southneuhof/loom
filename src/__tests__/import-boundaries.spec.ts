@@ -49,6 +49,9 @@ function importsOf(file: string): ImportEdge[] {
       const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly
       add(node.moduleSpecifier.text, !typeOnly)
     }
+    if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteralLike(node.moduleReference.expression)) {
+      add(node.moduleReference.expression.text, !node.isTypeOnly)
+    }
     if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
       add(node.argument.literal.text, false)
     }
@@ -109,20 +112,31 @@ it.each([
     from: [''],
     except: ['components/views', 'index.ts'],
     forbidden: ['components/views'],
+    allow: (file: string, edge: ImportEdge) =>
+      within(file, 'resources') && edge.target === 'components/views/contracts.ts' && !edge.runtime,
   },
   {
     rule: 'keeps form renderers, inputs, and composites decoupled from display',
     from: ['renderers/form.ts', 'components/inputs', 'components/composites'],
     forbidden: ['display'],
   },
-])('$rule', ({ from, except = [], forbidden }) => {
+])('$rule', ({ from, except = [], forbidden, allow = () => false }) => {
   const violations = [...graph].flatMap(([file, edges]) => {
     if (!from.some((directory) => directory === '' || within(file, directory))) return []
     if (except.some((path) => within(file, path))) return []
     return edges
-      .filter(({ target }) => forbidden.some((path) => within(target, path)))
+      .filter((edge) => forbidden.some((path) => within(edge.target, path)) && !allow(file, edge))
       .map(({ target }) => `${file} imports ${target}`)
   })
+  expect(violations).toEqual([])
+})
+
+it('keeps foundational contracts free of outward imports and re-exports', () => {
+  const violations = files.filter((file) => within(file, 'contracts')).flatMap((file) =>
+    (graph.get(file) ?? importsOf(file))
+      .filter(({ target }) => !within(target, 'contracts'))
+      .map(({ target }) => `${file} imports ${target}`),
+  )
   expect(violations).toEqual([])
 })
 

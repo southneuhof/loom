@@ -1,4 +1,4 @@
-import { assertSections } from '../contracts/sections'
+import { assertSections } from './sections'
 type DisplaySurface = 'table' | 'detail'
 
 type InvalidDisplayOption = (surface: DisplaySurface, key: string, member: string, expected: string) => never

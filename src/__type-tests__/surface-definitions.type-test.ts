@@ -1,13 +1,13 @@
 import { defineComponent } from 'vue'
 import { z as z4 } from 'zod/v4'
-import { defineDetail } from '../../details/defineDetail'
-import { defineForm } from '../../forms/defineForm'
-import { defineTable } from '../../tables/defineTable'
-import type { DetailField } from '../details'
-import type { FormDefinition, FormDraft, FormDraftSnapshot, FormFieldContext, FormFieldResolver, FormFields } from '../forms'
-import type { RawSchema, RawSchemaInput, RawSchemaOutput } from '../schema'
-import type { TableColumn, TableColumnContext } from '../tables'
-import type { FormRendererProps } from '../../renderers/formContracts'
+import { defineDetail } from '../details/defineDetail'
+import { defineForm } from '../forms/defineForm'
+import { defineTable } from '../tables/defineTable'
+import type { DetailField } from '../details/contracts'
+import type { FormDefinition, FormDraft, FormDraftSnapshot, FormFieldContext, FormFieldResolver, FormFields } from '../forms/contracts'
+import type { RawSchema, RawSchemaInput, RawSchemaOutput } from '../schemas/contracts'
+import type { TableColumn, TableColumnContext } from '../tables/contracts'
+import type { FormRendererProps } from '../renderers/formContracts'
 
 const BadgeRenderer = defineComponent({
   props: {
@@ -22,7 +22,7 @@ const CaptionRenderer = defineComponent({
   },
 })
 
-declare module '../../renderers/displayContracts' {
+declare module '../renderers/displayContracts' {
   interface DisplayRendererComponents {
     badge: typeof BadgeRenderer
     caption: typeof CaptionRenderer

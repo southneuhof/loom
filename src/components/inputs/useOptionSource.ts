@@ -1,6 +1,6 @@
 import { computed, getCurrentInstance, toRef, watch, type Ref } from 'vue'
 import type { OptionLoad, OptionLoadContext } from '../../contracts/load'
-import type { QueryNamespace } from '../../contracts/query'
+import type { QueryNamespace } from '../../query/contracts'
 import type { CollectionResult } from '../../contracts/results'
 import { useLoader } from '../../query/loader'
 import { normalizeQueryFilters, resourceOptionsKey, stableValue } from '../../query/keys'

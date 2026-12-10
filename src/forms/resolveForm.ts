@@ -1,5 +1,5 @@
 import { computed, markRaw, toRaw } from 'vue'
-import type { FormDefinition, FormFieldContext, FormInput } from '../contracts/forms'
+import type { FormDefinition, FormFieldContext, FormInput } from './contracts'
 import { resolveLabel } from '../contracts/labels'
 import { useRendererRegistry } from '../renderers/registry'
 import { associateResourceLoader, resourceLoaderIdentity } from '../resources/sourceMetadata'

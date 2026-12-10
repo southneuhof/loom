@@ -1,13 +1,12 @@
-import type { QueryNamespace } from './query'
+import type { QueryNamespace, QueryValues } from '../../query/contracts'
 import type { RouteLocationAsPathGeneric, RouteLocationAsRelativeGeneric } from 'vue-router'
-import type { FormProps } from '../forms/props'
-import type { ListExportConfiguration, DetailExportConfiguration, ExportControls } from '../exports/contracts'
-import type { DetailProps, TableProps } from './components'
-import type { FormDefinition, FormDraft, FormDraftSnapshot, FormSlots } from './forms'
-import type { QueryValues } from './query'
-import type { MaybePromise, RecordIdentity, RecordLoadContext } from './load'
-import type { ResourceOperation } from './access'
-import type { SubmitError } from './results'
+import type { FormProps } from '../../forms/props'
+import type { ListExportConfiguration, DetailExportConfiguration, ExportControls } from '../../exports/contracts'
+import type { DetailProps, TableProps } from '../core/contracts'
+import type { FormDefinition, FormDraft, FormDraftSnapshot, FormSlots } from '../../forms/contracts'
+import type { MaybePromise, RecordIdentity, RecordLoadContext } from '../../contracts/load'
+import type { ResourceOperation } from '../../contracts/access'
+import type { SubmitError } from '../../contracts/results'
 
 export type RouteTarget = string | RouteLocationAsRelativeGeneric | RouteLocationAsPathGeneric
 

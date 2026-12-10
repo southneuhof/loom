@@ -1,6 +1,8 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
 import { computed, getCurrentInstance, useSlots } from 'vue'
-import type { CollectionSlotProps, QueryValues, RowReorderPayload, SubmitError, TableProps } from '../../contracts'
+import type { CollectionSlotProps, RowReorderPayload, TableProps } from './contracts'
+import type { QueryValues } from '../../query/contracts'
+import type { SubmitError } from '../../contracts'
 import { useCollection } from './useCollection'
 import TableContent from './TableContent.vue'
 
