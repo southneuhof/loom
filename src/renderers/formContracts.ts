@@ -1,9 +1,9 @@
+import type { AriaAttributes, InputHTMLAttributes } from 'vue'
 import type { Component, FunctionalComponent } from 'vue'
 import type { builtInFormRenderers } from './form'
 import type { TableInputProps } from '../components/composites/form-inputs/tableInput.types'
 import type { LookupInputProps } from '../components/composites/form-inputs/lookupInput.types'
-import type { TextInputConstraint, TextInputDataAttributes, TextInputModelValue } from '../components/inputs/textInput.types'
-import type { TextareaInputConstraint, TextareaInputModelValue } from '../components/inputs/textareaInput.types'
+import type { TextInputConstraint, TextInputDataAttributes, TextInputModelValue, TextareaInputConstraint, TextareaInputModelValue } from '../components/inputs/textInput.types'
 import type { CheckboxGroupInputModelValue, RadioInputModelValue, SelectInputModelValue } from '../components/inputs/selectInput.types'
 import type { DrawingCanvasProps, FileInputMode, FileInputModelValue, FileInputProps, ImageInputProps } from '../components/inputs/fileInput.types'
 
@@ -62,7 +62,7 @@ type WithoutFormOwnedProps<TProps> = TProps extends object ? Omit<TProps, FormOw
 export type FormRendererProps<TRenderer extends FormRenderer, TContext extends object = Readonly<Record<string, unknown>>> = (TRenderer extends 'table'
   ? WithoutFormOwnedProps<FormRendererPropBag<TRenderer, TContext>>
   : Omit<FormRendererPropBag<TRenderer, TContext>, FormOwnedProp>) &
-  (TRenderer extends 'text' | 'password' ? TextInputDataAttributes : {})
+  (TRenderer extends 'text' | 'password' ? TextInputDataAttributes & AriaAttributes & Pick<InputHTMLAttributes, 'id' | 'role' | 'inputmode' | 'minlength' | 'pattern' | 'title' | 'tabindex'> : {})
 
 type RequiredKeys<TObject> = TObject extends object
   ? {

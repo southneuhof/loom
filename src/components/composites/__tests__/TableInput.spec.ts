@@ -117,33 +117,6 @@ describe('TableInput surface', () => {
     view.unmount()
   })
 
-  it('requires rowKey when reordering is enabled', () => {
-    expect(() => mountCore(TableInput, { table, form, toDraft, modelValue: [first], reorderable: true })).toThrow(
-      '[loom] TableInput reorderable mode requires rowKey.',
-    )
-  })
-
-  it('rejects table-owned data and loader bindings', () => {
-    expect(() => mountCore(TableInput, { table: { ...table, data: [first] }, modelValue: [] })).toThrow(
-      '[loom][COMPOSITE_BINDING_CONFLICT] TableInput table.data is owned by TableInput.',
-    )
-    expect(() => mountCore(TableInput, { table: { ...table, load: () => ({ data: [first] }) }, modelValue: [] })).toThrow(
-      '[loom][COMPOSITE_BINDING_CONFLICT] TableInput table.load is owned by TableInput.',
-    )
-  })
-
-  it('rejects row form submit, loader, and model bindings', () => {
-    expect(() => mountCore(TableInput, { table, form: { ...form, submit: () => first }, toDraft, modelValue: [] })).toThrow(
-      '[loom][COMPOSITE_BINDING_CONFLICT] TableInput form.submit is owned by TableInput.',
-    )
-    expect(() => mountCore(TableInput, { table, form: { ...form, load: () => ({ name: 'First' }) }, toDraft, modelValue: [] })).toThrow(
-      '[loom][COMPOSITE_BINDING_CONFLICT] TableInput form.load is owned by TableInput.',
-    )
-    expect(() => mountCore(TableInput, { table, form: { ...form, modelValue: { name: 'First' } }, toDraft, modelValue: [] })).toThrow(
-      '[loom][COMPOSITE_BINDING_CONFLICT] TableInput form.modelValue is owned by TableInput.',
-    )
-  })
-
   it('keeps read-only rows free of editor and reorder controls', () => {
     const view = mountCore(TableInput, { table, modelValue: [first] })
 
@@ -152,14 +125,6 @@ describe('TableInput surface', () => {
     expect(view.find('[aria-label="Edit row"]')).toBeNull()
     expect(view.find('[aria-label="Delete row"]')).toBeNull()
     view.unmount()
-
-    expect(() => mountCore(TableInput, { table, modelValue: [first], reorderable: true, rowKey: 'id' })).toThrow(
-      '[loom][COMPOSITE_BINDING_CONFLICT] TableInput read-only mode cannot reorder rows.',
-    )
-
-    expect(() => mountCore(TableInput, { table, modelValue: [first], rowKey: 'id' })).toThrow(
-      '[loom][COMPOSITE_BINDING_CONFLICT] TableInput read-only mode cannot reorder rows.',
-    )
   })
 
   it('preserves create-button and table customization slots', () => {

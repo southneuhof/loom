@@ -16,24 +16,7 @@ const boxSizeClasses = new Map([
 </script>
 
 <script setup lang="ts">
-import type { PropType } from 'vue'
-
-const props = defineProps({
-  fill: {
-    type: Boolean,
-    default: false,
-  },
-  size: {
-    type: String,
-    default: 'xl',
-    validator: (value: string) => boxSizeClasses.has(value),
-  },
-  name: {
-    type: String as PropType<RemixIconName>,
-    required: true,
-  },
-})
-
+const props = withDefaults(defineProps<{ fill?: boolean; size?: string; name: RemixIconName }>(), { size: 'xl' })
 </script>
 
 <template>

@@ -5,34 +5,12 @@ import BaseInput from './BaseInput.vue'
 import { useFieldAttrs } from './useFieldAttrs'
 
 const props = defineProps({
-  onToggle: {
-    type: Function as PropType<(value: boolean) => void>,
-    required: false,
-    default: () => {},
-  },
-  onActive: {
-    type: Function,
-    required: false,
-    default: () => {},
-  },
-  onDeactive: {
-    type: Function,
-    required: false,
-    default: () => {},
-  },
-  label: {
-    type: String,
-  },
-  description: {
-    type: String,
-    required: false,
-    default: '',
-  },
-  disabled: {
-    type: Boolean,
-    required: false,
-    default: false,
-  },
+  onToggle: { type: Function as PropType<(value: boolean) => void>, default: () => {} },
+  onActive: { type: Function, default: () => {} },
+  onDeactive: { type: Function, default: () => {} },
+  label: String,
+  description: { type: String, default: '' },
+  disabled: { type: Boolean, default: false },
   field: { type: String, default: '' },
   helperMessage: { type: String, default: '' },
   error: { type: String, default: '' },

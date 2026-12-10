@@ -29,7 +29,7 @@ type TableInputBase<TInput extends object, TRow extends object, TContext extends
   mode?: 'dialog'
   fields?: never
   createRow?: never
-  addLabel?: never
+  addLabel?: string
   table: TableInputTable<TRow, TContext>
   disabled?: boolean
   field?: string
@@ -90,13 +90,12 @@ export type InlineArrayFields<TRow extends object> =
   Partial<Record<Extract<keyof TRow, string>, InlineArrayField<TRow>>> &
   Record<string, InlineArrayField<TRow> | undefined>
 
-type TableInputInline<TRow extends object, TContext extends object> = Omit<TableInputBase<TRow, TRow, TContext>, 'mode' | 'fields' | 'createRow' | 'table' | 'addLabel'> & {
+type TableInputInline<TRow extends object, TContext extends object> = Omit<TableInputBase<TRow, TRow, TContext>, 'mode' | 'fields' | 'createRow' | 'table'> & {
   reorderable?: boolean
   rowKey?: TableProps<TRow>['rowKey']
   mode: 'inline'
   fields: InlineArrayFields<TRow> | ((row: TRow, index: number) => InlineArrayFields<TRow>)
   createRow: () => TRow
-  addLabel?: string
   table?: never
   form?: never
   toDraft?: never

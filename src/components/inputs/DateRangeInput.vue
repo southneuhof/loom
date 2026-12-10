@@ -42,13 +42,6 @@ const displayValue = computed(() => {
   return `${formatter.format(dates.value.start)} - ${formatter.format(dates.value.end)}`
 })
 
-function updateRange(value: [string, string] | undefined) {
-  modelValue.value = value ?? []
-}
-
-function reportRangeValidity(invalid: boolean) {
-  emit('validation:error', invalid ? 'Enter a valid date range.' : undefined)
-}
 </script>
 
 <template>
@@ -64,8 +57,8 @@ function reportRangeValidity(invalid: boolean) {
         :display-value="displayValue"
         :error="Boolean(error)"
         :teleport="teleport"
-        @update:model-value="updateRange"
-        @invalid="reportRangeValidity"
+        @update:model-value="modelValue = $event ?? []"
+        @invalid="emit('validation:error', $event ? 'Enter a valid date range.' : undefined)"
         @blur="emit('validation:touch')"
       />
     </div>

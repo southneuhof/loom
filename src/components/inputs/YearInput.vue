@@ -10,24 +10,14 @@ import { datepickerInputBindings, datepickerPopupClass, datepickerPopupConfig, d
 
 const props = defineProps({
   placeholder: String,
-  locale: {
-    type: String,
-    default: 'id-ID',
-  },
-  inline: {
-    type: Boolean,
-    default: false,
-  },
-  defaultToCurrent: {
-    type: Boolean,
-    default: false,
-  },
-  teleport: {
-    ...datepickerTeleportProp,
-  },
+  locale: { type: String, default: 'id-ID' },
+  inline: Boolean,
+  defaultToCurrent: Boolean,
+  teleport: datepickerTeleportProp,
   ...commonProps,
 })
 
+const ui = useFrameworkUi()
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 const modelValue = defineModel<Date | number>()
 const { markModelUpdated, handleBlur } = useDatepickerBlur(() => emit('validation:touch'))
@@ -37,30 +27,16 @@ if (!modelValue.value && props.defaultToCurrent) {
 
 const datepickerRef = ref<HTMLElement | null>(null)
 
-const displayFormatter = (date: Date) => {
-  return date.toLocaleDateString(props.locale, { year: 'numeric' })
-}
-
-const scrollToCurrentYear = () => {
-  nextTick(() => {
-    requestAnimationFrame(() => {
-      const datepickerEl = datepickerRef.value
-      if (!datepickerEl) return
-
-      const currentYear = new Date().getFullYear().toString()
-      const yearCells = datepickerEl.querySelectorAll('.dp__overlay_cell')
-      const currentYearCell = Array.from(yearCells).find((cell) => cell.textContent?.trim() === currentYear)
-
-      currentYearCell?.scrollIntoView({ block: 'center' })
-    })
+const displayFormatter = (date: Date) => date.toLocaleDateString(props.locale, { year: 'numeric' })
+async function scrollToCurrentYear() {
+  await nextTick()
+  requestAnimationFrame(() => {
+    const cells = datepickerRef.value?.querySelectorAll('.dp__overlay_cell') ?? []
+    const year = String(new Date().getFullYear())
+    Array.from(cells).find((cell) => cell.textContent?.trim() === year)?.scrollIntoView({ block: 'center' })
   })
 }
-
-onMounted(() => {
-  if (props.inline) {
-    scrollToCurrentYear()
-  }
-})
+onMounted(() => { if (props.inline) void scrollToCurrentYear() })
 </script>
 
 <template>
@@ -74,7 +50,7 @@ onMounted(() => {
         year-picker
         :inline="inline"
         :format="displayFormatter"
-        :dark="useFrameworkUi().colorPreference().value === 'dark'"
+        :dark="ui.colorPreference().value === 'dark'"
         :teleport="teleport"
         :config="datepickerPopupConfig"
         :class="datepickerPopupClass"

@@ -26,9 +26,9 @@ const emit = defineEmits<{
 const modelValue = defineModel<string | null | undefined>()
 const uiDefaults = useFrameworkUiDefaults()
 const locale = computed(() => props.locale ?? uiDefaults.locale)
-const format = props.withTimePicker ? 'yyyy-MM-dd HH:mm:ss' : 'yyyy-MM-dd'
-
-if (props.defaultToCurrent && !modelValue.value) modelValue.value = serializeLocalDate(new Date(), format)
+if (props.defaultToCurrent && !modelValue.value) {
+  modelValue.value = serializeLocalDate(new Date(), props.withTimePicker ? 'yyyy-MM-dd HH:mm:ss' : 'yyyy-MM-dd')
+}
 
 const modelDate = computed(() => parseLocalDate(modelValue.value))
 const dateValue = computed(() => serializeLocalDate(modelDate.value))
@@ -48,9 +48,6 @@ function updateTime(time: string | undefined) {
   if (dateValue.value && time) modelValue.value = `${dateValue.value} ${time}`
 }
 
-function reportDateValidity(invalid: boolean) {
-  emit('validation:error', invalid ? 'Enter a valid date.' : undefined)
-}
 </script>
 
 <template>
@@ -68,7 +65,7 @@ function reportDateValidity(invalid: boolean) {
         :error="Boolean(error)"
         :teleport="teleport"
         @update:model-value="updateDate"
-        @invalid="reportDateValidity"
+        @invalid="emit('validation:error', $event ? 'Enter a valid date.' : undefined)"
         @blur="emit('validation:touch')"
       />
       <TimeInput

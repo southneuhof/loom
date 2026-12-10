@@ -6,8 +6,10 @@ import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 import LoadingState from '../base/LoadingState.vue'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
+import { useFieldAttrs } from './useFieldAttrs'
 import { sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
 
+defineOptions({ inheritAttrs: false })
 type Option = Record<string, unknown>
 
 const props = defineProps({
@@ -24,6 +26,7 @@ const props = defineProps({
   ...commonProps,
 })
 const modelValue = defineModel<string | number | boolean>()
+const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 const source = useOptionSource(props, (options) => options.map((item) => item[props.pick]))
 const { options: data, loading, error, refresh } = source
@@ -50,14 +53,6 @@ const { setModelValue, watchSelection } = useOptionSelection({
   sameIdentity: Object.is,
 })
 
-function reconcileStaticValue(): void {
-  const value = modelValue.value
-  if (value == null) return
-  if ((props.data ?? []).some((item) => Object.is(item[props.pick], value))) return
-  suppressDefault = true
-  setModelValue(undefined)
-}
-
 function choose(value: unknown): void {
   if (props.disabled || (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean')) return
   suppressDefault = false
@@ -78,8 +73,9 @@ function applyDefault(): void {
 }
 
 watchSelection(({ change }) => {
-  if (change === 'static') reconcileStaticValue()
-  else if (change === 'stale') {
+  const missing = change === 'static' && modelValue.value != null
+    && !props.data?.some((item) => Object.is(item[props.pick], modelValue.value))
+  if (missing || change === 'stale') {
     suppressDefault = true
     setModelValue(undefined)
   } else if (change === 'model') {
@@ -91,7 +87,7 @@ watch(loading, applyDefault, { immediate: true })
 </script>
 
 <template>
-  <BaseInput v-bind="props" group-label v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldProps()" group-label v-slot="{ controlBindings }">
     <LoadingState v-if="loading" size="sm" label="Loading options…" />
     <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
     <RadioGroup
@@ -102,6 +98,7 @@ watch(loading, applyDefault, { immediate: true })
       :required="props.required"
       :name="typeof $attrs.name === 'string' ? $attrs.name : controlBindings.id"
       v-bind="{
+        ...nativeAttrs(),
         'aria-labelledby': $attrs['aria-labelledby'] ?? (label ? `${controlBindings.id}-label` : undefined),
         'aria-describedby': controlBindings['aria-describedby'],
         'aria-invalid': controlBindings['aria-invalid'],

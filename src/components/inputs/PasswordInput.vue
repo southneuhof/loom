@@ -9,13 +9,6 @@ const props = defineProps<PasswordInputProps>()
 const emit = defineEmits<{
   (event: 'validation:touch'): void
   (event: 'validation:error', message: string | undefined): void
-  (event: 'input', value: Event): void
-  (event: 'change', value: Event): void
-  (event: 'focus', value: FocusEvent): void
-  (event: 'blur', value: FocusEvent): void
-  (event: 'keydown', value: KeyboardEvent): void
-  (event: 'keyup', value: KeyboardEvent): void
-  (event: 'click', value: MouseEvent): void
 }>()
 
 const modelValue = defineModel<string | undefined>()
@@ -30,13 +23,6 @@ const showPassword = ref<boolean>(false)
     :type="showPassword ? 'text' : 'password'"
     @validation:touch="emit('validation:touch')"
     @validation:error="emit('validation:error', $event)"
-    @input="emit('input', $event)"
-    @change="emit('change', $event)"
-    @focus="emit('focus', $event)"
-    @blur="emit('blur', $event)"
-    @keydown="emit('keydown', $event)"
-    @keyup="emit('keyup', $event)"
-    @click="emit('click', $event)"
   >
     <template v-if="$slots.label" #label><slot name="label" /></template>
     <template #action>
@@ -44,5 +30,5 @@ const showPassword = ref<boolean>(false)
         <Icon :name="showPassword ? 'eye-off' : 'eye'" />
       </IconButton>
     </template>
-  </TextInput> 
+  </TextInput>
 </template>

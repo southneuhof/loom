@@ -10,35 +10,13 @@ import Icon from '../base/Icon.vue'
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
-  suffix: {
-    type: String,
-    default: '',
-  },
-  prefix: {
-    type: String,
-    default: '',
-  },
-  icon: {
-    type: String,
-    default: '',
-  },
-  placeholder: {
-    type: [String, Number],
-    default: '',
-  },
-  defaultValue: {
-    type: Number,
-  },
-  locale: {
-    type: String,
-    required: false,
-    default: 'en-US',
-  },
-  currency: {
-    type: String,
-    required: false,
-    default: '',
-  },
+  suffix: { type: String, default: '' },
+  prefix: { type: String, default: '' },
+  icon: { type: String, default: '' },
+  placeholder: { type: [String, Number], default: '' },
+  defaultValue: Number,
+  locale: { type: String, default: 'en-US' },
+  currency: { type: String, default: '' },
   ...commonProps,
 })
 

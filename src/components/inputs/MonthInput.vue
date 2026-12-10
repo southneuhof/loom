@@ -6,62 +6,45 @@ import DatepickerControlInput from './DatepickerControlInput.vue'
 import DatepickerInputIcon from './DatepickerInputIcon.vue'
 import { useFrameworkUi } from '../../adapters/projectAdapters'
 import { commonProps } from './commonprops'
-import { ref, watch } from 'vue'
+import { computed } from 'vue'
 import { datepickerInputBindings, datepickerPopupClass, datepickerPopupConfig, datepickerTeleportProp, useDatepickerBlur } from './datepickerPopup'
 
 const props = defineProps({
-  locale: {
-    type: String,
-    default: 'id-ID',
-  },
-  inline: {
-    type: Boolean,
-    default: false,
-  },
-  defaultToCurrent: {
-    type: Boolean,
-    default: false,
-  },
-  placeholder: {
-    type: String,
-  },
-  minDate: {
-    type: String,
-  },
-  teleport: {
-    ...datepickerTeleportProp,
-  },
+  locale: { type: String, default: 'id-ID' },
+  inline: Boolean,
+  defaultToCurrent: Boolean,
+  placeholder: String,
+  minDate: String,
+  teleport: datepickerTeleportProp,
   ...commonProps,
 })
 
+const ui = useFrameworkUi()
 const emit = defineEmits<{ (event: 'validation:touch'): void }>()
 const modelValue = defineModel<string | null>()
 
 type Month = { month: number | string; year: number | string }
 
-function monthOf(date: Date | undefined): Month | null {
-  return date ? { month: date.getMonth(), year: date.getFullYear() } : null
-}
-
-const internalValue = ref<Month | null>(monthOf(props.defaultToCurrent ? new Date() : parseLocalDate(modelValue.value)))
 const { markModelUpdated, handleBlur } = useDatepickerBlur(() => emit('validation:touch'))
 
-watch(internalValue, (month) => {
-  const date = month ? new Date(2000, 0, 1) : undefined
-  if (date && month) date.setFullYear(Number(month.year), Number(month.month), 1)
-  const value = serializeLocalDate(date) ?? null
-  if (modelValue.value !== value) modelValue.value = value
-}, { immediate: props.defaultToCurrent })
-
-watch(modelValue, (value) => {
-  const month = monthOf(parseLocalDate(value))
-  if (month && Number(internalValue.value?.month) === month.month && Number(internalValue.value?.year) === month.year) return
-  internalValue.value = month
-})
-
-function displayFormatter(date: Date) {
-  return date.toLocaleDateString(props.locale, { year: 'numeric', month: 'long' })
+if (props.defaultToCurrent) {
+  const today = new Date()
+  today.setDate(1)
+  modelValue.value = serializeLocalDate(today)
 }
+
+const internalValue = computed<Month | null>({
+  get() {
+    const date = parseLocalDate(modelValue.value)
+    return date ? { month: date.getMonth(), year: date.getFullYear() } : null
+  },
+  set(month) {
+    const date = month ? new Date(2000, 0, 1) : undefined
+    if (date && month) date.setFullYear(Number(month.year), Number(month.month), 1)
+    modelValue.value = serializeLocalDate(date) ?? null
+  },
+})
+const displayFormatter = (date: Date) => date.toLocaleDateString(props.locale, { year: 'numeric', month: 'long' })
 </script>
 
 <template>
@@ -75,7 +58,7 @@ function displayFormatter(date: Date) {
       month-picker
       :inline="inline"
       :format="displayFormatter"
-      :dark="useFrameworkUi().colorPreference().value === 'dark'"
+      :dark="ui.colorPreference().value === 'dark'"
       :teleport="teleport"
       :config="datepickerPopupConfig"
       :class="datepickerPopupClass"

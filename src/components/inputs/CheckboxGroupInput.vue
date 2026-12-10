@@ -6,12 +6,11 @@ import LoadingState from '../base/LoadingState.vue'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
 import Checkbox from './CheckboxInput.vue'
-import { sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
+import { sameOptionKeys, sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
 
 type Option = Record<string, unknown>
 type ModelValue = Array<string | number | Record<string, unknown>>
 type SelectionContext = ReturnType<typeof readContext>
-type SelectedIdentity = { kind: 'record' | 'value'; value: unknown }
 
 const props = defineProps({
   pick: { type: String, default: 'id' },
@@ -42,27 +41,14 @@ function readContext() {
   }
 }
 
-function modelIdentities(value: readonly ModelValue[number][], context: SelectionContext): readonly SelectedIdentity[] {
-  return value.map((item) => ({
-    kind: item !== null && typeof item === 'object' && !Array.isArray(item) ? 'record' : 'value',
-    value: identity(item, context.pick, context.uniqueIDAs),
-  }))
-}
-
-function sameModel(left: readonly SelectedIdentity[], right: readonly SelectedIdentity[]): boolean {
-  return left.length === right.length && left.every((value, index) => (
-    value.kind === right[index]?.kind && Object.is(value.value, right[index]?.value)
-  ))
-}
-
 const { setModelValue, watchSelection } = useOptionSelection({
   model: modelValue,
   readContext,
   sameContext: (left, right) => left.pick === right.pick && left.uniqueIDAs === right.uniqueIDAs
     && sameOptionSourceContext(left.source, right.source),
   isStatic: (context) => context.source.mode === 'data',
-  identify: (value, context) => modelIdentities(value ?? [], context),
-  sameIdentity: sameModel,
+  identify: (value, { pick, uniqueIDAs }: SelectionContext) => (value ?? []).flatMap((item) => [typeof item, identity(item, pick, uniqueIDAs)]),
+  sameIdentity: sameOptionKeys,
 })
 
 function reconcileStaticValues(): void {

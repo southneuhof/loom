@@ -1,180 +1,89 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, ref, type PropType } from 'vue'
+import { computed, ref } from 'vue'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, IconButton, SplitButton } from '@southneuhof/loom-m3-vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
-type ButtonKind = 'button' | 'icon' | 'split'
-type ButtonVariant = 'elevated' | 'filled' | 'tonal' | 'outlined' | 'text' | 'standard'
-type ButtonColor = 'primary' | 'warning' | 'error' | 'info' | 'success'
-type ButtonSize = 'square' | 'full'
-type ButtonType = 'button' | 'submit' | 'reset'
-
+type SetOpen = (value: boolean) => void
 export type ConfirmationDialogActions = {
   label: string
   appearance?: {
-    variant?: ButtonVariant
-    kind?: ButtonKind
-    color?: ButtonColor
-    size?: ButtonSize
-    type?: ButtonType
+    variant?: 'elevated' | 'filled' | 'tonal' | 'outlined' | 'text' | 'standard'
+    kind?: 'button' | 'icon' | 'split'
+    color?: 'primary' | 'warning' | 'error' | 'info' | 'success'
+    size?: 'square' | 'full'
+    type?: 'button' | 'submit' | 'reset'
     disabled?: boolean
   }
-  onClick: (setOpen: (open: boolean) => void) => unknown | Promise<unknown>
+  onClick: (setOpen: SetOpen) => unknown
   onSuccess?: () => void
   onError?: (error: unknown) => void
 }
-
-const props = defineProps({
-  title: {
-    type: String,
-    default: undefined,
-  },
-  message: {
-    type: String,
-    default: undefined,
-  },
-  actions: {
-    type: Array as PropType<ConfirmationDialogActions[]>,
-    default: null,
-  },
-  onConfirm: {
-    type: Function as PropType<(setOpen: (open: boolean) => void) => unknown | Promise<unknown>>,
-    default: null,
-  },
-  onCancel: {
-    type: Function as PropType<() => unknown | Promise<unknown>>,
-    default: null,
-  },
-  onSuccess: {
-    type: Function as PropType<() => void>,
-    default: null,
-  },
-  onError: {
-    type: Function as PropType<(error: unknown) => void>,
-    default: null,
-  },
-  disabled: {
-    type: Boolean,
-    default: false,
-  },
-})
-
+const props = defineProps<{
+  title?: string; message?: string; actions?: ConfirmationDialogActions[] | null
+  onConfirm?: (setOpen: SetOpen) => unknown; onCancel?: () => unknown
+  onSuccess?: () => void; onError?: (error: unknown) => void; disabled?: boolean
+}>()
 const open = ref(false)
-const isPending = ref(false)
-
-function setOpen(value: boolean) {
-  open.value = value
-}
-
-function actionClasses(appearance: ConfirmationDialogActions['appearance']) {
-  switch (appearance?.color) {
-    case 'info':
-      return appearance.variant === 'tonal' ? 'bg-info-container text-on-info-container' : appearance.variant === 'filled' || !appearance.variant ? 'bg-info text-on-info' : 'text-info'
-    case 'success':
-      return appearance.variant === 'tonal' ? 'bg-success-container text-on-success-container' : appearance.variant === 'filled' || !appearance.variant ? 'bg-success text-on-success' : 'text-success'
-    case 'warning':
-      return appearance.variant === 'tonal' ? 'bg-warning-container text-on-warning-container' : appearance.variant === 'filled' || !appearance.variant ? 'bg-warning text-on-warning' : 'text-warning'
+const pending = ref(false)
+const setOpen: SetOpen = (value) => { open.value = value }
+const ui = useFrameworkUiDefaults()
+const actions = computed(() => (props.actions === undefined ? [
+  { label: 'Continue', appearance: { variant: 'text' }, onClick: props.onConfirm ?? (() => undefined), onSuccess: props.onSuccess },
+  { label: ui.cancelLabel, appearance: { color: 'error', variant: 'filled' }, onClick: props.onCancel ?? (() => undefined) },
+] satisfies ConfirmationDialogActions[] : props.actions ?? []).map((action) => {
+  const { kind, variant, color, type, disabled } = action.appearance ?? {}
+  const tone: 'error' | 'default' = color === 'error' ? 'error' : 'default'
+  const buttonVariant = variant === 'standard' ? 'text' : variant
+  const iconVariant = variant === 'text' ? 'standard' : variant === 'elevated' ? 'filled' : variant ?? 'filled'
+  const splitVariant = variant === 'text' || variant === 'standard' ? 'filled' : variant
+  const colors = {
+    info: ['bg-info-container text-on-info-container', 'bg-info text-on-info', 'text-info'],
+    success: ['bg-success-container text-on-success-container', 'bg-success text-on-success', 'text-success'],
+    warning: ['bg-warning-container text-on-warning-container', 'bg-warning text-on-warning', 'text-warning'],
   }
-}
-const instance = getCurrentInstance()
-const uiDefaults = useFrameworkUiDefaults()
-const resolvedTitle = computed(() => props.title ?? uiDefaults.confirmTitle)
-const resolvedMessage = computed(() => props.message ?? uiDefaults.confirmMessage)
+  const classes = color && color in colors ? colors[color as keyof typeof colors] : undefined
+  return { action, kind, splitVariant, iconVariant, buttonVariant, bindings: {
+    type, tone, disabled: pending.value || disabled,
+    ariaLabel: kind === 'icon' ? action.label : undefined,
+    class: !pending.value && !disabled && classes?.[variant === 'tonal' ? 0 : !variant || variant === 'filled' ? 1 : 2],
+  } }
+}))
 
-const resolvedActions = computed<ConfirmationDialogActions[]>(() => {
-  const isActionsPropDeclared = !!instance?.vnode.props && 'actions' in instance.vnode.props
-  if (isActionsPropDeclared) return props.actions ?? []
-
-  return [
-    {
-      label: 'Continue',
-      appearance: {
-        color: 'primary',
-        variant: 'text',
-      },
-      onClick: (setOpen) => (props.onConfirm ? props.onConfirm(setOpen) : setOpen(false)),
-      onSuccess: props.onSuccess ?? undefined,
-      onError: props.onError ?? undefined,
-    },
-    {
-      label: uiDefaults.cancelLabel,
-      appearance: {
-        color: 'error',
-        variant: 'filled',
-      },
-      onClick: (setOpen) => {
-        if (props.onCancel) return props.onCancel()
-        setOpen(false)
-      },
-    },
-  ]
-})
-
-async function handleAction(action: ConfirmationDialogActions) {
-  if (isPending.value) return
-  isPending.value = true
+async function run(action: ConfirmationDialogActions) {
+  if (pending.value) return
+  pending.value = true
   try {
     await action.onClick(setOpen)
     action.onSuccess?.()
     setOpen(false)
   } catch (error) {
-    const reportError = action.onError ?? props.onError ?? console.error
-    reportError(error)
+    const report = action.onError ?? props.onError ?? console.error
+    report(error)
   } finally {
-    isPending.value = false
+    pending.value = false
   }
 }
 </script>
 
 <template>
-  <slot v-if="disabled" name="trigger" :disabled="disabled" :set-open="setOpen" />
+  <slot v-if="disabled" name="trigger" :disabled="true" :set-open="setOpen" />
   <Dialog v-else v-model:open="open">
-    <DialogTrigger v-if="$slots.trigger" as-child>
-      <slot name="trigger" :disabled="disabled" :set-open="setOpen" />
-    </DialogTrigger>
-    <DialogContent show-close :class="[$attrs.class, { 'pointer-events-none': isPending }]">
+    <DialogTrigger v-if="$slots.trigger" as-child><slot name="trigger" :disabled="false" :set-open="setOpen" /></DialogTrigger>
+    <DialogContent show-close :class="[$attrs.class, { 'pointer-events-none': pending }]">
       <template v-if="$slots.icon" #icon><slot name="icon" /></template>
       <DialogHeader>
-        <DialogTitle><slot name="title">{{ resolvedTitle }}</slot></DialogTitle>
-        <DialogDescription><slot name="description">{{ resolvedMessage }}</slot></DialogDescription>
+        <DialogTitle><slot name="title">{{ title ?? ui.confirmTitle }}</slot></DialogTitle>
+        <DialogDescription><slot name="description">{{ message ?? ui.confirmMessage }}</slot></DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <template v-for="(action, idx) in resolvedActions" :key="idx">
-          <IconButton
-            v-if="action.appearance?.kind === 'icon'"
-            :variant="action.appearance.variant === 'text' ? 'standard' : action.appearance.variant === 'elevated' ? 'filled' : action.appearance.variant ?? 'filled'"
-            :tone="action.appearance.color === 'error' ? 'error' : 'default'"
-            :type="action.appearance.type"
-            :disabled="isPending || action.appearance.disabled"
-            :class="!isPending && !action.appearance.disabled && actionClasses(action.appearance)"
-            :ariaLabel="action.label"
-            @click="handleAction(action)"
-          >{{ action.label }}</IconButton>
-          <SplitButton
-            v-else-if="action.appearance?.kind === 'split'"
-            :variant="action.appearance.variant === 'text' || action.appearance.variant === 'standard' ? 'filled' : action.appearance.variant"
-            :tone="action.appearance.color === 'error' ? 'error' : 'default'"
-            :disabled="isPending || action.appearance.disabled"
-            :menu-enabled="false"
-          >
+        <template v-for="({ action, kind, splitVariant, iconVariant, buttonVariant, bindings }, index) in actions" :key="index">
+          <SplitButton v-if="kind === 'split'" :variant="splitVariant" :tone="bindings.tone" :disabled="bindings.disabled" :menu-enabled="false">
             <template #primary="{ class: segmentClass }">
-              <Button
-                :type="action.appearance.type"
-                :class="[segmentClass, !isPending && !action.appearance.disabled && actionClasses(action.appearance)]"
-                :disabled="isPending || action.appearance.disabled"
-                @click="handleAction(action)"
-              >{{ action.label }}</Button>
+              <Button :type="bindings.type" :class="[segmentClass, bindings.class]" :disabled="bindings.disabled" @click="run(action)">{{ action.label }}</Button>
             </template>
           </SplitButton>
-          <Button
-            v-else
-            :variant="action.appearance?.variant === 'standard' ? 'text' : action.appearance?.variant"
-            :tone="action.appearance?.color === 'error' ? 'error' : 'default'"
-            :type="action.appearance?.type"
-            :disabled="isPending || action.appearance?.disabled"
-            :class="!isPending && !action.appearance?.disabled && actionClasses(action.appearance)"
-            @click="handleAction(action)"
-          >{{ action.label }}</Button>
+          <IconButton v-else-if="kind === 'icon'" v-bind="bindings" :variant="iconVariant" @click="run(action)">{{ action.label }}</IconButton>
+          <Button v-else v-bind="bindings" :variant="buttonVariant" @click="run(action)">{{ action.label }}</Button>
         </template>
       </DialogFooter>
     </DialogContent>

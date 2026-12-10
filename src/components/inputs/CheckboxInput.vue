@@ -8,34 +8,12 @@ import { commonProps } from './commonprops'
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
-  onToggle: {
-    type: Function,
-    required: false,
-    default: () => {},
-  },
-  onActive: {
-    type: Function,
-    required: false,
-    default: () => {},
-  },
-  onDeactive: {
-    type: Function,
-    required: false,
-    default: () => {},
-  },
-  description: {
-    type: String,
-    required: false,
-    default: '',
-  },
-  checked: {
-    type: Boolean,
-    default: false,
-  },
-  static: {
-    type: Boolean,
-    default: false,
-  },
+  onToggle: { type: Function, default: () => {} },
+  onActive: { type: Function, default: () => {} },
+  onDeactive: { type: Function, default: () => {} },
+  description: { type: String, default: '' },
+  checked: { type: Boolean, default: false },
+  static: { type: Boolean, default: false },
   ...commonProps,
 })
 

@@ -13,15 +13,8 @@ const modelValue = defineModel<string | number | undefined>()
 const emit = defineEmits<{
   (event: 'validation:touch'): void
   (event: 'validation:error', message: string | undefined): void
-  (event: 'input', value: Event): void
-  (event: 'change', value: Event): void
-  (event: 'focus', value: FocusEvent): void
-  (event: 'blur', value: FocusEvent): void
-  (event: 'keydown', value: KeyboardEvent): void
-  (event: 'keyup', value: KeyboardEvent): void
-  (event: 'click', value: MouseEvent): void
 }>()
-const { fieldProps, nativeAttrs } = useFieldAttrs(props, props)
+const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 const { text: inputValue, updateText, guard } = useConstrainedInput(
   modelValue,
   () => props.constraint?.length === 1 ? props.constraint[0] : undefined,
@@ -54,13 +47,6 @@ const { text: inputValue, updateText, guard } = useConstrainedInput(
         :max-length="props.maxlength != null ? Number(props.maxlength) : undefined"
         @update:model-value="updateText"
         @beforeinput="guard"
-        @input="emit('input', $event)"
-        @change="emit('change', $event)"
-        @focus="emit('focus', $event)"
-        @blur="emit('blur', $event)"
-        @keydown="emit('keydown', $event)"
-        @keyup="emit('keyup', $event)"
-        @click="emit('click', $event)"
       >
         <template v-if="props.icon" #leading>
           <Icon :name="(props.icon as any)" />

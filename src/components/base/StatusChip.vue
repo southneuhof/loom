@@ -15,51 +15,19 @@ const props = withDefaults(defineProps<{
 })
 
 const colorMap = {
-  primary: {
-    fill: 'bg-primary text-on-primary',
-    tonal: 'bg-primary-container text-on-primary-container',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-primary/[24%]',
-  },
-  secondary: {
-    fill: 'bg-secondary text-on-secondary',
-    tonal: 'bg-secondary-container text-on-secondary-container',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-secondary/[24%]',
-  },
-  tertiary: {
-    fill: 'bg-tertiary text-on-tertiary',
-    tonal: 'bg-tertiary-container text-on-tertiary-container',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-tertiary/[24%]',
-  },
-  success: {
-    fill: 'bg-success text-on-success',
-    tonal: 'bg-success-container text-on-success-container',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-success/[24%]',
-  },
-  error: {
-    fill: 'bg-error text-on-error',
-    tonal: 'bg-error-container text-on-error-container',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-error/[24%]',
-  },
-  warning: {
-    fill: 'bg-warning text-on-warning',
-    tonal: 'bg-warning-container text-on-warning-container',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-warning/[24%]',
-  },
-  info: {
-    fill: 'bg-info text-on-info',
-    tonal: 'bg-info-container text-on-info-container',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-info/[24%]',
-  },
-  neutral: {
-    fill: 'bg-surface-variant text-on-surface-variant',
-    tonal: 'bg-surface-container-high text-on-surface',
-    outline: 'bg-transparent outline outline-1 -outline-offset-1 outline-outline/[24%]',
-  },
+  primary: ['bg-primary text-on-primary', 'bg-primary-container text-on-primary-container', 'outline-primary/[24%]'],
+  secondary: ['bg-secondary text-on-secondary', 'bg-secondary-container text-on-secondary-container', 'outline-secondary/[24%]'],
+  tertiary: ['bg-tertiary text-on-tertiary', 'bg-tertiary-container text-on-tertiary-container', 'outline-tertiary/[24%]'],
+  success: ['bg-success text-on-success', 'bg-success-container text-on-success-container', 'outline-success/[24%]'],
+  error: ['bg-error text-on-error', 'bg-error-container text-on-error-container', 'outline-error/[24%]'],
+  warning: ['bg-warning text-on-warning', 'bg-warning-container text-on-warning-container', 'outline-warning/[24%]'],
+  info: ['bg-info text-on-info', 'bg-info-container text-on-info-container', 'outline-info/[24%]'],
+  neutral: ['bg-surface-variant text-on-surface-variant', 'bg-surface-container-high text-on-surface', 'outline-outline/[24%]'],
 }
-
+const variants = { fill: 0, tonal: 1, outline: 2 }
 const tone = computed(() => props.color === null
   ? 'bg-surface-container-highest text-on-surface'
-  : colorMap[props.color][props.variant])
+  : [colorMap[props.color][variants[props.variant]], props.variant === 'outline' && 'bg-transparent outline outline-1 -outline-offset-1'])
 </script>
 
 <template>

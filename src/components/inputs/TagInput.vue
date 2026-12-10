@@ -3,43 +3,25 @@ import { computed, ref, watch } from 'vue'
 import TextInput from './TextInput.vue'
 import { commonProps } from './commonprops'
 import type { PropType } from 'vue'
+import { useFieldAttrs } from './useFieldAttrs'
 import BaseInput from './BaseInput.vue'
 import { Chip } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 
+defineOptions({ inheritAttrs: false })
 const props = defineProps({
-  prefix: {
-    type: String,
-    default: '',
-  },
-  suffix: {
-    type: String,
-    default: '',
-  },
-  icon: {
-    type: String,
-    default: '',
-  },
-  placeholder: {
-    type: String,
-    default: '',
-  },
-  constraint: {
-    type: Array as PropType<Array<'number' | 'text'>>,
-    default: ['text', 'number'],
-  },
-  separator: {
-    type: String,
-    default: ',',
-  },
-  validator: {
-    type: Function,
-    default: () => true,
-  },
+  prefix: { type: String, default: '' },
+  suffix: { type: String, default: '' },
+  icon: { type: String, default: '' },
+  placeholder: { type: String, default: '' },
+  constraint: { type: Array as PropType<Array<'number' | 'text'>>, default: ['text', 'number'] },
+  separator: { type: String, default: ',' },
+  validator: { type: Function, default: () => true },
   ...commonProps,
 })
 
 const modelValue = defineModel<string[]>()
+const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 
 const tags = computed(() => modelValue.value ?? [])
 const inputValue = ref('')
@@ -59,7 +41,7 @@ watch(inputValue, (input) => {
 </script>
 
 <template>
-  <BaseInput v-bind="props" v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldProps()" v-slot="{ controlBindings }">
     <div class="flex flex-col gap-4">
       <div class="flex flex-row flex-wrap gap-2">
         <template v-if="tags.length">
@@ -71,7 +53,7 @@ watch(inputValue, (input) => {
         <div v-else class="h-[25px] max-h-[25px] min-h-[25px] text-muted">No items added yet</div>
       </div>
       <TextInput
-        v-bind="{ prefix, suffix, icon, constraint, ...controlBindings }"
+        v-bind="{ ...nativeAttrs(), prefix, suffix, icon, constraint, ...controlBindings }"
         :placeholder="placeholder || `Use ${separator} to separate items`"
         :model-value="inputValue"
         @update:model-value="(value) => (inputValue = String(value))"

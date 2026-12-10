@@ -4,14 +4,8 @@ import type { UploadProgress } from '../contracts/upload'
 import type { AssetValue } from '../assets/contracts'
 
 export interface ManagedAsset {
-  id: string
-  parentId?: string | null
-  kind: 'file' | 'folder'
-  name: string
-  mimeType?: string
-  size?: number
-  updatedAt?: string
-  previewUrl?: string
+  id: string; parentId?: string | null; kind: 'file' | 'folder'; name: string
+  mimeType?: string; size?: number; updatedAt?: string; previewUrl?: string
   metadata?: Record<string, unknown>
 }
 
@@ -34,7 +28,5 @@ export interface FileManagerValueAdapter {
 }
 
 export interface FileManagerPluginOptions {
-  root: string
-  operations: FileManagerOperations
-  values: FileManagerValueAdapter
+  root: string; operations: FileManagerOperations; values: FileManagerValueAdapter
 }

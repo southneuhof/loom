@@ -1,22 +1,11 @@
 <script setup lang="ts">
-import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import { computed, ref, type PropType } from 'vue'
+import { Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
+import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import type { Coordinate, LocationOperations } from '../../../contracts/location'
 import LocationInput from './LocationInput.vue'
 import BaseInput from '../../inputs/BaseInput.vue'
 import { commonProps } from '../../inputs/commonprops'
-import {
-  Button,
-  Card,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  IconButton,
-} from '@southneuhof/loom-m3-vue'
 import Icon from '../../base/Icon.vue'
 
 const props = defineProps({
@@ -26,107 +15,58 @@ const props = defineProps({
   addLabel: { type: String, default: 'Add location' },
   emptyLabel: { type: String, default: 'No locations added yet' },
 })
+const modelValue = defineModel<Coordinate[]>()
+const emit = defineEmits<{ 'validation:touch': [] }>()
+const locations = computed(() => modelValue.value ?? [])
+const entries = computed(() => props.disabled ? locations.value : [null, ...locations.value])
+const draft = ref<Coordinate | null>()
+const outsideInteractionSelectors = () => [...getOutsideInteractionSelectors(), '.map-search']
 
-const modelValue = defineModel<Coordinate[] | undefined>()
-const emit = defineEmits<{ (event: 'validation:touch'): void }>()
-
-const locations = computed(() => (Array.isArray(modelValue.value) ? modelValue.value : []))
-const outsideInteractionSelectors = computed(() => [...getOutsideInteractionSelectors(), '.map-search'])
-const tempLocation = ref<Coordinate | null | undefined>(undefined)
-
-function openAdd() {
-  tempLocation.value = undefined
-}
-
-function saveAdded(close: () => void) {
-  if (!tempLocation.value) return
-  modelValue.value = [...locations.value, { ...tempLocation.value }]
-  tempLocation.value = undefined
-  emit('validation:touch')
-  close()
-}
-
-function openEdit(item: Coordinate) {
-  tempLocation.value = { ...item }
-}
-
-function saveEdited(index: number, close: () => void) {
-  if (!tempLocation.value) return
-  modelValue.value = locations.value.map((item, current) => (current === index ? { ...tempLocation.value! } : item))
-  tempLocation.value = undefined
-  emit('validation:touch')
-  close()
-}
-
-function removeAt(index: number) {
+function update(next: Coordinate[]) {
   if (props.disabled) return
-  modelValue.value = locations.value.filter((_, current) => current !== index)
+  modelValue.value = next
   emit('validation:touch')
+}
+function save(index: number, close: () => void) {
+  const point = draft.value
+  if (!point || props.disabled) return
+  update(index < 0 ? [...locations.value, { ...point }] : locations.value.map((item, position) => position === index ? { ...point } : item))
+  close()
 }
 </script>
 
 <template>
-  <BaseInput v-bind="props" v-slot="{ controlBindings }">
-    <div :id="controlBindings.id" role="group" class="flex flex-col gap-3">
-      <div v-if="!props.disabled">
-        <Dialog @update:open="(value) => value ? openAdd() : tempLocation = undefined" v-slot="{ close }">
-          <DialogTrigger as-child>
-            <Button type="button" variant="outlined">
+  <BaseInput v-bind="props" group-label v-slot="{ controlBindings }">
+    <div v-bind="controlBindings" role="group" class="flex flex-wrap gap-3">
+      <div v-for="(item, index) in entries" :key="item ? `${index}-${item.lat}-${item.lng}` : 'add'"
+        :class="item ? 'flex items-center gap-1' : 'w-full'">
+        <Dialog @update:open="(open) => { draft = open && item ? { ...item } : null }" v-slot="{ close }">
+          <DialogTrigger :disabled="props.disabled" as-child>
+            <Card v-if="item" as="button" v-bind="{ type: 'button' }" variant="filled" :disabled="props.disabled"
+              :interactive="!props.disabled" class="bg-surface-container-high max-w-fit flex-row items-center gap-2 px-3 py-2 text-sm tabular-nums">
+              <Icon name="map-pin" /> <span>{{ item.lat }}, {{ item.lng }}</span>
+            </Card>
+            <Button v-else type="button" variant="outlined">
               <template #leading><Icon name="add" /></template>
-              {{ props.addLabel }}
+              {{ addLabel }}
             </Button>
           </DialogTrigger>
-          <DialogContent show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="outsideInteractionSelectors">
+          <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="outsideInteractionSelectors()">
             <DialogHeader>
-              <DialogTitle>{{ props.addLabel }}</DialogTitle>
-              <DialogDescription>Select a location on the map and save.</DialogDescription>
+              <DialogTitle>{{ item ? 'Edit location' : addLabel }}</DialogTitle>
+              <DialogDescription>{{ item ? 'Update the selected coordinates and save.' : 'Select a location on the map and save.' }}</DialogDescription>
             </DialogHeader>
-            <LocationInput v-model="tempLocation" :operations="operations" :map-provider="mapProvider" />
+            <LocationInput v-model="draft" :operations="operations" :map-provider="mapProvider" />
             <DialogFooter>
-              <div class="flex w-full justify-end gap-2">
-                <Button type="button" variant="text" @click="close()">Cancel</Button>
-                <Button type="button" :disabled="!tempLocation" @click="saveAdded(close)">Save</Button>
-              </div>
+              <Button type="button" variant="text" @click="close()">Cancel</Button>
+              <Button type="button" :disabled="!draft" @click="save(index - 1, close)">Save</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <IconButton v-if="item && !props.disabled" type="button" variant="standard" tone="error"
+          :ariaLabel="`Remove location ${index}`" @click="update(locations.filter((_, i) => i !== index - 1))"><Icon name="close" /></IconButton>
       </div>
-      <div v-if="locations.length" class="flex flex-wrap gap-3">
-        <div v-for="(item, index) in locations" :key="`${index}-${item.lat}-${item.lng}`" class="flex items-center gap-1">
-          <Dialog @update:open="(value) => value ? openEdit(item) : tempLocation = undefined" v-slot="{ close }">
-            <DialogTrigger as-child>
-              <Card as="button" v-bind="{ type: 'button' }" variant="filled" :disabled="props.disabled" :interactive="!props.disabled" class="bg-surface-container-high max-w-fit flex-row items-center gap-2 px-3 py-2 text-sm tabular-nums">
-                <Icon name="map-pin" />
-                <span>{{ item.lat }}, {{ item.lng }}</span>
-              </Card>
-            </DialogTrigger>
-            <DialogContent v-if="!props.disabled" show-close class="min-w-0 max-h-[95vh]" :preserve-outside-interaction="outsideInteractionSelectors">
-              <DialogHeader>
-                <DialogTitle>Edit location</DialogTitle>
-                <DialogDescription>Update the selected coordinates and save.</DialogDescription>
-              </DialogHeader>
-              <LocationInput v-model="tempLocation" :operations="operations" :map-provider="mapProvider" />
-              <DialogFooter>
-                <div class="flex w-full justify-end gap-2">
-                  <Button type="button" variant="text" @click="close()">Cancel</Button>
-                  <Button type="button" :disabled="!tempLocation" @click="saveEdited(index, close)">Save</Button>
-                </div>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-          <IconButton
-            v-if="!props.disabled"
-            type="button"
-            variant="standard"
-            tone="error"
-            :ariaLabel="`Remove location ${index + 1}`"
-            @click="removeAt(index)"
-          >
-            <Icon name="close" />
-          </IconButton>
-        </div>
-      </div>
-      <p v-else class="text-sm text-on-surface-variant">{{ props.emptyLabel }}</p>
+      <p v-if="!locations.length" class="text-sm text-on-surface-variant">{{ emptyLabel }}</p>
     </div>
   </BaseInput>
 </template>

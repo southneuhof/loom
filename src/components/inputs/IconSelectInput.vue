@@ -1,27 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useMediaQuery, useVirtualList } from '@vueuse/core'
-import LoadingState from '../base/LoadingState.vue'
 import BaseInput from './BaseInput.vue'
 import SearchBox from './SearchBox.vue'
 import { commonProps } from './commonprops'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  IconButton,
-} from '@southneuhof/loom-m3-vue'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
 import { extractRemixiconClassNamesFromStyleSheets, filterRemixiconClassNames, normalizeRemixiconClass, toIconRows } from './iconSelect.utils'
 
 const ROW_HEIGHT = 44
 
-const props = defineProps({
-  ...commonProps,
-})
+const props = defineProps(commonProps)
 
 const emit = defineEmits<{
   (event: 'validation:touch'): void
@@ -29,10 +17,8 @@ const emit = defineEmits<{
 
 const modelValue = defineModel<string>()
 
-const open = ref(false)
 const query = ref('')
 const allIcons = ref<string[]>([])
-const loadingIcons = ref(false)
 
 const selectedClass = computed(() => normalizeRemixiconClass(modelValue.value))
 const filteredIcons = computed(() => filterRemixiconClassNames(allIcons.value, query.value))
@@ -50,22 +36,8 @@ function pickIcon(iconClass: string) {
   emit('validation:touch')
 }
 
-function clearSelection() {
-  modelValue.value = ''
-  emit('validation:touch')
-}
-
-function loadIconsFromStylesheets() {
-  loadingIcons.value = true
-  allIcons.value = extractRemixiconClassNamesFromStyleSheets(Array.from(document.styleSheets) as CSSStyleSheet[])
-  loadingIcons.value = false
-}
-
 function openPicker() {
-  if (props.disabled) return
-  if (!allIcons.value.length) {
-    loadIconsFromStylesheets()
-  }
+  if (!props.disabled && !allIcons.value.length) allIcons.value = extractRemixiconClassNamesFromStyleSheets(Array.from(document.styleSheets))
 }
 </script>
 
@@ -73,7 +45,7 @@ function openPicker() {
   <BaseInput v-bind="props" v-slot="{ controlBindings }">
     <div class="flex w-full flex-col gap-2">
       <div class="flex items-center gap-3">
-        <Dialog v-model:open="open">
+        <Dialog>
           <DialogTrigger as-child>
             <Button
               v-bind="controlBindings"
@@ -98,12 +70,10 @@ function openPicker() {
                 placeholder="Search icons..."
                 class="min-w-0 flex-1"
               />
-              <Button type="button" variant="outlined" @click="clearSelection" :disabled="disabled || !selectedClass">Clear</Button>
+              <Button type="button" variant="outlined" @click="pickIcon('')" :disabled="disabled || !selectedClass">Clear</Button>
             </DialogHeader>
 
-            <LoadingState v-if="loadingIcons" size="sm" label="Loading icons…" class="h-full" />
-
-            <div v-else-if="!filteredIcons.length" class="flex h-full items-center justify-center text-sm text-muted">
+            <div v-if="!filteredIcons.length" class="flex h-full items-center justify-center text-sm text-muted">
               No icons found.
             </div>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DialogTrigger, IconButton, TextField, TimePickerDialog } from '@southneuhof/loom-m3-vue'
 import { computed, nextTick, ref } from 'vue'
+import Icon from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
 import { datepickerTeleportProp } from './datepickerPopup'
@@ -20,10 +21,6 @@ const open = ref(false)
 const time = computed(() => modelValue.value ? formatTimeValue(parseTimeValue(modelValue.value)) : undefined)
 
 if (props.defaultToCurrent) modelValue.value = serializeLocalDate(new Date(), 'HH:mm:ss')
-
-function updateTime(value: string | undefined) {
-  modelValue.value = value ?? ''
-}
 
 function updateOpen(value: boolean) {
   const closing = open.value && !value
@@ -48,7 +45,7 @@ function handleFocusOut(event: FocusEvent) {
         :locale="locale"
         :teleport="teleport"
         @update:open="updateOpen"
-        @update:model-value="updateTime"
+        @update:model-value="modelValue = $event ?? ''"
       >
         <template #trigger>
           <TextField
@@ -69,10 +66,7 @@ function handleFocusOut(event: FocusEvent) {
             <template #trailing>
               <DialogTrigger as-child>
                 <IconButton variant="standard" size="sm" :disabled="controlBindings.disabled" ariaLabel="Choose time">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" />
-                  </svg>
+                  <Icon name="time" />
                 </IconButton>
               </DialogTrigger>
             </template>
