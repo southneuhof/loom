@@ -443,9 +443,13 @@ function resolvedCells(row: Row<TRecord>) {
   --is-table-row-layer: transparent;
 }
 
+.is-table-scroll--right {
+  --loom-actions-overhang: 2.5rem;
+}
+
 .is-table-row-action::before {
-  left: calc(-1 * var(--loom-actions-overhang, 2.5rem));
-  width: calc(100% + var(--loom-actions-overhang, 2.5rem));
+  left: calc(-1 * var(--loom-actions-overhang, 0px));
+  width: calc(100% + var(--loom-actions-overhang, 0px));
   background-image:
     linear-gradient(to left, var(--is-table-row-layer) 0%, var(--is-table-row-layer) 80%, transparent 100%),
     linear-gradient(to left, var(--is-table-row-surface) 0%, var(--is-table-row-surface) 80%, transparent 100%);
@@ -470,6 +474,6 @@ function resolvedCells(row: Row<TRecord>) {
     padding: 6px 12px;
   }
 
-  table.is-table-compact { --loom-actions-overhang: 0.5rem; }
+  .is-table-scroll--right > table.is-table-compact { --loom-actions-overhang: 0.5rem; }
 }
 </style>

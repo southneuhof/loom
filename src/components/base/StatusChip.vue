@@ -31,10 +31,10 @@ const tone = computed(() => props.color === null
 </script>
 
 <template>
-  <Chip v-if="interactive" variant="assist" :class="['w-fit border-0', tone]">
+  <Chip v-if="interactive" variant="assist" :class="['w-fit whitespace-nowrap border-0', tone]">
     <slot />
   </Chip>
-  <span v-else :class="['inline-flex w-fit items-center rounded-m3-sm px-2 py-1 m3-label-large', tone]">
+  <span v-else :class="['inline-flex w-fit items-center whitespace-nowrap rounded-m3-sm px-2 py-1 m3-label-large', tone]">
     <slot />
   </span>
 </template>
