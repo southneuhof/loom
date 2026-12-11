@@ -8,6 +8,8 @@ const props = withDefaults(defineProps<{
   debounced?: boolean
   placeholder?: string
   clearable?: boolean
+  ariaLabel?: string
+  'aria-label'?: string
 }>(), {
   debounced: true,
   placeholder: 'Search...',
@@ -46,6 +48,7 @@ onBeforeUnmount(() => clearTimeout(debounceTimer))
     :model-value="value"
     :placeholder="placeholder"
     :clearable="clearable"
+    :ariaLabel="ariaLabel"
     @update:model-value="updateValue"
     @clear="clear"
     v-bind="$attrs"

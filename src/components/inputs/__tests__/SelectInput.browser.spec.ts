@@ -15,6 +15,22 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+it('sets the search input name with either label spelling', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({
+    render: () => [
+      h(SearchBox, { 'aria-label': 'Search by name' }),
+      h(SearchBox, { ariaLabel: 'Search by code' }),
+    ],
+  })
+  app.mount(host)
+  apps.push(app)
+
+  await expect.element(page.getByRole('searchbox', { name: 'Search by name' })).toBeVisible()
+  await expect.element(page.getByRole('searchbox', { name: 'Search by code' })).toBeVisible()
+})
+
 it('clears the search model immediately and cancels a pending update', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const host = document.createElement('div')
