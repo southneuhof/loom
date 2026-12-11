@@ -82,54 +82,35 @@ as `-`. Dates need an explicit format. Structured values need a renderer or an
 accessor/formatter that returns displayable text. Do not return raw objects for
 text display.
 
-## Bind a resource
+## Define a resource
 
-`defineResource` takes one declaration object. Every standard operation needs
-an explicit permission string or `null`. Expose the definition from the resource module.
+Use one plain declaration. Give each operation an explicit permission string
+or `null`. Declare shared field labels, display configuration, and inputs in
+`fields`. Select or override them in each operation.
 
 ```ts
 import { defineResource } from '@southneuhof/loom'
 
 export const users = defineResource({
   key: 'users',
-  identity: (record: Pick<User, 'id'>) => record.id,
+  identity: (record: User) => record.id,
+  fields: {
+    name: { label: 'Name', input: { renderer: 'text' } },
+  },
   list: {
     permission: 'view-users',
     route: { name: 'settings-users' },
-    table: { ...usersTable, load: userActions.list },
-  },
-  create: {
-    permission: 'create-users',
-    route: { name: 'settings-users-create' },
-    form: createUserForm,
-  },
-  detail: {
-    permission: 'view-users',
-    route: {
-      name: 'settings-users-detail',
-      params: id => ({ userId: String(id) }),
-    },
-    detail: ({ id }) => ({
-      ...userDetail,
-      load: context => userActions.detail({ ...context, id }),
-    }),
+    load: loadUsers,
+    columns: ['name'],
   },
   update: {
     permission: 'update-users',
-    route: {
-      name: 'settings-users-edit',
-      params: id => ({ userId: String(id) }),
-    },
-    load: userActions.detail,
-    toDraft: (record) => ({ name: record.name }),
-    form: ({ id }) => ({
-      ...updateUserForm,
-      submit: output => userActions.update(id, output),
-    }),
-  },
-  delete: { permission: 'delete-users', run: userActions.delete },
-  actions: {
-    verify: { permission: 'verify-users', run: userActions.verify },
+    route: { name: 'settings-users-edit', params: id => ({ userId: id }) },
+    load: loadUser,
+    toDraft: ({ name }) => ({ name }),
+    schema: updateUserSchema,
+    fields: ['name'],
+    submit: (output, { id }) => saveUser(id, output),
   },
 })
 ```
@@ -154,7 +135,7 @@ router.beforeResolve(to => {
 })
 ```
 
-See the [app setup](../../apps/web/src/main.ts) and
+See the [app setup](../../apps/web/src/framework/authenticated.ts) and
 [router guard](../../apps/web/src/router/guards.ts) for the complete pattern.
 
 Declare shared labels and presets in `defineResource.fields`. Each field can
@@ -363,7 +344,7 @@ application source.
 | Local File draft reset and text submit without an asset adapter | [FileInput.browser.spec.ts](src/components/inputs/__tests__/FileInput.browser.spec.ts), [file input mode types](src/components/inputs/__type-tests__/input-model-modes.type-test.vue) |
 | Resource export configuration | [Export guide](src/exports/README.md) |
 | Editable row mapping and submit-free row form | [TableInput.browser.spec.ts](src/components/composites/__tests__/TableInput.browser.spec.ts) |
-| Application resource bags and extracted page props | [users.resource.ts](../../apps/web/src/routes/%28authenticated%29/settings/users/users.resource.ts), [index.route.vue](../../apps/web/src/routes/%28authenticated%29/settings/users/index.route.vue), [detail.route.vue](../../apps/web/src/routes/%28authenticated%29/settings/users/%5BuserId%5D/detail.route.vue), [edit.route.vue](../../apps/web/src/routes/%28authenticated%29/settings/users/%5BuserId%5D/edit.route.vue) |
+| Application resources and page views | [users.resource.ts](../../apps/web/src/routes/%28authenticated%29/settings/users/users.resource.ts), [index.route.vue](../../apps/web/src/routes/%28authenticated%29/settings/users/index.route.vue), [detail.route.vue](../../apps/web/src/routes/%28authenticated%29/settings/users/%5BuserId%5D/detail.route.vue), [edit.route.vue](../../apps/web/src/routes/%28authenticated%29/settings/users/%5BuserId%5D/edit.route.vue) |
 
 ## Checks and exports
 
@@ -386,15 +367,14 @@ Loom publishes eight entry points in [package.json](package.json).
 | `./inputs/media` | `@southneuhof/loom/inputs/media` | Color, drawing, icon, and camera inputs and `mediaRenderers` |
 
 Add each opt-in renderer map to `FrameworkPlugin` under `renderers.form`
-to use its keys in `defineForm`. See the [catalog](CATALOG.md#opt-in-inputs)
-for the keys and component props.
+to use its keys in `defineForm`. See the [public exports](CATALOG.md) for input subpaths.
 
 ## Record-dependent forms and deletion
 
-An update operation declares `load` and a form factory. Loom checks identity
-and access before it calls `form({ record, context })`. FormView retains that
-original for one editor and exposes it as `record`. Use `toDraft(record)` when
-the input fields differ from the record. Form owns the editable draft.
+An update operation declares `load`, `schema`, `fields`, and `submit`.
+Loom checks identity and access after it loads the record. FormView keeps
+the original record for one editor. Use `toDraft(record)` when the input
+fields differ from the record. Form owns the editable draft.
 
 Delete callbacks receive the selected record. Both list deletion and a bound
 delete use the selected record for policy and mutation. The record can supply a version.
