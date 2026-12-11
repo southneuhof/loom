@@ -2,10 +2,10 @@ import { CancelledError, isCancelledError, QueryClient, useQueryClient, type Inv
 import type { QueryRuntimeDefaults } from '../adapters/projectAdapters'
 import type { RecordIdentity } from '../contracts/load'
 import { withWriteRefreshFeedbackSuppressed } from './feedback'
-import type { QueryKey } from './contracts'
-import { collectionKeyPrefix, isSameKey, recordKeyPrefix, resourceKey, resourceOptionsKeyPrefix } from './keys'
+import { collectionKeyPrefix, recordKeyPrefix, resourceKey, resourceOptionsKeyPrefix } from './keys'
 
 export { useQueryClient as useFrameworkQueryClient }
+export const missingReadResult = Symbol('loom-missing-result')
 
 export function createFrameworkQueryClient({ retry = 1, ...defaults }: QueryRuntimeDefaults = {}): QueryClient {
   return new QueryClient({
@@ -31,22 +31,27 @@ export interface ResourceInvalidation {
   resource: string
   id?: RecordIdentity
   outcome?: 'refresh' | 'removed'
-  deferRefresh?: QueryKey
 }
 
-export async function invalidateResourceData(client: QueryClient, { resource, id, outcome, deferRefresh }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
+export async function invalidateResourceData(client: QueryClient, { resource, id, outcome }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
   const collections = id === undefined ? [resourceKey(resource)] : [collectionKeyPrefix(resource), resourceOptionsKeyPrefix(resource)]
   const filters: InvalidateQueryFilters[] = collections.map(queryKey => ({ queryKey, refetchType: 'active' }))
-  if (id !== undefined) filters.push({ queryKey: recordKeyPrefix(resource, id), refetchType: outcome === 'removed' ? 'none' : 'active' })
+  if (id !== undefined) {
+    const queryKey = recordKeyPrefix(resource, id)
+    if (outcome === 'removed') {
+      await client.cancelQueries({ queryKey })
+      client.setQueriesData({ queryKey }, missingReadResult)
+      client.removeQueries({ queryKey })
+    } else filters.push({ queryKey, refetchType: 'active' })
+  }
 
   const active = new Map<Query, number>()
   const targets = filters.flatMap(filter => {
     const queries = client.getQueryCache().findAll(filter)
     if (!queries.length) return [filter]
     return queries.map(query => {
-      const refetchType = deferRefresh && isSameKey(query.queryKey, deferRefresh) ? 'none' : filter.refetchType
-      if (refetchType !== 'none' && query.isActive() && !query.isStatic()) active.set(query, query.state.dataUpdateCount)
-      return { queryKey: query.queryKey, exact: true, refetchType }
+      if (query.isActive() && !query.isStatic()) active.set(query, query.state.dataUpdateCount)
+      return { queryKey: query.queryKey, exact: true, refetchType: filter.refetchType }
     })
   })
   const refresh = () => Promise.allSettled(targets.map(filter => client.invalidateQueries(filter, { throwOnError: true })))

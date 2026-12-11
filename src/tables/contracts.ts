@@ -1,3 +1,4 @@
+import type { VNodeChild } from 'vue'
 import type { DisplayField, DisplayValueConfiguration } from '../display/contracts'
 import type { LabelDictionary } from '../contracts/labels'
 import type { RawSchema } from '../schemas/contracts'
@@ -54,8 +55,21 @@ export interface TableDefinition<
   TColumns extends Readonly<Record<string, unknown>> = Readonly<Record<string, TableColumnEntry<TRecord>>>,
   TContext extends object = Readonly<Record<string, unknown>>,
 > {
-  readonly schema: RawSchema<object, TRecord>
+  readonly schema?: RawSchema<object, TRecord>
   readonly columns: TColumns
   readonly labels?: LabelDictionary
   readonly context?: TContext
 }
+
+export interface TableFooterCell {
+  text?: string | number
+  render?: () => VNodeChild
+  colSpan?: number
+  align?: 'start' | 'center' | 'end'
+  class?: string
+}
+
+export type TableFooterRow<TColumnKey extends string = string> = { key: string | number; class?: string } & (
+  | { cells: Readonly<Partial<Record<TColumnKey, TableFooterCell>>>; fullWidth?: never }
+  | { cells?: never; fullWidth: Omit<TableFooterCell, 'colSpan'> }
+)

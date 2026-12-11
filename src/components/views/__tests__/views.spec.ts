@@ -372,7 +372,7 @@ describe('ListView', () => {
       table: {
         schema: z.object({ name: z.string() }),
         columns: { name: { label: 'Nama', read: (record: { name: string }) => record.name } },
-        query: { page: 4, limit: 10 },
+        query: { page: 4, pageSize: 10 },
         load: ({ query }: { query: Record<string, unknown> }) => {
           contexts.push({ ...query })
           return { data: [{ name: 'Admin' }] }
@@ -387,9 +387,64 @@ describe('ListView', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flush()
 
-    expect(contexts.at(-1)).toMatchObject({ search: 'admin', page: 1, limit: 10 })
+    expect(contexts.at(-1)).toMatchObject({ search: 'admin', page: 1, pageSize: 10 })
     view.unmount()
     vi.useRealTimers()
+  })
+
+  it('updates a custom body and its export from search and filter changes', async () => {
+    const rows = [{ id: '1', name: 'North Depot', status: 'open' }, { id: '2', name: 'North Office', status: 'closed' }, { id: '3', name: 'South Depot', status: 'open' }]
+    const loadExport = vi.fn(async () => [rows[0]!])
+    const resource = defineResource({
+      key: 'custom-body',
+      identity: (row: typeof rows[number]) => row.id,
+      fields: { name: { label: 'Site' } },
+      exports: { list: { load: loadExport } },
+      list: {
+        permission: null, columns: ['name'],
+        load: ({ query }) => {
+          const data = rows.filter(row => (!query.search || row.name.includes(String(query.search))) && (!query.status || row.status === query.status))
+          return { data, meta: { page: 1, total: data.length, pageSize: 10 } }
+        },
+      },
+    })
+    const view = mountCore(ListView, {
+      resource,
+      filters: {
+        schema: z.object({ status: z.string().optional() }),
+        fields: { status: { renderer: 'text' } },
+        queryKeys: ['status'],
+        toDraft: (query: QueryValues) => ({ status: query.status }),
+      },
+    }, {
+      slots: {
+        body: scope => {
+          const { records, exportControls } = scope as unknown as CollectionSlotProps<typeof rows[number]> & { exportControls: { openPreview: () => void } }
+          return h('section', [
+            h('p', { 'data-custom-rows': '' }, records.map(record => record.name).join(', ')),
+            h('button', { onClick: exportControls.openPreview }, 'Preview selection'),
+          ])
+        },
+      },
+    })
+    try {
+      const body = () => view.find('[data-custom-rows]')?.textContent
+      await vi.waitFor(() => expect(body()).toBe('North Depot, North Office, South Depot'))
+      const search = view.find<HTMLInputElement>('header input')!
+      search.value = 'North'
+      search.dispatchEvent(new Event('input'))
+      await vi.waitFor(() => expect(body()).toBe('North Depot, North Office'))
+      view.find<HTMLButtonElement>('[aria-label="Filter"]')?.click()
+      await flush()
+      const filter = document.querySelector<HTMLInputElement>('[id$="-field-status"]')!
+      filter.value = 'open'
+      filter.dispatchEvent(new Event('input'))
+      await vi.waitFor(() => expect(body()).toBe('North Depot'))
+      view.all('button').find(button => button.textContent === 'Preview selection')?.click()
+      await vi.waitFor(() => expect(loadExport).toHaveBeenCalledWith(expect.objectContaining({ query: { search: 'North', status: 'open' } })))
+    } finally {
+      view.unmount()
+    }
   })
 
   it('shows active filters and preserves automatic apply, confirmation, and reset', async () => {
@@ -398,7 +453,7 @@ describe('ListView', () => {
       table: {
         schema: z.object({ name: z.string() }),
         columns: { name: { label: 'Nama', read: (record: { name: string }) => record.name } },
-        query: { search: 'admin', limit: 25, page: 3 },
+        query: { search: 'admin', pageSize: 25, page: 3 },
         load: ({ query }: { query: Record<string, unknown> }) => {
           contexts.push({ ...query })
           return { data: [{ name: 'Admin' }] }
@@ -421,7 +476,7 @@ describe('ListView', () => {
     filter.value = 'no'
     filter.dispatchEvent(new Event('input'))
     await flush()
-    expect(contexts.at(-1)).toMatchObject({ active: 'no', search: 'admin', limit: 25, page: 1 })
+    expect(contexts.at(-1)).toMatchObject({ active: 'no', search: 'admin', pageSize: 25, page: 1 })
     expect(document.querySelector('[aria-label="Active filters"]')?.textContent).toBe('Aktif')
 
     const appliedCount = updates.length
@@ -434,7 +489,7 @@ describe('ListView', () => {
     await flush()
     ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Reset filter')!.dispatchEvent(new MouseEvent('click'))
     await flush()
-    expect(contexts.at(-1)).toMatchObject({ active: 'yes', search: 'admin', limit: 25, page: 1 })
+    expect(contexts.at(-1)).toMatchObject({ active: 'yes', search: 'admin', pageSize: 25, page: 1 })
     view.unmount()
   })
 
@@ -490,7 +545,7 @@ describe('ListView', () => {
       table: {
         schema: z.object({ name: z.string() }),
         columns: { name: { label: 'Name' } },
-        query: { search: 'admin', sort_by: '-name', status: 'old', retained: 'value', page: 3 },
+        query: { search: 'admin', sort: '-name', status: 'old', retained: 'value', page: 3 },
         defaultPageSize: 25,
         load: ({ query }: { query: Record<string, unknown> }) => {
           contexts.push({ ...query })
@@ -518,15 +573,15 @@ describe('ListView', () => {
     selection.dispatchEvent(new Event('input', { bubbles: true }))
     await flush()
     expect(query.value).not.toHaveProperty('status')
-    expect(query.value).toMatchObject({ retained: 'value', search: 'admin', sort_by: '-name', limit: 25, page: 1 })
+    expect(query.value).toMatchObject({ retained: 'value', search: 'admin', sort: '-name', pageSize: 25, page: 1 })
     expect(updates).toHaveLength(beforeClear + 1)
     expect(contexts.at(-1)).not.toHaveProperty('status')
-    expect(contexts.at(-1)).toMatchObject({ retained: 'value', search: 'admin', sort_by: '-name', limit: 25, page: 1 })
+    expect(contexts.at(-1)).toMatchObject({ retained: 'value', search: 'admin', sort: '-name', pageSize: 25, page: 1 })
 
     selection.value = ' active '
     selection.dispatchEvent(new Event('input', { bubbles: true }))
     await flush()
-    expect(contexts.at(-1)).toMatchObject({ status: 'active', retained: 'value', search: 'admin', sort_by: '-name', limit: 25, page: 1 })
+    expect(contexts.at(-1)).toMatchObject({ status: 'active', retained: 'value', search: 'admin', sort: '-name', pageSize: 25, page: 1 })
     expect(selection.value).toBe(' active ')
 
     const beforeInvalid = updates.length
@@ -553,7 +608,7 @@ describe('ListView', () => {
     ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Reset filter')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flush()
     expect(selection.value).toBe('old')
-    expect(contexts.at(-1)).toMatchObject({ status: 'old', retained: 'value', search: 'admin', sort_by: '-name', limit: 25, page: 1 })
+    expect(contexts.at(-1)).toMatchObject({ status: 'old', retained: 'value', search: 'admin', sort: '-name', pageSize: 25, page: 1 })
 
     const beforeReplacement = updates.length
     selection.value = 'pending'
@@ -639,7 +694,7 @@ describe('ListView', () => {
     selection.dispatchEvent(new Event('input', { bubbles: true }))
     await flush()
 
-    expect(query.value).toMatchObject({ status: 'active', page: 1, limit: 25 })
+    expect(query.value).toMatchObject({ status: 'active', page: 1, pageSize: 25 })
     expect(selection.value).toBe(' active ')
     view.unmount()
   })
@@ -726,7 +781,7 @@ describe('ListView', () => {
   })
 
   it('omits the filter popover when filterControls is slot and derives field bindings in #filters', async () => {
-    const query = ref<QueryValues>({ page: 1, limit: 10 })
+    const query = ref<QueryValues>({ page: 1, pageSize: 10 })
     const updates: QueryValues[] = []
     const view = mountCore(ListView, {
       title: 'Work Orders',
@@ -817,7 +872,7 @@ describe('ListView', () => {
       table: {
         schema: z.object({ name: z.string() }),
         columns: { name: { label: 'Name' } },
-        query: { status: 'reported', search: 'valve', page: 3, limit: 20 },
+        query: { status: 'reported', search: 'valve', page: 3, pageSize: 20 },
         data: [{ name: 'Leak' }],
       },
       export: {
@@ -2119,7 +2174,7 @@ function deleteOutcomeIdentity(record: DeleteOutcomeRow): RecordIdentity {
 function mountDeleteOutcomeList(initialRows: DeleteOutcomeRow[], deleteRecord: (record: DeleteOutcomeRow) => Promise<unknown>) {
   const rows = ref(initialRows)
   const namespace = ref('delete-query-one')
-  const query = ref<QueryValues>({ page: 1, limit: 10 })
+  const query = ref<QueryValues>({ page: 1, pageSize: 10 })
   const resourceOwner = ref('delete-outcome-resource')
   let currentActions: ListViewSlotActions<DeleteOutcomeRow> | undefined
   let refreshRows: (() => Promise<void>) | undefined
@@ -2167,7 +2222,7 @@ function mountBoundDeleteList(load: (context: { signal: AbortSignal }) => Promis
   const createBoundResource = (key: string) => defineResource({
     key,
     identity: deleteOutcomeIdentity,
-    list: { permission: null, table: { schema: rowSchema, columns: { name: {} }, load } },
+    list: { permission: null, schema: rowSchema, columns: { name: {} }, load },
     delete: { permission: null, run },
   })
   const resource = createBoundResource('bound-delete-recovery')
@@ -2179,7 +2234,7 @@ function mountBoundDeleteList(load: (context: { signal: AbortSignal }) => Promis
     setup(_, { expose }) {
       const runtime = useResourceRuntime()
       queryClient = runtime.queryClient
-      const resources = new Map([resource, replacementResource].map((definition) => [definition.key, definition.bind(runtime).list()]))
+      const resources = new Map([resource, replacementResource].map((definition) => [definition.key, { resource: definition }]))
       expose({
         setResource: (value: string) => {
           resourceOwner.value = value
@@ -2329,7 +2384,8 @@ describe('ListView delete outcomes', () => {
       await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2))
       if (settlement === 'success') request.resolve(undefined)
       else request.reject(new Error('The delete was rejected.'))
-      await expect(pending).rejects.toMatchObject({ message: 'Delete completed after the list changed.' })
+      if (settlement === 'success') await expect(pending).resolves.toBeUndefined()
+      else await expect(pending).rejects.toMatchObject({ message: 'The delete was rejected.' })
 
       mounted.setResource('bound-delete-recovery')
       await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3))
@@ -2503,7 +2559,7 @@ describe('ListView delete outcomes', () => {
 
     const replacedFirst = { ...first, name: 'First refreshed', reversed: true }
     mounted.rows.value = [replacedFirst, second, third]
-    mounted.query.value = { page: 2, limit: 10 }
+    mounted.query.value = { page: 2, pageSize: 10 }
     mounted.namespace.value = 'delete-query-two'
     await flush()
     await mounted.refresh()
@@ -2560,7 +2616,7 @@ describe('ListView delete outcomes', () => {
     await flush()
     expect(mounted.actions().deleteState(record)).toMatchObject({ disabled: false, pending: false })
     request.resolve('deleted')
-    await expect(pending).rejects.toMatchObject({ message: 'Delete completed after the list changed.' })
+    await expect(pending).resolves.toBe('deleted')
     expect(mounted.actions().deleteState(record)).toMatchObject({ disabled: false, pending: false })
     mounted.view.unmount()
   })

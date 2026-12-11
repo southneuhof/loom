@@ -40,6 +40,7 @@ function objectSchema(schema: Inspectable, direction?: Direction) {
 
 function required(schema: Inspectable): boolean {
   for (const field of schemaChain(schema, 'required')) {
+    if (field._def?.type === 'nonoptional') return true
     if (['optional', 'default', 'catch', 'prefault'].includes(field._def?.type ?? '')) return false
   }
   return true
@@ -102,8 +103,8 @@ export function createSchemaRuntime<TSchema extends RawSchema<object, object>>(s
   }
 }
 
-export function schemaSortByValues(schema: RawSchema): readonly string[] | undefined {
-  const field = objectSchema(schema)?.shape.sort_by
+export function schemaSortValues(schema: RawSchema): readonly string[] | undefined {
+  const field = objectSchema(schema)?.shape.sort
   return field && stringOptions(field)
 }
 

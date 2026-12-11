@@ -1,3 +1,6 @@
+import { z } from 'zod'
+import Form from '../../core/Form.vue'
+import { defineForm } from '../../../forms/defineForm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import type { AssetAdapter, AssetValue } from '../../../assets/contracts'
@@ -216,7 +219,7 @@ describe('FileManager asset selection', () => {
     expect(host.textContent).toContain(stored.name)
   })
 
-  it('closes the FileManagerInput picker and shows a conversion error on the field', async () => {
+  it('keeps the FileManagerInput picker open after a conversion error', async () => {
     const host = document.createElement('div')
     document.body.append(host)
     const update = vi.fn()
@@ -232,10 +235,44 @@ describe('FileManager asset selection', () => {
     await vi.waitFor(() => expect(findButton(stored.name)).toBeDefined())
     findButton(stored.name)?.click()
     await vi.waitFor(() => {
-      expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
       expect(host.querySelector('[role="alert"]')?.textContent).toBe('Could not convert the asset.')
     })
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('blocks form submission until the FileManagerInput conversion finishes', async () => {
+    const conversion = deferred<AssetValue>()
+    const submit = vi.fn()
+    const form = defineForm({
+      schema: z.object({ attachment: z.custom<AssetValue>() }),
+      fields: {},
+      submit,
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () => h(Form, {
+        ...form, fields: { attachment: { renderer: FileManagerInput } },
+      }),
+    })
+    app.use(FrameworkPlugin, { adapters: { assets: assetAdapter(readFixture) } })
+    app.use(FileManagerPlugin, fileManagerOptions(() => conversion.promise))
+    app.mount(host)
+    apps.push(app)
+
+    findButton('Choose file')?.click()
+    await vi.waitFor(() => expect(findButton(stored.name)).toBeDefined())
+    findButton(stored.name)?.click()
+    await flush()
+    const send = () => host.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    send()
+    await flush()
+    expect(submit).not.toHaveBeenCalled()
+    conversion.resolve(stored)
+    await vi.waitFor(() => expect(host.querySelector('form')?.textContent).toContain(stored.name))
+    send()
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ attachment: stored }, expect.any(Object)))
   })
 
   it('does not commit a pending FileManager selection after disable', async () => {

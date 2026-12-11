@@ -3,7 +3,7 @@ import { CancelledError, useQuery } from '@tanstack/vue-query'
 import { useFrameworkAdapters } from '../adapters/projectAdapters'
 import type { Load, LoadSignalContext } from '../contracts/load'
 import type { SubmitError } from '../contracts/results'
-import { useFrameworkQueryClient } from './client'
+import { missingReadResult, useFrameworkQueryClient } from './client'
 import type { QueryKey } from './contracts'
 import { readFailureFeedbackMetaKey } from './feedback'
 import { isSameKey } from './keys'
@@ -20,31 +20,39 @@ export interface LoaderState<TResult> {
   data: Ref<TResult | undefined>
   error: Ref<SubmitError | undefined>
   loading: Ref<boolean>
+  fetching: Ref<boolean>
   refresh: () => Promise<void>
 }
 
-const missingResult = Symbol('loom-missing-result')
-
 export function useLoader<TContext extends LoadSignalContext, TResult>(options: LoaderOptions<TContext, TResult>): LoaderState<TResult> {
-  const { data: { normalizeError } } = useFrameworkAdapters()
+  const { data: { normalizeError }, principalKey } = useFrameworkAdapters()
   const client = useFrameworkQueryClient()
   const external = computed(() => unref(options.data))
   const loader = computed(() => unref(options.load))
   if (external.value !== undefined && loader.value) throw new Error('[loom] `data` and `load` are alternatives; supply only one.')
 
   const enabled = computed(() => external.value === undefined && !!loader.value && (toValue(options.enabled) ?? true))
-  const queryKey = computed(() => toValue(options.key))
-  const query = useQuery<TResult | typeof missingResult>({
-    queryKey,
-    enabled,
-    meta: { [readFailureFeedbackMetaKey]: normalizeError },
-    queryFn: async ({ signal }) => {
-      if (!loader.value) throw new CancelledError()
-      return await loader.value({ ...toValue(options.context), signal } as TContext) ?? missingResult
-    },
+  const queryKey = computed(() => {
+    const key = toValue(options.key)
+    const principal = principalKey?.()
+    return principal === undefined ? key : [...key, { principal }]
   })
-  const data = computed(() => external.value !== undefined ? external.value : query.data.value === missingResult ? undefined : query.data.value)
+  const query = useQuery<TResult | typeof missingReadResult>(computed(() => {
+    const context = toValue(options.context)
+    const load = loader.value
+    return {
+      queryKey: queryKey.value,
+      enabled: enabled.value,
+      meta: { [readFailureFeedbackMetaKey]: normalizeError },
+      queryFn: async ({ signal }) => {
+        if (!load) throw new CancelledError()
+        return await load({ ...context, signal } as TContext) ?? missingReadResult
+      },
+    }
+  }))
+  const data = computed(() => external.value !== undefined ? external.value : query.data.value === missingReadResult ? undefined : query.data.value)
   const error = computed(() => enabled.value && query.error.value ? normalizeError(query.error.value) : undefined)
+  const fetching = computed(() => query.isFetching.value)
   const loading = computed(() => enabled.value && query.isPending.value)
   usePageReadiness()?.track(computed(() => enabled.value && (query.isPending.value || query.isFetching.value)), error)
 
@@ -58,5 +66,5 @@ export function useLoader<TContext extends LoadSignalContext, TResult>(options: 
     }
   }
 
-  return { data, error, loading, refresh }
+  return { data, error, loading, fetching, refresh }
 }

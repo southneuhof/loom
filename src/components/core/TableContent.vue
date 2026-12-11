@@ -2,35 +2,27 @@
 import { computed, defineAsyncComponent, getCurrentScope, h, ref, shallowRef, watch, type FunctionalComponent, type PropType } from 'vue'
 import { functionalUpdate, getCoreRowModel, getExpandedRowModel, useVueTable, type Column, type ColumnDef, type ColumnSizingInfoState, type ColumnSizingState, type Header, type Row, type VisibilityState } from '@tanstack/vue-table'
 import type { QueryValues } from '../../query/contracts'
-import type { TableEvents, SubtreeFooterRows, TableContentProps, TableFooterRow, TreeRowScope } from './contracts'
-import { createSchemaRuntime, schemaOutputKeys, schemaSortByValues } from '../../schemas/schemaRuntime'
+import type { TreeTableEvents, TreePresentationOptions, TableContentProps, TableFooterRow, TreeRowScope } from './contracts'
+import { createSchemaRuntime, schemaOutputKeys, schemaSortValues } from '../../schemas/schemaRuntime'
 import { displayFieldForRecord, formatDisplayValue, readDisplayValue, resolveDisplayFields, type ResolvedDisplayField } from '../../display/resolveDisplay'
 import DisplayValue from '../../display/DisplayValue.vue'
 
+import { useDisplayFormatters } from '../../display/formatters'
 import { useRendererRegistry } from '../../renderers/registry'
 import { IconButton, Select, SelectContent, SelectItem, SelectTrigger } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import { useTablePreferences } from './useTablePreferences'
 import { createReusableTemplate, useResizeObserver } from '@vueuse/core'
+import { buildTreeTableIndex, useTreeTableState } from './useTreeTableState'
 import { useTreeCollapseFocus } from './useTreeCollapseFocus'
 import TableFooterRows from './TableFooterRows.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 const Draggable = defineAsyncComponent(() => import('vuedraggable'))
 
-interface TableTreeHierarchy<TRecord extends object> {
-  children: (record: TRecord) => readonly TRecord[]
-  keyFor: (record: TRecord) => string
-  treeColumn: string
-  expandedKeys: readonly string[]
-  parentKeys: ReadonlyMap<string, string | null>
-  onExpandedKeysChange: (keys: string[]) => void
-}
-
 type TableContentRendererProps<TRecord extends object, TQuery extends object, TContext extends object> = TableContentProps<TRecord, TQuery, TContext> & {
-  hierarchy?: TableTreeHierarchy<TRecord>
-  subtreeFooterRows?: SubtreeFooterRows<TRecord>
+  tree?: TreePresentationOptions<TRecord>
 }
 
 const props = withDefaults(defineProps<TableContentRendererProps<TRecord, TQuery, TContext>>(), {
@@ -41,8 +33,28 @@ const props = withDefaults(defineProps<TableContentRendererProps<TRecord, TQuery
   maxColumnWidth: 360,
 })
 
-const emit = defineEmits<TableEvents<TRecord>>()
+const emit = defineEmits<TreeTableEvents<TRecord>>()
 const slots = defineSlots<{ [name: string]: unknown }>()
+
+const formatters = useDisplayFormatters()
+const state = useTreeTableState({
+  get defaultExpandedKeys() { return props.tree?.defaultExpandedKeys },
+  get expandedKeys() { return props.tree?.expandedKeys },
+})
+const treeIndex = computed(() => props.tree && buildTreeTableIndex(props.records, props.tree.rowKey, props.tree.children))
+const hierarchy = computed(() => {
+  const index = treeIndex.value
+  if (!index || !props.tree) return
+  return { children: index.childrenFor, keyFor: index.keyFor, parentKeys: index.parentKeys, treeColumn: props.tree.treeColumn, expandedKeys: state.expandedKeys.value }
+})
+function updateExpandedKeys(keys: readonly string[]) {
+  if (props.tree) emit('update:expandedKeys', state.setExpandedKeys(keys))
+}
+defineExpose({
+  expandAll: () => updateExpandedKeys([...state.expandedKeys.value, ...treeIndex.value?.branchKeys ?? []]),
+  collapseAll: () => updateExpandedKeys([]),
+  reveal: (keys: readonly string[]) => updateExpandedKeys([...state.expandedKeys.value, ...keys.flatMap(key => treeIndex.value?.ancestorsFor(key) ?? [])]),
+})
 
 const renderers = useRendererRegistry('display')
 const uiDefaults = useFrameworkUiDefaults()
@@ -62,10 +74,10 @@ const activeQuery = computed(() => props.query as unknown as QueryValues)
 
 const fields = computed(() => {
   const resolved = resolveDisplayFields({
-    surface: 'table', entries: props.columns, labels: props.labels, context: tableContext.value,
-    recordKeys: schemaOutputKeys(props.schema),
+    surface: 'table', formatters, entries: props.columns, labels: props.labels, context: tableContext.value,
+    recordKeys: props.schema && schemaOutputKeys(props.schema),
     queryKeys: props.querySchema && createSchemaRuntime(props.querySchema).inputKeys,
-    querySortKeys: props.querySchema && schemaSortByValues(props.querySchema),
+    querySortKeys: props.querySchema && schemaSortValues(props.querySchema),
   })
   for (const field of resolved) if (field.renderer) renderers.require(field.renderer)
   return resolved
@@ -77,7 +89,7 @@ const preferences = useTablePreferences(() => props.namespace, fieldKeys, () => 
 })
 const columnVisibility = computed<VisibilityState>(() => {
   const visible = new Set(props.visibleColumns ?? preferences.visibleKeys.value)
-  if (props.hierarchy) visible.add(props.hierarchy.treeColumn)
+  if (hierarchy.value) visible.add(hierarchy.value.treeColumn)
   return Object.fromEntries(fieldKeys.value.map((key) => [key, visible.has(key)]))
 })
 
@@ -90,7 +102,7 @@ const columnSizingInfo = shallowRef<ColumnSizingInfoState>({
 })
 const effectiveQuery = computed<QueryValues>(() => {
   if (!props.reorderable) return activeQuery.value
-  const { page: _page, limit: _limit, sort_by: _sortBy, sort: _sort, ...filters } = activeQuery.value
+  const { page: _page, pageSize: _pageSize, sort: _sort, order: _order, ...filters } = activeQuery.value
   return filters
 })
 
@@ -104,13 +116,13 @@ const pageSizeOptions = computed(() => [...new Set([...props.pageSizeOptions, pa
 const pageStart = computed(() => props.meta?.total ? pagination.value.pageIndex * pagination.value.pageSize + 1 : 0)
 const pageEnd = computed(() => pageStart.value ? Math.min(props.meta!.total!, pageStart.value + props.records.length - 1) : 0)
 const sorting = computed(() => {
-  const { sort_by, sort } = activeQuery.value
-  const field = fields.value.find(field => (field.sortKey ?? field.key) === String(sort_by))
-  return field ? [{ id: field.key, desc: sort === 'desc' }] : []
+  const { sort, order } = activeQuery.value
+  const field = fields.value.find(field => (field.sortKey ?? field.key) === String(sort))
+  return field ? [{ id: field.key, desc: order === 'desc' }] : []
 })
 const pagination = computed(() => ({
   pageIndex: Math.max(0, Number(activeQuery.value.page ?? 1) - 1),
-  pageSize: Number(activeQuery.value.limit ?? props.defaultPageSize),
+  pageSize: Number(activeQuery.value.pageSize ?? props.defaultPageSize),
 }))
 type ColumnMeta = { field: ResolvedDisplayField<TRecord, TContext> }
 const columns = computed<(ColumnDef<TRecord> & { meta: ColumnMeta })[]>(() =>
@@ -119,7 +131,7 @@ const columns = computed<(ColumnDef<TRecord> & { meta: ColumnMeta })[]>(() =>
     header: field.label,
     meta: { field },
     accessorFn: (record) => readDisplayValue(record, field, tableContext.value),
-    enableHiding: field.key !== props.hierarchy?.treeColumn,
+    enableHiding: field.key !== hierarchy.value?.treeColumn,
     minSize: props.minColumnWidth,
     enableSorting: field.sortable === true && !props.reorderable,
     sortDescFirst: false,
@@ -133,9 +145,9 @@ function updateQuery(patch: QueryValues) {
 const refresh = () => props.refresh?.() ?? Promise.resolve()
 
 function setPageSize(value: unknown) {
-  const limit = Number(value)
-  if (!Number.isInteger(limit) || limit <= 0) return
-  table.setPageSize(limit)
+  const pageSize = Number(value)
+  if (!Number.isInteger(pageSize) || pageSize <= 0) return
+  table.setPageSize(pageSize)
 }
 
 function normalizeColumnSizing(next: ColumnSizingState) {
@@ -144,7 +156,7 @@ function normalizeColumnSizing(next: ColumnSizingState) {
     .map(([key, value]) => [key, Math.max(props.minColumnWidth, value)]))
 }
 function rowIdentity(record: TRecord) {
-  if (props.hierarchy) return props.hierarchy.keyFor(record)
+  if (hierarchy.value) return hierarchy.value.keyFor(record)
   const { rowKey } = props
   if (rowKey === undefined) throw new Error('[loom] Table reorderable mode requires rowKey.')
   const value = typeof rowKey === 'function' ? rowKey(record) : Reflect.get(record, rowKey)
@@ -163,7 +175,7 @@ function reorder(event: { oldIndex?: number; newIndex?: number }) {
   emit('row-reorder', { rows: [...orderedRows.value], oldIndex: event.oldIndex, newIndex: event.newIndex, moved: orderedRows.value[event.newIndex], query: effectiveQuery.value })
 }
 
-const expanded = computed(() => Object.fromEntries((props.hierarchy?.expandedKeys ?? []).map((key) => [key, true])))
+const expanded = computed(() => Object.fromEntries((hierarchy.value?.expandedKeys ?? []).map((key) => [key, true])))
 const table = useVueTable<TRecord>({
   get data() { return tableData.value },
   get columns() { return columns.value },
@@ -178,11 +190,11 @@ const table = useVueTable<TRecord>({
   get pageCount() { return totalPage.value ?? -1 },
   getCoreRowModel: getCoreRowModel(),
   getExpandedRowModel: getExpandedRowModel(),
-  getSubRows: (record) => (props.hierarchy ? [...props.hierarchy.children(record)] : undefined),
+  getSubRows: (record) => (hierarchy.value ? [...hierarchy.value.children(record)] : undefined),
   autoResetExpanded: false,
   manualSorting: true,
   get manualPagination() { return !props.reorderable },
-  getRowId: props.rowKey !== undefined || props.hierarchy ? (record) => rowIdentity(record) : undefined,
+  getRowId: props.rowKey !== undefined || props.tree ? (record) => rowIdentity(record) : undefined,
   enableMultiSort: false,
   enableSortingRemoval: false,
   enableColumnResizing: true,
@@ -205,16 +217,16 @@ const table = useVueTable<TRecord>({
     const [sort] = functionalUpdate(updater, sorting.value)
     if (!sort) return
     const field = fields.value.find((entry) => entry.key === sort.id)
-    updateQuery({ sort_by: field?.sortKey ?? field?.key ?? sort.id, sort: sort.desc ? 'desc' : 'asc', page: 1 })
+    updateQuery({ sort: field?.sortKey ?? field?.key ?? sort.id, order: sort.desc ? 'desc' : 'asc', page: 1 })
   },
   onPaginationChange: (updater) => {
     const next = functionalUpdate(updater, pagination.value)
-    if (next.pageSize !== pagination.value.pageSize) updateQuery({ page: 1, limit: next.pageSize })
-    else if (next.pageIndex >= 0 && (totalPage.value == null || next.pageIndex < totalPage.value)) updateQuery({ page: next.pageIndex + 1, limit: next.pageSize })
+    if (next.pageSize !== pagination.value.pageSize) updateQuery({ page: 1, pageSize: next.pageSize })
+    else if (next.pageIndex >= 0 && (totalPage.value == null || next.pageIndex < totalPage.value)) updateQuery({ page: next.pageIndex + 1, pageSize: next.pageSize })
   },
   onExpandedChange: (updater) => {
     const next = functionalUpdate(updater, expanded.value)
-    props.hierarchy?.onExpandedKeysChange(next === true ? [] : Object.keys(next).filter((key) => next[key]))
+    updateExpandedKeys(next === true ? [] : Object.keys(next).filter((key) => next[key]))
   },
 })
 
@@ -227,18 +239,18 @@ const bodyEntries = computed(() => {
   if (props.reorderable) return entries
   for (const [index, row] of table.getRowModel().rows.entries()) {
     while (footers.length && footers[footers.length - 1].row.depth >= row.depth) entries.push(footers.pop()!)
-    const tree = props.hierarchy && {
+    const tree = hierarchy.value && {
       key: row.id, depth: row.depth, parentKey: row.parentId ?? null, hasChildren: row.getCanExpand(),
       expanded: row.getIsExpanded(), toggleExpanded: () => row.toggleExpanded(),
     }
     entries.push({ kind: 'record', key: `record:${row.id}`, row, index, tree })
-    const rows = tree && props.subtreeFooterRows?.({ record: row.original, index, tree })
+    const rows = tree && props.tree?.subtreeFooterRows?.({ record: row.original, index, tree })
     if (rows?.length) footers.push({ kind: 'footer', key: `footer:${row.id}`, row, rows })
   }
   return entries.concat(footers.reverse())
 })
 
-const registerTreeRow = useTreeCollapseFocus(() => props.hierarchy)
+const registerTreeRow = useTreeCollapseFocus(() => hierarchy.value)
 const scrollContainer = ref<HTMLElement>()
 const tableElement = ref<HTMLTableElement>()
 const canScrollLeft = ref(false)
@@ -281,7 +293,7 @@ function resolvedCells(row: Row<TRecord>) {
     const hasSlot = Boolean(slots[slot])
     const width = columnSizing.value[column.id]
     return {
-      field, value, label, slot, treeColumn: field.key === props.hierarchy?.treeColumn,
+      field, value, label, slot, treeColumn: field.key === hierarchy.value?.treeColumn,
       style: {
         maxWidth: width == null ? undefined : `${width}px`,
         marginInline: base.align === 'center' ? 'auto' : base.align === 'end' ? 'auto 0' : undefined,
@@ -293,7 +305,7 @@ function resolvedCells(row: Row<TRecord>) {
 </script>
 
 <template>
-  <div class="is-table flex flex-col gap-3 text-sm text-on-surface" :class="{ 'is-tree-table': Boolean(props.hierarchy) }">
+  <div class="is-table flex flex-col gap-3 text-sm text-on-surface" :class="{ 'is-tree-table': Boolean(hierarchy) }">
     <DefineRow v-slot="{ row, index, tree }">
       <tr :ref="tree ? (element) => registerTreeRow(element, tree.key, false) : undefined" :data-tree-key="tree?.key"
         class="group transition-none hover:bg-primary/8 focus-within:bg-primary/10 active:bg-primary/10" @click="emit('row-click', row.original, index)">
@@ -396,7 +408,7 @@ function resolvedCells(row: Row<TRecord>) {
           <slot name="pagination-summary" :start="pageStart" :end="pageEnd" :total="props.meta?.total" :query="activeQuery">
             <span v-if="props.meta?.total != null" class="text-xs text-on-surface-variant">Showing data {{ pageStart }}–{{ pageEnd }} out of {{ props.meta.total }}</span>
           </slot>
-          <slot name="page-size-control" :options="pageSizeOptions" :limit="pagination.pageSize" :set-page-size="setPageSize">
+          <slot name="page-size-control" :options="pageSizeOptions" :page-size="pagination.pageSize" :set-page-size="setPageSize">
             <Select :model-value="String(pagination.pageSize)" @update:model-value="setPageSize">
               <SelectTrigger variant="filled" v-bind="{ 'aria-label': 'Rows per page' }" />
               <SelectContent align="start" :side-offset="4" class="min-w-[max(var(--m3-trigger-width),6rem)]">

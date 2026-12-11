@@ -17,10 +17,25 @@ export function defineDetail<TSchema extends RawSchema<object, object>, const TF
       [K in keyof TFields]: InvalidField<RawSchemaOutput<TSchema>, K, Configuration<TFields[K]>> extends never ? unknown : never
     }>
   },
-): DetailDefinition<RawSchemaOutput<TSchema>, Readonly<TFields>, Extract<DetailFieldsContext<TFields>, object>> {
+): DetailDefinition<RawSchemaOutput<TSchema>, Readonly<TFields>, Extract<DetailFieldsContext<TFields>, object>> & { schema: TSchema }
+
+export function defineDetail<TRecord extends object = Record<string, unknown>, TContext extends object = Record<string, unknown>>(
+  definition: {
+    schema?: never
+    labels?: LabelDictionary
+    sections?: readonly DetailSection[]
+    fields: Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>
+  },
+): DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext>
+export function defineDetail(definition: {
+  schema?: RawSchema<object, object>
+  labels?: LabelDictionary
+    sections?: readonly DetailSection[]
+  fields: object
+}): unknown {
   return {
     schema: definition.schema,
-    fields: snapshotDisplayEntries<TFields>(definition.fields),
+    fields: snapshotDisplayEntries(definition.fields),
     ...(definition.sections && { sections: definition.sections.map((section) => ({ ...section, fields: [...section.fields] })) }),
     ...(definition.labels && { labels: { ...definition.labels } }),
   }

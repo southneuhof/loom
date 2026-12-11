@@ -105,3 +105,17 @@ export function useRendererRegistry(surface: 'display'): DisplayRendererRegistry
 export function useRendererRegistry(surface: RendererSurface): RendererRegistry | FormRendererRegistry | DisplayRendererRegistry {
   return useRendererRegistries()[surface]
 }
+
+export interface FormRendererCapabilities {
+  field?: boolean
+  context?: boolean
+}
+
+declare module 'vue' {
+  interface ComponentCustomOptions {
+    loomForm?: FormRendererCapabilities
+  }
+}
+
+export const rendererCapabilities = (component: Component): FormRendererCapabilities | undefined =>
+  'loomForm' in component ? component.loomForm : undefined

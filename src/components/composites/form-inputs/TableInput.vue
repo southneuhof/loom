@@ -12,7 +12,7 @@ import Icon from '../../base/Icon.vue'
 import ConfirmationDialog from '../ConfirmationDialog.vue'
 import DialogForm from '../DialogForm.vue'
 
-defineOptions({ inheritAttrs: false })
+defineOptions({ inheritAttrs: false, loomForm: { field: true, context: true } })
 const props = defineProps<TableInputCoreProps<TInput, TRow, TContext>>()
 const modelValue = defineModel<TRow[]>()
 const emit = defineEmits<{ 'validation:touch': [] }>()

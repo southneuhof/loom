@@ -1,9 +1,7 @@
 import { computed, markRaw, onScopeDispose, ref, shallowRef, toRaw, useId, watch } from 'vue'
 import { resolveLabel } from '../contracts/labels'
 import type { SchemaIssue } from '../contracts/results'
-import { stableValue } from '../query/keys'
 import { useRendererRegistry } from '../renderers/registry'
-import { associateResourceLoader, resourceLoaderIdentity } from '../resources/sourceMetadata'
 import type { SchemaParseResult } from '../schemas/contracts'
 import { createSchemaRuntime } from '../schemas/schemaRuntime'
 import { createDerivedRuntime, type RuntimeField } from './behavior'
@@ -30,7 +28,7 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
   const publications = createFormOutputs()
   const outputGeneration = ref(0)
   const formId = `form-${useId()}`
-  const loaders = new Map<string, { signature?: string; load: Function; forward: (...args: unknown[]) => unknown }>()
+  const loaders = new Map<string, { load: Function; forward: (...args: unknown[]) => unknown }>()
   type Input = FormInput<TInput> & { binding?: RuntimeBinding }
   type Entry = Input | ((scope: FormFieldContext<TInput, TContext>) => Input)
   const entries = computed(() => Object.entries(definition.value.fields) as [TKeys, Entry][])
@@ -60,13 +58,10 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
       if (retainLoaders && typeof entry === 'function') for (const role of ['load', 'loadDetail']) {
         const load = props[role]
         if (typeof load !== 'function') continue
-        const id = resourceLoaderIdentity(load)
-        const signature = id && JSON.stringify(stableValue(id))
         const name = JSON.stringify([key, role])
         let loader = loaders.get(name)
-        if (!loader || loader.signature !== signature) {
-          const state = { signature, load, forward: (...args: unknown[]) => Reflect.apply(state.load, undefined, args) }
-          if (id) associateResourceLoader(state.forward, id)
+        if (!loader) {
+          const state = { load, forward: (...args: unknown[]) => Reflect.apply(state.load, undefined, args) }
           loader = state
           loaders.set(name, state)
         } else loader.load = load

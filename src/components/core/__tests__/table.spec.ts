@@ -46,7 +46,7 @@ describe('Table core', () => {
     const view = mountCore(Table, {
       columns: { name: { label: 'Name' } },
       query: { status: 'invalid' },
-      querySchema: z.object({ status: z.enum(['active']), page: z.number().optional(), limit: z.number().optional() }),
+      querySchema: z.object({ status: z.enum(['active']), page: z.number().optional(), pageSize: z.number().optional() }),
       load,
     })
     await flush(12)
@@ -60,18 +60,18 @@ describe('Table core', () => {
     const load = vi.fn(() => ({ data: rows, meta: { totalPage: 2, total: 20 } }))
     const view = mountCore(Table, {
       columns: { name: { label: 'Name' } },
-      query: { status: 'active', page: 2, limit: 10, unsupported: 'drop' },
+      query: { status: 'active', page: 2, pageSize: 10, unsupported: 'drop' },
       querySchema: z.object({ status: z.enum(['active']) }),
       load,
     })
     await flush(12)
 
     expect(load).toHaveBeenCalledOnce()
-    expect(load.mock.calls[0]?.[0].query).toEqual({ status: 'active', page: 2, limit: 10 })
+    expect(load.mock.calls[0]?.[0].query).toEqual({ status: 'active', page: 2, pageSize: 10 })
     view.unmount()
   })
 
-  it('checks sortable columns against finite sort_by choices from the bound query schema', async () => {
+  it('checks sortable columns against finite sort choices from the bound query schema', async () => {
     const recordSchema = z4.object({ name: z4.string(), createdAt: z4.string() })
     const data = [{ name: 'Ada', createdAt: '2026-09-25' }]
     const columns = { createdAt: { label: 'Created at', sortable: true, sortKey: 'createdAt' } }
@@ -80,14 +80,14 @@ describe('Table core', () => {
       schema: recordSchema,
       columns,
       data,
-      querySchema: z4.object({ sort_by: z4.enum(['name']) }),
+      querySchema: z4.object({ sort: z4.enum(['name']) }),
     })).toThrow('[loom][SURFACE_OPTION_INVALID] Table column "createdAt" member "sortKey" must be a key in the bound query schema.')
 
     const accepted = mountCore(TableComponent, {
       schema: recordSchema,
       columns,
       data,
-      querySchema: z4.object({ sort_by: z4.enum(['createdAt']) }),
+      querySchema: z4.object({ sort: z4.enum(['createdAt']) }),
     })
     await flush()
     expect(accepted.all('th').map((cell) => cell.textContent)).toEqual(['Created at'])
@@ -99,7 +99,7 @@ describe('Table core', () => {
     const updates = vi.fn()
     const Host = defineComponent({
       setup(_, { expose }) {
-        const query = ref<Record<string, unknown>>({ page: 1, limit: 10 })
+        const query = ref<Record<string, unknown>>({ page: 1, pageSize: 10 })
         expose({ query })
         return () => h(Table, {
           columns,
@@ -122,7 +122,7 @@ describe('Table core', () => {
     expect((view.exposed().query as Record<string, unknown>).page).toBe(2)
     expect(location.read('roles')).toEqual({})
 
-    view.exposed().query = { page: 3, limit: 10 }
+    view.exposed().query = { page: 3, pageSize: 10 }
     await flush()
     expect(view.text()).toContain('3 / 4')
     view.unmount()
@@ -144,8 +144,8 @@ describe('Table core', () => {
     view.all('th button')[0].click()
     await flush()
 
-    expect(queries.at(-2)).toMatchObject({ sort_by: 'name', sort: 'asc', page: 1 })
-    expect(queries.at(-1)).toMatchObject({ sort_by: 'name', sort: 'desc' })
+    expect(queries.at(-2)).toMatchObject({ sort: 'name', order: 'asc', page: 1 })
+    expect(queries.at(-1)).toMatchObject({ sort: 'name', order: 'desc' })
     view.unmount()
   })
 
@@ -175,7 +175,7 @@ describe('Table core', () => {
     expect((view.exposed().query as Record<string, unknown>).page).toBe(2)
     showFive.click()
     await flush()
-    expect(view.exposed().query).toMatchObject({ page: 1, limit: 5 })
+    expect(view.exposed().query).toMatchObject({ page: 1, pageSize: 5 })
     view.unmount()
   })
 

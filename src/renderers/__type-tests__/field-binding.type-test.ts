@@ -45,9 +45,8 @@ export const pins = defineResource({
   update: {
     permission: null,
     load: () => ({ id: 'pin', name: 'Harbor', latitude: 0, longitude: 0 }),
-    form: ({ id }) => ({
-      ...defineForm({ ...pinDraft, submit: (values) => ({ id: String(id), ...values }) }),
-    }),
+    ...pinDraft,
+    submit: (values: z.output<typeof schema>, { id }) => ({ id, ...values }),
   },
 })
 

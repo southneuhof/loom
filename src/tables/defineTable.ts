@@ -31,10 +31,23 @@ export function defineTable<TSchema extends RawSchema<object, object>, const TCo
       [K in keyof TColumns]: InvalidColumn<RawSchemaOutput<TSchema>, K, Configuration<TColumns[K]>> extends never ? unknown : never
     }>
   },
-): TableDefinition<RawSchemaOutput<TSchema>, Readonly<TColumns>, Extract<TableColumnsContext<TColumns>, object>> {
+): TableDefinition<RawSchemaOutput<TSchema>, Readonly<TColumns>, Extract<TableColumnsContext<TColumns>, object>> & { schema: TSchema }
+
+export function defineTable<TRecord extends object = Record<string, unknown>, TContext extends object = Record<string, unknown>>(
+  definition: {
+    schema?: never
+    labels?: LabelDictionary
+    columns: Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>
+  },
+): TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext>
+export function defineTable(definition: {
+  schema?: RawSchema<object, object>
+  labels?: LabelDictionary
+  columns: object
+}): unknown {
   return {
     schema: definition.schema,
-    columns: snapshotDisplayEntries<TColumns>(definition.columns),
+    columns: snapshotDisplayEntries(definition.columns),
     ...(definition.labels && { labels: { ...definition.labels } }),
   }
 }

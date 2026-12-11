@@ -2,16 +2,17 @@
 
 Loom uses the `@southneuhof/spool` workspace package in `packages/spool` for document preparation, native PDF printing, and XLSX output. Spool has its own source and public repository. The package sync commands include Spool with Loom and Sprindle.
 
-List exports stay enabled by default. `export: false` disables a standalone ListView or an existing resource list declaration. `exports.list` on a resource takes precedence over the list declaration. Detail exports require `exports.detail` or the DetailView `export` prop.
+List exports are enabled by default. Set `exports.list: false` on a resource or `:export="false"` on a ListView to disable them. Detail exports require `exports.detail` or the DetailView `export` prop.
 
 ```ts
 const users = defineResource({
   key: 'users',
   identity: (record: User) => record.id,
-  list: { permission: 'users.view', table: usersTable },
+  list: { permission: 'users.view', ...usersTable, load: loadUsers },
   detail: {
     permission: 'users.show',
-    detail: ({ id }) => ({ ...userDetail, id, load: loadUser }),
+    ...userDetail,
+    load: loadUser,
   },
   exports: {
     list: { filename: ({ query }) => `users-${query.status}`, sheetName: 'Users' },

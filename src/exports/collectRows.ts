@@ -1,10 +1,11 @@
 import { stableValue } from '../query/keys'
-import { createSchemaRuntime } from '../schemas/schemaRuntime'
+import { parseCollectionQuery } from '../query/collectionRequest'
+import { sourceScope } from '../resources/source'
 import type { CollectionResult, RecordIdentity } from '../contracts'
 import type { CollectionSourceOptions } from '../components/core/contracts'
 
 export interface ExportCollection<TRecord extends object, TQuery extends object>
-  extends Pick<CollectionSourceOptions<TRecord, TQuery>, 'load' | 'sourceGuard' | 'querySchema' | 'searchParameters'> {
+  extends Pick<CollectionSourceOptions<TRecord, TQuery>, 'load' | 'source' | 'sourceGuard' | 'querySchema' | 'searchParameters'> {
   data?: readonly TRecord[]
   firstPage?: CollectionResult<TRecord>
   query: TQuery
@@ -21,21 +22,21 @@ function fingerprint(value: unknown): string {
 }
 
 export async function collectExportRows<TRecord extends object, TQuery extends object>(source: ExportCollection<TRecord, TQuery>): Promise<TRecord[]> {
-  const { data, load, signal, sourceGuard, recordIdentity, identityKey, searchParameters = {} } = source
+  const { data, load, signal, sourceGuard, recordIdentity, identityKey } = source
+  const searchParameters = sourceScope(source.source, source.searchParameters)
   signal?.throwIfAborted()
   if (data) {
     sourceGuard?.beforeLoad({ query: source.query, searchParameters, signal })
     for (const record of data) sourceGuard?.record(record)
     return [...data]
   }
-  if (!load) throw new Error('[loom] Export has no collection source.')
-  const limit = source.pageSize ?? 200
-  const query = { ...source.query, limit }
+  if (!load && !source.source) throw new Error('[loom] Export has no collection source.')
+  const pageSize = source.pageSize ?? 200
+  const query = { ...source.query, pageSize }
   const { firstPage } = source
   const complete = firstPage && (firstPage.meta?.page ?? 1) === 1
     && firstPage.meta?.total !== undefined && firstPage.data.length >= firstPage.meta.total ? firstPage : undefined
   const rows: TRecord[] = []
-  const runtime = source.querySchema && createSchemaRuntime(source.querySchema)
   const identify = recordIdentity ?? (identityKey === undefined ? undefined : (record: TRecord) => Reflect.get(record, identityKey))
   const seen = new Set<string>()
   function identity(record: TRecord): string {
@@ -45,16 +46,11 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
   }
   for (let page = 1; page <= 10_000; page++) {
     signal?.throwIfAborted()
-    let pageQuery: TQuery = { ...query, page }
-    if (runtime) {
-      const parsed = await runtime.parseAsync(pageQuery)
-      signal?.throwIfAborted()
-      if (!parsed.success) throw new Error('[loom] Export query does not match querySchema.')
-      pageQuery = { page, limit, ...parsed.data } as TQuery
-    }
+    const pageQuery = await parseCollectionQuery<TQuery>({ ...query, page }, source.source?.querySchema ?? source.querySchema)
+    signal?.throwIfAborted()
     const context = { query: pageQuery, searchParameters, signal }
     sourceGuard?.beforeLoad(context)
-    const { data: batch, meta } = (page === 1 && complete) || await load(context)
+    const { data: batch, meta } = (page === 1 && complete) || await (source.source ? source.source.load(context) : load!(context))
     signal?.throwIfAborted()
     for (const record of batch) sourceGuard?.record(record)
     const { total, totalPage, page: reportedPage } = meta ?? {}
@@ -73,7 +69,7 @@ export async function collectExportRows<TRecord extends object, TQuery extends o
     }
     if (!batch.length || (totalPage !== undefined && page >= totalPage)
       || (total !== undefined && rows.length >= total)
-      || (totalPage === undefined && total === undefined && batch.length < limit)) return rows
+      || (totalPage === undefined && total === undefined && batch.length < pageSize)) return rows
   }
   throw new Error('[loom] Export stopped at the page safety limit.')
 }

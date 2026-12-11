@@ -157,58 +157,43 @@ router.beforeResolve(to => {
 See the [app setup](../../apps/web/src/main.ts) and
 [router guard](../../apps/web/src/router/guards.ts) for the complete pattern.
 
-In setup, call `definition.bind(useResourceRuntime())`. Call `resource.list()`
-and `resource.create()` for list and create pages. Pass the identity to
-`resource.detail({ id })` and `resource.update({ id })`. Call custom commands
-through the bound resource. Their `can` and `run` functions take the declared
-business arguments. Bind row policy context with `withContext({ record })`.
+Declare shared labels and presets in `defineResource.fields`. Each field can
+supply `label`, `display`, and `input`. Select field keys in `list.columns`,
+`detail.fields`, `create.fields`, and `update.fields`, or provide a map of
+complete fields or overrides. Forms supply their input schema. Tables and
+details can use a TypeScript record type without a schema.
+
+Call `useResource(resource)` in setup to check access, run commands, delete
+records, or invalidate reads. Use `withContext({ record })` to apply row policy
+to a command. The command receives its declared arguments.
 
 ```ts
-const resource = users.bind(useResourceRuntime())
-const command = resource.actions.verify.withContext({ record })
+const { commands } = useResource(users)
+const command = commands.verify.withContext({ record })
 if (command.can(payload)) await command.run(payload)
 ```
 
-Binding copies the record used for policy checks. It does not append the record
-to the command arguments. Successful create/update results must identify the
-resource. An invalid result is an uncertain, non-retryable post-write error.
-When a valid write result is followed by a failed active read, the binder keeps
-the original result and provides a read-only recovery callback. A refresh never
-repeats the write. Canceled or superseded reads do not change the known write
-outcome.
+A read source is a plain object with `key`, `load`, and optional `operation`,
+`scope`, and `querySchema`. Pass it as `source` to a Table, Detail, or relation
+input. Set `FrameworkPlugin` adapter `principalKey` to partition cached reads
+by account or session. Cache identity uses the normalized request. Collection
+queries use `page`, `pageSize`, `search`, `sort`, and `order`.
 
-At resource composition, sortable columns are checked against the non-null
-`sort_by` values in the typed table loader query. An implicit sort key uses the
-column key; an explicit `sortKey` uses that key. A typed query with no
-`sort_by` permits no sortable columns. Broad query types retain the current
-record-key checks. The Hono adapter remains the runtime query validator.
-
-The binder owns resource identity, route access registration, permission
-checks, cache namespaces, and invalidation after successful standard writes.
-The backend remains the final authorization boundary.
-
-The same `actions` map accepts callable collection reads. Their owner comes
-from the resource key, and their operation name comes from the action key.
-Pass a read directly to an input, such as `roles.actions.list`. The input does
-not need repeated ownership props or a management page binding. Callable reads
-use the existing `CollectionResult` contract and do not inherit page permissions.
-Command objects keep their guarded `can` and `run` behavior.
-
-A resource that declares only callable collection reads can omit identity and
-page operations. It still exposes its key, actions, and resource invalidation.
-Option and lookup reads share the existing query runtime. Cache identity
-includes the operation, explicit namespace, and effective request parameters.
+Configure display formatting with `FrameworkPlugin`'s `display` option. It
+accepts `locale`, `currency`, `dictionary`, and `formatters`.
 
 ## Use page views
 
-Pass the operation bag directly to its View:
-
 ```vue
-<ListView v-bind="users.list()" />
-<DetailView v-bind="users.detail({ id })" />
-<FormView v-bind="users.create()" />
-<FormView v-bind="users.update({ id })" />
+<ListView :resource="users" />
+<DetailView :resource="users" :id="id" />
+<FormView :resource="users" mode="create" />
+<FormView :resource="users" mode="edit" :id="id" :before-submit="confirmEdit" />
 ```
+
+`beforeSubmit` receives `output`, `original`, and `draft`. Return false to
+keep the editor open without saving. After an accepted write, retrying a failed
+refresh or navigation does not repeat the write.
 
 Routes own navigation, dialogs, confirmations, notifications, and workflow
 state. Use `Table`, `Detail`, or `Form` directly when a page does not need a
@@ -218,31 +203,28 @@ Custom collections can render ListView's standard row controls with
 `<component :is="collection.rowActions" :record="record" />`. Pass the original
 resource record to retain routes, permissions, deletion, and action overrides.
 
-Use `TreeTableContent` when a nonstandard page owns the collection load and
+Use `TableContent` when a nonstandard page owns the collection load and
 passes loaded tree records to Loom. It keeps the table slots and query controls.
 Expansion uses local state by default. Set `expandedKeys` to control it:
 
 ```vue
-<TreeTableContent
+<TableContent
   :schema="schema"
   :columns="columns"
   :records="records"
   :query="query"
   :loading="loading"
   :empty="empty"
-  row-key="key"
-  :children="node => node.children"
-  tree-column="name"
-  v-model:expanded-keys="expandedKeys"
+  :tree="{ rowKey: 'key', children: node => node.children, treeColumn: 'name', expandedKeys }"
+  @update:expanded-keys="expandedKeys = $event"
 />
 ```
 
-Use `default-expanded-keys` for initial uncontrolled state. Its exposed
+Use `tree.defaultExpandedKeys` for initial uncontrolled state. Its exposed
 `expandAll`, `collapseAll`, and `reveal(keys)` methods support page controls.
 `reveal` opens the parent rows needed to show the requested row keys.
 
-Set `footerRows` on Table, TreeTable, or TreeTableContent. For ListView, set
-`table.footerRows`. Give each `TableFooterRow` a stable string or number
+Set `footerRows` on Table, TreeTable, or TableContent. For a resource ListView, set `list.footerRows`. Give each `TableFooterRow` a stable string or number
 `key` and provide `cells` by data column key. The table follows the visible
 column order and leaves room for prefix and action cells. Use `text` for a
 string or number, or `render` for custom content. A cell can set `colSpan`

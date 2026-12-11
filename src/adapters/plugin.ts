@@ -7,6 +7,7 @@ import { installReadFailureFeedback } from '../query/feedback'
 import { builtInFormRenderers } from '../renderers/form'
 import { createRendererRegistries, rendererRegistriesKey, type RendererRegistriesInput } from '../renderers/registry'
 import { createResourceRuntime, resourceRuntimeKey, type ResourceRuntime } from './resourceRuntime'
+import { createDisplayFormatters, displayFormattersKey, type DisplayFormatterOptions } from '../display/formatters'
 import { frameworkUiDefaultsKey, resolveFrameworkUiDefaults, type FrameworkUiDefaultsInput } from '../defaults/uiDefaults'
 
 export type FrameworkPluginOptions = (
@@ -15,6 +16,7 @@ export type FrameworkPluginOptions = (
 ) & {
   readiness?: ReturnType<typeof createPageReadiness>
   renderers?: RendererRegistriesInput
+  display?: DisplayFormatterOptions
   uiDefaults?: FrameworkUiDefaultsInput
 }
 
@@ -29,6 +31,7 @@ export const FrameworkPlugin: Plugin<[options?: FrameworkPluginOptions]> = {
       form: { ...builtInFormRenderers, ...options.renderers?.form },
       display: options.renderers?.display,
     }))
+    app.provide(displayFormattersKey, createDisplayFormatters(options.display))
     app.provide(frameworkUiDefaultsKey, resolveFrameworkUiDefaults(options.uiDefaults))
     app.use(VueQueryPlugin, { queryClient })
     installReadFailureFeedback(app, queryClient)

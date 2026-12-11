@@ -1,10 +1,11 @@
-import type { VNodeChild } from 'vue'
 import type { CollectionLoadContext, Load, RecordIdentity, RecordLoadContext } from '../../contracts/load'
 import type { RawSchema } from '../../schemas/contracts'
 import type { CollectionMeta, CollectionResult, RecordResult, SubmitError } from '../../contracts/results'
 import type { QueryNamespace, QueryValues } from '../../query/contracts'
 import type { DetailDefinition, DetailFieldEntry } from '../../details/contracts'
-import type { TableColumnEntry, TableDefinition } from '../../tables/contracts'
+import type { TableColumnEntry, TableDefinition, TableFooterRow } from '../../tables/contracts'
+import type { Source } from '../../resources/source'
+export type { TableFooterCell, TableFooterRow } from '../../tables/contracts'
 import type { SourceGuard } from '../../resources/sourceGuard'
 
 interface CollectionQueryOptions<TQuery extends object> {
@@ -17,8 +18,9 @@ interface CollectionQueryOptions<TQuery extends object> {
 }
 
 type CollectionSource<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
-  | { data: TRecord[]; load?: never }
-  | { load: Load<CollectionLoadContext<TQuery>, CollectionResult<TRecord>>; data?: never }
+  | { data: TRecord[]; load?: never; source?: never }
+  | { load: Load<CollectionLoadContext<TQuery>, CollectionResult<TRecord>>; data?: never; source?: never }
+  | { source: Source<CollectionLoadContext<TQuery>, CollectionResult<TRecord>, TQuery>; data?: never; load?: never }
 
 export type CollectionSourceOptions<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
   CollectionQueryOptions<TQuery> & CollectionSource<TRecord, TQuery> & {
@@ -39,6 +41,8 @@ export interface CollectionSlotProps<TRecord extends object = Record<string, unk
   query: TQuery
   refresh: () => Promise<void>
   updateQuery: (patch: QueryValues) => void
+  setQuery?: (patch: QueryValues) => void
+  replaceQuery?: (values: QueryValues) => void
 }
 
 interface TablePresentationOptions<TRecord extends object, TQuery extends object, TContext extends object>
@@ -73,19 +77,6 @@ export type TreePresentationOptions<TRecord extends object> = {
   subtreeFooterRows?: SubtreeFooterRows<TRecord>
 }
 
-export interface TableFooterCell {
-  text?: string | number
-  render?: () => VNodeChild
-  colSpan?: number
-  align?: 'start' | 'center' | 'end'
-  class?: string
-}
-
-export type TableFooterRow<TColumnKey extends string = string> = { key: string | number; class?: string } & (
-  | { cells: Readonly<Partial<Record<TColumnKey, TableFooterCell>>>; fullWidth?: never }
-  | { cells?: never; fullWidth: Omit<TableFooterCell, 'colSpan'> }
-)
-
 export interface TreeRowScope<TRecord extends object> {
   record: TRecord
   index: number
@@ -111,9 +102,6 @@ export interface TableContentProps<TRecord extends object = Record<string, unkno
   updateQuery?: (patch: QueryValues) => void
 }
 
-export type TreeTableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
-  Omit<TableContentProps<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> & TreePresentationOptions<TRecord>
-
 export interface RowReorderPayload<TRecord extends object = Record<string, unknown>> {
   rows: TRecord[]
   oldIndex: number
@@ -123,8 +111,9 @@ export interface RowReorderPayload<TRecord extends object = Record<string, unkno
 }
 
 type DetailSource<TRecord extends object> =
-  | { data: TRecord; load?: never }
-  | { load: Load<RecordLoadContext, RecordResult<TRecord>>; data?: never }
+  | { data: TRecord; load?: never; source?: never }
+  | { load: Load<RecordLoadContext, RecordResult<TRecord>>; data?: never; source?: never }
+  | { source: Source<RecordLoadContext, RecordResult<TRecord>>; data?: never; load?: never }
 
 export type DetailProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
   DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> & DetailSource<TRecord> & {
@@ -144,7 +133,7 @@ export interface TableSlots<TRecord extends object, TQuery extends object, TRow 
   'row-prefix'?: (scope: TRow) => unknown
   'row-actions'?: (scope: TRow) => unknown
   'pagination-summary'?: (scope: { start: number; end: number; total?: number; query: QueryValues }) => unknown
-  'page-size-control'?: (scope: { options: number[]; limit: number; setPageSize: (value: unknown) => void }) => unknown
+  'page-size-control'?: (scope: { options: number[]; pageSize: number; setPageSize: (value: unknown) => void }) => unknown
   [name: `cell:${string}`]: (scope: TRow & { value: unknown; field: TField }) => unknown
 }
 export type TableEvents<TRecord extends object> = {

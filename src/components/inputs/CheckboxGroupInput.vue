@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
+import type { OptionReadSource } from './useOptionSource'
 import type { OptionLoad } from '../../contracts/load'
 import type { QueryNamespace } from '../../query/contracts'
 import LoadingState from '../base/LoadingState.vue'
@@ -18,6 +19,7 @@ const props = defineProps({
   searchParameters: { type: Object as PropType<Record<string, unknown>>, default: () => ({}) },
   data: Array as PropType<readonly Option[]>,
   load: Function as PropType<OptionLoad<Option>>,
+  source: Object as PropType<OptionReadSource<Option>>,
   resource: String as PropType<string>,
   namespace: String as PropType<QueryNamespace>,
   uniqueIDAs: String,

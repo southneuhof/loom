@@ -1,4 +1,4 @@
-import type { QueryKey, QueryNamespace, QueryValues } from '../../query/contracts'
+import type { QueryNamespace, QueryValues } from '../../query/contracts'
 import type { RouteLocationAsPathGeneric, RouteLocationAsRelativeGeneric } from 'vue-router'
 import type { FormProps } from '../../forms/props'
 import type { ListExportConfiguration, DetailExportConfiguration, ExportControls } from '../../exports/contracts'
@@ -6,6 +6,8 @@ import type { DetailProps, TableProps } from '../core/contracts'
 import type { FormDefinition, FormDraft, FormDraftSnapshot, FormSlots } from '../../forms/contracts'
 import type { MaybePromise, RecordIdentity, RecordLoadContext } from '../../contracts/load'
 import type { ResourceOperation } from '../../contracts/access'
+import type { Resource } from '../../resources/operations'
+import type { TreePresentationOptions } from '../core/contracts'
 import type { SubmitError } from '../../contracts/results'
 
 export type RouteTarget = string | RouteLocationAsRelativeGeneric | RouteLocationAsPathGeneric
@@ -21,21 +23,19 @@ export interface AfterSubmitContext<TResult> {
   preventDefaultNavigation: () => void
 }
 
-export interface RecordFormSource<TForm extends object, TRecord extends object = object> {
-  readonly load: (context: RecordLoadContext) => Promise<TRecord | undefined>
-  readonly resolve: (record: object, deferRefresh?: () => QueryKey | undefined) => TForm
-  readonly id: RecordIdentity
-  readonly resource: string
-  readonly namespace: QueryNamespace
-  readonly searchParameters?: Record<string, unknown>
-  readonly disabled?: boolean
-}
-
 export type FormViewProps<
   TInput extends object = Record<string, unknown>, TOutput extends object = Record<string, unknown>, TResult = unknown,
-  TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {},
+  TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {}, TRecord extends object = object, TId extends RecordIdentity = RecordIdentity,
 > = {
-  form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> | RecordFormSource<FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>>
+  form?: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>
+  resource?: Resource<TRecord, TId, any, any>
+  mode?: 'create' | 'edit'
+  id?: TId
+  scope?: Record<string, unknown>
+  initialData?: FormDraft<TInput>
+  context?: TContext
+  disabled?: boolean
+  beforeSubmit?: import('../../forms/props').BeforeSubmit<TInput, TOutput, TRecord>
   title?: string
   description?: string
   backTo?: RouteTarget | false
@@ -114,6 +114,7 @@ export type ListViewProps<
   TQuery extends object = Record<string, unknown>,
   TFilterInput extends object = Partial<TQuery>,
   TContext extends object = Readonly<Record<string, unknown>>,
+  TId extends RecordIdentity = RecordIdentity,
 > = {
   title?: string
   description?: string
@@ -123,7 +124,13 @@ export type ListViewProps<
   bodyVariant?: ListViewBodyVariant
   exportAccess?: (record?: TRecord) => boolean
   export?: ListExportConfiguration<TRecord, TQuery, TContext> | boolean
-  table: TableProps<TRecord, TQuery, TContext>
+  table?: TableProps<TRecord, TQuery, TContext>
+  resource?: Resource<TRecord, TId, TQuery, TContext>
+  scope?: Record<string, unknown>
+  namespace?: QueryNamespace
+  context?: TContext
+  query?: TQuery
+  tree?: TreePresentationOptions<TRecord>
 } & ListViewActions<TRecord> & (
   | Required<Pick<ListViewActions<TRecord>, 'deleteRecord' | 'recordIdentity'>>
   | { deleteRecord?: undefined; recordIdentity?: never }
@@ -137,7 +144,7 @@ export type DetailViewActions<TRecord extends object = Record<string, unknown>> 
 export type DetailViewReadyProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = {
   record: TRecord
   exportControls?: ExportControls
-  detail: Omit<DetailProps<TRecord, TContext>, 'load' | 'data'> & { data: TRecord }
+  detail: Omit<DetailProps<TRecord, TContext>, 'load' | 'source' | 'data'> & { data: TRecord }
 }
 
 export type DetailViewControls<TRecord extends object = Record<string, unknown>> = Pick<DetailViewActions<TRecord>, 'can' | 'deleteRecord'> & {
@@ -150,8 +157,12 @@ export type DetailViewControls<TRecord extends object = Record<string, unknown>>
   deleteState?: ListViewDeleteState
 }
 
-export type DetailViewProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> = {
-  detail: DetailProps<TRecord, TContext>
+export type DetailViewProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>, TId extends RecordIdentity = RecordIdentity> = {
+  detail?: DetailProps<TRecord, TContext>
+  resource?: Resource<TRecord, TId, any, TContext>
+  id?: TId
+  scope?: Record<string, unknown>
+  context?: TContext
   exportAccess?: (record?: TRecord) => boolean
   export?: DetailExportConfiguration<TRecord, TContext> | boolean
   title?: string

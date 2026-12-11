@@ -1,10 +1,11 @@
-import { hasFormatter, parse } from '@southneuhof/utilities/parse'
+import { useDisplayFormatters, type DisplayFormatters } from './formatters'
 import type { DetailFieldEntry } from '../details/contracts'
 import type { DisplayField } from './contracts'
 import { resolveLabel, type LabelDictionary } from '../contracts/labels'
 import type { TableColumnCell, TableColumnEntry } from '../tables/contracts'
 
 export interface ResolvedDisplayField<TRecord extends object = Record<string, unknown>, TContext extends object = {}> extends Omit<DisplayField<TRecord>, 'props'> {
+  readonly formatters?: DisplayFormatters
   readonly key: string
   readonly label: string
   readonly props: Readonly<Record<string, unknown>>
@@ -19,6 +20,7 @@ export interface ResolvedDisplayField<TRecord extends object = Record<string, un
 }
 
 type DisplaySource<TRecord extends object, TContext extends object> = {
+  formatters?: DisplayFormatters
   labels?: LabelDictionary
   context?: TContext
   recordKeys?: readonly string[]
@@ -31,15 +33,16 @@ type DisplaySource<TRecord extends object, TContext extends object> = {
 
 export function resolveDisplayFields<TRecord extends object, TContext extends object = {}>(source: DisplaySource<TRecord, TContext>): ResolvedDisplayField<TRecord, TContext>[] {
   const { surface, labels, queryKeys, querySortKeys, recordKeys } = source
+  const formatters = source.formatters ?? useDisplayFormatters()
   const context = source.context ?? {} as TContext
   return Object.entries(source.entries).map(([key, configure]) => {
     const entry = typeof configure === 'function' ? configure({ context, record: (source.surface === 'detail' ? source.record : undefined) as TRecord }) : configure
     const field: ResolvedDisplayField<TRecord, TContext> = {
-      ...entry, key, surface, label: resolveLabel(key, entry.label, labels), props: { ...entry.props },
+      ...entry, key, surface, formatters, label: resolveLabel(key, entry.label, labels), props: { ...entry.props },
     }
     if (surface === 'table' && field.sortable) {
       const sortKey = field.sortKey ?? key
-      const expected = queryKeys && !queryKeys.includes('sort_by') ? 'a bound query schema with a sort_by key'
+      const expected = queryKeys && !queryKeys.includes('sort') ? 'a bound query schema with a sort key'
         : querySortKeys && !querySortKeys.includes(sortKey) ? 'a key in the bound query schema'
           : recordKeys && !recordKeys.includes(sortKey) ? 'a key in the record schema' : undefined
       if (expected) throw new Error(`[loom][SURFACE_OPTION_INVALID] Table column "${key}" member "sortKey" must be ${expected}.`)
@@ -60,8 +63,8 @@ export function displayFieldForRecord<TRecord extends object, TContext extends o
   return resolved
 }
 
-function checkFormatter(field: Pick<ResolvedDisplayField, 'surface' | 'key' | 'format'>): void {
-  if (field.format !== undefined && !hasFormatter(field.format)) {
+function checkFormatter(field: Pick<ResolvedDisplayField, 'surface' | 'key' | 'format' | 'formatters'>): void {
+  if (field.format !== undefined && !(field.formatters ?? useDisplayFormatters()).has(field.format)) {
     const owner = field.surface === 'table' ? 'Table column' : 'Detail field'
     throw new Error(`[loom][SURFACE_OPTION_INVALID] ${owner} "${field.key}" member "format" must be a configured formatter; received "${field.format}".`)
   }
@@ -74,7 +77,7 @@ export function readDisplayValue<TRecord extends object, TContext extends object
 
 export function formatDisplayValue<TRecord extends object, TContext extends object>(rawValue: unknown, field: ResolvedDisplayField<TRecord, TContext>): unknown {
   checkFormatter(field)
-  const value = field.format && rawValue != null ? parse(field.format, rawValue) : rawValue
+  const value = field.format && rawValue != null ? (field.formatters ?? useDisplayFormatters()).format(field.format, rawValue) : rawValue
   const dateNeedsFormat = value instanceof Date && !field.format
   if (dateNeedsFormat || !field.renderer && value != null && !['string', 'number', 'boolean'].includes(typeof value)) {
     const owner = field.surface === 'table' ? 'Table column' : 'Detail field'

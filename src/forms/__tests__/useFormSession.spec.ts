@@ -6,7 +6,9 @@ import Form from '../../components/core/Form.vue'
 import Table from '../../components/core/Table.vue'
 import Detail from '../../components/core/Detail.vue'
 import { deferred, flush, mountCore } from '../../components/core/__tests__/harness'
-import { useResourceRuntime } from '../../adapters/resourceRuntime'
+import DetailView from '../../components/views/DetailView.vue'
+import ListView from '../../components/views/ListView.vue'
+import { useResource } from '../../resources/useResource'
 import { defineResource } from '../../resources/defineResource'
 import { useFrameworkQueryClient } from '../../query/client'
 
@@ -199,24 +201,29 @@ describe('useFormSession loading and identity', () => {
       identity: (record: RecordRow) => record.id,
       list: {
         permission: null,
-        table: { schema: rowSchema, columns: { name: {} }, load: read },
+        schema: rowSchema,
+        columns: { name: {} },
+        load: read,
       },
       create: {
         permission: null,
-        form: { schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Grace' }, submit },
+        schema: draftSchema,
+        fields: { name: { renderer: 'text' } },
+        initialData: { name: 'Grace' },
+        submit,
       },
     })
     const toastWarning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
     const submitted: Array<[unknown, unknown?]> = []
     const Host = defineComponent({
       setup(_, { expose }) {
-        const resource = definition.bind(useResourceRuntime())
+        const resource = useResource(definition)
         const form = ref<Record<string, unknown> | null>(null)
         expose({ form })
         return () => h('div', [
-          h(Table as Component, resource.list().table),
+          h(ListView as Component, { resource: definition }),
           h(Form, {
-            ...resource.create().form,
+            schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Grace' }, submit: (output: { name: string }) => resource.save('create', () => submit(output)),
             ref: form,
             onSubmitted: ({ result, refreshError }: { result: unknown; refreshError?: unknown }) => submitted.push([result, refreshError]),
           }),
@@ -277,23 +284,26 @@ describe('useFormSession loading and identity', () => {
     const definition = defineResource({
       key: 'confirmed-form-cancel',
       identity: (record: RecordRow) => record.id,
-      list: { permission: null, table: { schema: rowSchema, columns: { name: {} }, load: read } },
+      list: { permission: null, schema: rowSchema, columns: { name: {} }, load: read },
       create: {
         permission: null,
-        form: { schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Grace' }, submit: async (input: { name: string }) => ({ id: '2', ...input }) },
+        schema: draftSchema,
+        fields: { name: { renderer: 'text' } },
+        initialData: { name: 'Grace' },
+        submit: async (input: { name: string }) => ({ id: '2', ...input }),
       },
     })
     const toastWarning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
     let queryClient: ReturnType<typeof useFrameworkQueryClient> | undefined
     const Host = defineComponent({
       setup(_, { expose }) {
-        const resource = definition.bind(useResourceRuntime())
+        const resource = useResource(definition)
         const form = ref<Record<string, unknown> | null>(null)
         queryClient = useFrameworkQueryClient()
         expose({ form })
         return () => h('div', [
-          h(Table as Component, resource.list().table),
-          h(Form, { ...resource.create().form, ref: form }),
+          h(ListView as Component, { resource: definition }),
+          h(Form, { schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Grace' }, submit: (output: { name: string }) => resource.save('create', () => ({ id: '2', ...output })), ref: form }),
         ])
       },
     })
@@ -339,31 +349,34 @@ describe('useFormSession loading and identity', () => {
       identity: (record: RecordRow) => record.id,
       detail: {
         permission: null,
-        detail: () => ({ schema: rowSchema, fields: { name: {} }, load: detailLoad }),
+        schema: rowSchema,
+        fields: { name: {} },
+        load: detailLoad,
       },
       update: {
         permission: null,
         load: async ({ id }) => ({ id: String(id), name: `Row ${id}`, status: 'new' }),
-        form: ({ id }) => ({
-          schema: draftSchema,
-          fields: { name: { renderer: 'text' } },
-          submit: async (input: { name: string }) => {
+        schema: draftSchema,
+        fields: { name: { renderer: 'text' } },
+        submit: async (input: { name: string }, { id }) => {
             writes.push({ id, ...input })
             return { id, ...input }
           },
-        }),
       },
     })
     const Host = defineComponent({
       setup(_, { expose }) {
-        const resource = definition.bind(useResourceRuntime())
+        const resource = useResource(definition)
         const target = ref('one')
         const form = ref<Record<string, unknown> | null>(null)
         expose({ setTarget: (id: string) => { target.value = id }, form })
         return () => h('div', [
-          h(Detail as Component, resource.detail({ id: 'one' }).detail),
-          h(Detail as Component, resource.detail({ id: 'two' }).detail),
-          h(Form, { ...resource.update({ id: target.value }).form.resolve({ id: target.value, name: `Row ${target.value}` }), ref: form }),
+          h(DetailView as Component, { resource: definition, id: 'one' }),
+          h(DetailView as Component, { resource: definition, id: 'two' }),
+          h(Form, { schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: `Row ${target.value}` }, id: target.value, resource: definition.key, submit: (input: { name: string }) => {
+            const id = target.value
+            return resource.save('update', () => { writes.push({ id, ...input }); return { id, ...input } }, id)
+          }, ref: form }),
         ])
       },
     })

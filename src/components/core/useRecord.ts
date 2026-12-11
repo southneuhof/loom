@@ -2,7 +2,7 @@ import { computed, type Ref } from 'vue'
 import type { DetailProps } from './contracts'
 import type { RecordLoadContext, RecordResult, SubmitError } from '../../contracts'
 import { useLoader } from '../../query'
-import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
+import { sourceScope } from '../../resources/source'
 import { recordCacheKey, instanceIdentity } from './useCoreData'
 
 export interface RecordReader<TRecord extends object> {
@@ -20,18 +20,18 @@ export function useRecord<TRecord extends object, TContext extends object = Read
   const fallbackOwner = instanceIdentity('detail')
   const owner = computed(() => source.value.data !== undefined
     ? fallbackOwner
-    : resourceLoaderOwner(source.value.load, source.value.resource, source.value.namespace ?? fallbackOwner))
-  const searchParameters = computed(() => resourceLoaderParameters(source.value.load, source.value.searchParameters))
+    : source.value.resource ?? source.value.namespace ?? fallbackOwner)
+  const searchParameters = computed(() => sourceScope(source.value.source, source.value.searchParameters))
   const loaded = useLoader<RecordLoadContext, RecordResult<TRecord>>({
-    key: computed(() => recordCacheKey(owner.value, source.value.id, 'display', source.value.namespace, searchParameters.value, source.value.load)),
+    key: computed(() => recordCacheKey(owner.value, source.value.id, 'display', source.value.namespace, searchParameters.value, source.value.source)),
     context: computed(() => ({ id: source.value.id, searchParameters: searchParameters.value })),
     load: computed(() => {
       const current = source.value
-      const load = current.load
-      if (!load) return undefined
+      const { source: read, load } = current
+      if (!read && !load) return undefined
       return async (context: RecordLoadContext) => {
         current.sourceGuard?.beforeLoad(context)
-        const record = await load(context)
+        const record = await (read ? read.load(context) : load!(context))
         if (record) current.sourceGuard?.record(record)
         return record
       }

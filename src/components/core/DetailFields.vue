@@ -5,18 +5,20 @@ import type { DetailDefinition, DetailFieldEntry } from '../../details/contracts
 import DisplayValue from '../../display/DisplayValue.vue'
 import { resolveDisplayFields, resolveDisplayValue } from '../../display/resolveDisplay'
 import { schemaOutputKeys } from '../../schemas/schemaRuntime'
+import { useDisplayFormatters } from '../../display/formatters'
 import { useRendererRegistry } from '../../renderers/registry'
 
 const props = defineProps<DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> & { record: TRecord }>()
+const formatters = useDisplayFormatters()
 const renderers = useRendererRegistry('display')
 const sectionedEntries = computed(() => {
   const fields = resolveDisplayFields({
-    surface: 'detail',
+    surface: 'detail', formatters,
     entries: props.fields,
     labels: props.labels,
     record: props.record,
     context: props.context,
-    recordKeys: schemaOutputKeys(props.schema),
+    recordKeys: props.schema && schemaOutputKeys(props.schema),
   })
   const entries = fields.map((field) => {
     if (field.renderer) renderers.require(field.renderer)

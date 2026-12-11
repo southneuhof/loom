@@ -6,7 +6,7 @@ import { instanceIdentity, recordCacheKey } from '../components/core/useCoreData
 import { provideFormInputPending } from '../components/core/useFormInputState'
 import type { RecordLoadContext } from '../contracts/load'
 import { WriteRefreshError, type SubmitError } from '../contracts/results'
-import { stableValue } from '../query/keys'
+import { normalizeQueryFilters, stableValue } from '../query/keys'
 import { useLoader } from '../query/loader'
 import type { FormDraft, FormDraftSnapshot, FormSubmission, FormSubmitOptions } from './contracts'
 import { copyValue, equalValue, fieldKeys, mergeInputValues } from './draft'
@@ -28,7 +28,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
   const fallbackOwner = instanceIdentity('form')
   const readKey = computed(() => recordCacheKey(props.resource ?? props.namespace ?? fallbackOwner, props.id, 'form', props.namespace, props.searchParameters ?? {}))
   const loader = useLoader<RecordLoadContext, FormDraft<TInput> | undefined>({
-    key: readKey, context: computed(() => ({ id: props.id, searchParameters: props.searchParameters ?? {} })),
+    key: readKey, context: computed(() => ({ id: props.id, searchParameters: normalizeQueryFilters(props.searchParameters ?? {}) })),
     load: computed(() => controlled ? undefined : props.load),
   })
   const { data: loaded, loading, error: loadError } = loader
@@ -91,9 +91,11 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
       if (!result.success || !current() || !run) return
       if (request && !await new Promise<boolean>((resolve) => { confirmation.value = { ...request, resolve } })) return
       if (!current()) return
-      attempt.value = { promise, writing: true }
       const accepted = copyValue(result.data) as Readonly<TOutput>
       try {
+        if (props.beforeSubmit && !await props.beforeSubmit({ output: accepted, original: props.original, draft: draft.draft.value })) return
+        if (!current()) return
+        attempt.value = { promise, writing: true }
         const resultValue = await run(result.data, { outputs: draft.outputs, context: context() })
         if (ownsAttempt()) events.submitted({ result: resultValue, values: accepted })
       } catch (error) {

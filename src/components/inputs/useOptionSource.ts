@@ -5,9 +5,11 @@ import type { CollectionResult } from '../../contracts/results'
 import { useLoader } from '../../query/loader'
 import { instanceIdentity } from '../core/useCoreData'
 import { normalizeQueryFilters, resourceOptionsKey, stableValue } from '../../query/keys'
-import { resourceLoaderIdentity, resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
+import { sourceScope, type Source } from '../../resources/source'
+import { useCollectionQuery } from '../../query/collectionRequest'
+export type OptionReadSource<TOption extends object> = Source<OptionLoadContext, readonly TOption[] | CollectionResult<TOption>, Record<string, never>>
 interface OptionSourceProps<TOption extends object> {
-  data?: readonly TOption[]; load?: OptionLoad<TOption>; resource?: string
+  data?: readonly TOption[]; load?: OptionLoad<TOption>; source?: OptionReadSource<TOption>; resource?: string
   searchParameters?: Record<string, unknown>; namespace?: QueryNamespace
 }
 type SourceContext = { mode: 'data' | 'load' | 'none'; keys: readonly unknown[] }
@@ -18,19 +20,20 @@ export const sameOptionSourceContext = (left: SourceContext, right: SourceContex
 export const optionParametersKey = (parameters?: Record<string, unknown>) => JSON.stringify(stableValue(normalizeQueryFilters(parameters ?? {})))
 export function useOptionSource<TOption extends object>(props: OptionSourceProps<TOption>, identify: (options: readonly TOption[]) => readonly unknown[]) {
   const owner = instanceIdentity('option')
-  const searchParameters = () => resourceLoaderParameters(props.load, props.searchParameters)
+  const searchParameters = () => sourceScope(props.source, props.searchParameters)
+  const request = useCollectionQuery<Record<string, never>>({}, () => props.source?.querySchema)
   const source = useLoader<OptionLoadContext, readonly TOption[] | CollectionResult<TOption>>({
-    key: computed(() => {
-      const identity = resourceLoaderIdentity(props.load)
-      return identity || props.resource !== undefined
-        ? resourceOptionsKey({
-          resource: resourceLoaderOwner(props.load, props.resource, owner), operation: identity?.operation,
-          namespace: props.namespace ?? identity?.operation ?? owner, searchParameters: searchParameters(),
-        })
-        : ['option-source', props.namespace ?? owner, stableValue(searchParameters())]
+    key: computed(() => resourceOptionsKey({
+      resource: props.source?.key ?? props.resource ?? owner, operation: props.source?.operation,
+      namespace: props.source ? undefined : props.namespace, searchParameters: searchParameters(), query: request.query.value,
+    })),
+    context: computed(() => ({ query: request.query.value ?? {}, searchParameters: searchParameters() })),
+    data: toRef(props, 'data'),
+    load: computed(() => {
+      const read = props.source
+      return read ? context => read.load(context) : props.load
     }),
-    context: computed(() => ({ query: {}, searchParameters: searchParameters() })),
-    data: toRef(props, 'data'), load: toRef(props, 'load'),
+    enabled: () => request.query.value !== undefined,
   })
   watch(() => props.load, (next, previous) => {
     if (!props.data && next && previous) void source.refresh().catch(() => undefined)
@@ -38,13 +41,13 @@ export function useOptionSource<TOption extends object>(props: OptionSourceProps
   return {
     externalContext: computed<SourceContext>(() => props.data
       ? { mode: 'data', keys: identify(props.data) }
-      : props.load ? { mode: 'load', keys: [props.load, props.resource, props.namespace, optionParametersKey(props.searchParameters)] }
+      : props.source || props.load ? { mode: 'load', keys: [props.source?.key ?? props.resource, props.source?.operation, props.source ? undefined : props.load, props.namespace, optionParametersKey(searchParameters())] }
         : { mode: 'none', keys: [] }),
     options: computed<readonly TOption[]>(() => {
       const result = source.data.value ?? []
       return 'data' in result ? result.data : result
     }),
-    error: source.error, loading: source.loading, refresh: source.refresh,
+    error: computed(() => request.error.value ?? source.error.value), loading: computed(() => request.pending.value || source.loading.value), refresh: source.refresh,
   }
 }
 export function hasOptionSelection(value: unknown): boolean {

@@ -4,7 +4,8 @@ import { z } from 'zod'
 import type { FormFields } from '../../../forms/contracts'
 import type { DialogFormCloseContext, DialogFormCloseReason } from '../../../forms/props'
 import { defineForm } from '../../../forms/defineForm'
-import { useResourceRuntime } from '../../../adapters/resourceRuntime'
+import ListView from '../../views/ListView.vue'
+import { useResource } from '../../../resources/useResource'
 import { defineResource } from '../../../resources/defineResource'
 import DialogForm from '../DialogForm.vue'
 import Table from '../../core/Table.vue'
@@ -125,10 +126,13 @@ describe('DialogForm', () => {
     const definition = defineResource({
       key: 'dialog-confirmed-completion',
       identity: (record: RecordRow) => record.id,
-      list: { permission: null, table: { schema: rowSchema, columns: { name: {} }, load } },
+      list: { permission: null, schema: rowSchema, columns: { name: {} }, load },
       create: {
         permission: null,
-        form: { schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Saved' }, submit },
+        schema: draftSchema,
+        fields: { name: { renderer: 'text' } },
+        initialData: { name: 'Saved' },
+        submit,
       },
     })
     const submitted: Array<[unknown, unknown?]> = []
@@ -138,7 +142,7 @@ describe('DialogForm', () => {
     const toastWarning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
     const Host = defineComponent({
       setup(_, { expose }) {
-        const resource = definition.bind(useResourceRuntime())
+        const resource = useResource(definition)
         const dialog = ref<Record<string, unknown> | null>(null)
         expose({ submit: () => {
           const method = dialog.value?.submit
@@ -146,9 +150,9 @@ describe('DialogForm', () => {
           return method()
         } })
         return () => h('div', [
-          h(Table as Component, resource.list().table),
+          h(ListView as Component, { resource: definition }),
           h(DialogForm as Component, {
-            ...resource.create().form,
+            schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Saved' }, submit: () => resource.save('create', submit),
             ref: dialog,
             open: open.value,
             'onUpdate:open': (value: boolean) => { openUpdates.push(value); open.value = value },

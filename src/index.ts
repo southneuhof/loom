@@ -2,11 +2,12 @@ export { FrameworkPlugin, type FrameworkPluginOptions } from './adapters/plugin'
 export { defaultDataAdapter } from './adapters/projectAdapters'
 export type { DataAdapter, UiAdapter, QueryRuntimeDefaults, FrameworkAdaptersInput } from './adapters/projectAdapters'
 export { createResourceRuntime, useResourceRuntime, type ResourceRuntime } from './adapters/resourceRuntime'
+export type { DisplayFormatterOptions } from './display/formatters'
 export type { FrameworkUiDefaultsInput } from './defaults/uiDefaults'
 export type { AssetAdapter, AssetPreview, AssetValue } from './assets/contracts'
 export { useAssetAdapter } from './assets/provider'
 export type {
-  Load, LoadSignalContext, CollectionLoadContext, RecordLoadContext, MaybePromise, RecordIdentity,
+  Load, LoadSignalContext, CollectionQuery, CollectionLoadContext, RecordLoadContext, MaybePromise, RecordIdentity,
   RecordIdentityValue, OptionLoadContext, OptionLoad,
 } from './contracts/load'
 export type { CollectionMeta, CollectionResult, RecordResult, SubmitError, SchemaIssue } from './contracts/results'
@@ -29,7 +30,7 @@ export type {
   FormSlots, FormDefinitionValidatorContext, FormDefinitionValidatorResult, FormValidatorDescriptor,
   FormValidationTrigger, FormSection, FormDefinition,
 } from './forms/contracts'
-export type { DialogFormCloseContext, DialogFormCloseReason, DialogFormSlots, DialogFormProps, FormProps, FormSubmit } from './forms/props'
+export type { DialogFormCloseContext, DialogFormCloseReason, DialogFormSlots, DialogFormProps, BeforeSubmit, FormProps, FormSubmit } from './forms/props'
 export { defineForm } from './forms/defineForm'
 export { defineFormOutput } from './forms/draft'
 export type { FormOutput, FormOutputs, FormPublisher } from './forms/draft'
@@ -44,7 +45,7 @@ export { defineDetail } from './details/defineDetail'
 export type { DisplayField, DisplayValueConfiguration } from './display/contracts'
 export { defineResource } from './resources/defineResource'
 export type {
-  BoundResource, ResourceBinding, ResourceCreateDeclaration, ResourceCustomCommand, ResourceCustomContext,
+  Resource, ResourceBinding, ResourceCreateDeclaration, ResourceCustomCommand, ResourceCustomContext,
   ResourceCustomHandle, ResourceCustomPermission, ResourceDeleteDeclaration, ResourceDetailDeclaration,
   ResourceIdentityFunction, ResourceIdentityValue, ResourceListDeclaration, ResourceRoute,
   ResourceRoutePermission, ResourceRouteParams, ResourceStaticRoute, ResourceUpdateDeclaration,
@@ -73,12 +74,12 @@ export { default as FormView } from './components/views/FormView.vue'
 export { default as PageHeader } from './components/views/PageHeader.vue'
 export type {
   CollectionSourceOptions, CollectionSlotProps, TableProps, TreeTableProps, TableContentProps, TableFooterCell,
-  TableFooterRow, TreeRowScope, SubtreeFooterRows, TreeRowContext, TreePresentationOptions, TreeTableContentProps,
+  TableFooterRow, TreeRowScope, SubtreeFooterRows, TreeRowContext, TreePresentationOptions,
   DetailProps, RowReorderPayload,
 } from './components/core/contracts'
 export { default as Table } from './components/core/Table.vue'
 export { default as TreeTable } from './components/core/TreeTable.vue'
-export { default as TreeTableContent } from './components/core/TreeTableContent.vue'
+export { default as TableContent } from './components/core/TableContent.vue'
 export { default as Detail } from './components/core/Detail.vue'
 export { default as Form } from './components/core/Form.vue'
 export { useCollection } from './components/core/useCollection'
@@ -117,3 +118,6 @@ export { default as TextInput } from './components/inputs/TextInput.vue'
 export { default as TextareaInput } from './components/inputs/TextareaInput.vue'
 export { default as TimeInput } from './components/inputs/TimeInput.vue'
 export { default as FileComponent } from './components/utils/FileComponent.vue'
+
+export { useResource } from './resources/useResource'
+export type { Source } from './resources/source'

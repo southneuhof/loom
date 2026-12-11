@@ -14,7 +14,7 @@ import type { ListViewActions } from '../contracts'
 import toolbarStyles from '../../../test/tailwind.browser.css?inline'
 
 type Role = { name: string }
-type RoleQuery = { page?: number; limit?: number } & Record<string, unknown>
+type RoleQuery = { page?: number; pageSize?: number } & Record<string, unknown>
 
 const apps: Array<ReturnType<typeof createApp>> = []
 
@@ -141,7 +141,7 @@ describe('ListView collection presentation', () => {
     document.body.append(host)
     const calls: Record<string, unknown>[] = []
     const presentation = ref<'table' | 'custom'>('table')
-    const initialQuery = { page: 1, limit: 10 }
+    const initialQuery = { page: 1, pageSize: 10 }
     const query = ref<RoleQuery>({ ...initialQuery })
     const updates: QueryValues[] = []
     let customState: (CollectionSlotProps<Role, RoleQuery> & { actions?: ListViewActions<Role> }) | undefined
@@ -200,10 +200,10 @@ describe('ListView collection presentation', () => {
     host.querySelector<HTMLButtonElement>('[data-next-page]')!.click()
     await frame()
     expect(calls).toHaveLength(2)
-    expect(calls[1]).toMatchObject({ page: 2, limit: 10 })
-    expect(updates).toEqual([{ page: 2, limit: 10 }])
-    expect(initialQuery).toEqual({ page: 1, limit: 10 })
-    expect(query.value).toEqual({ page: 2, limit: 10 })
+    expect(calls[1]).toMatchObject({ page: 2, pageSize: 10 })
+    expect(updates).toEqual([{ page: 2, pageSize: 10 }])
+    expect(initialQuery).toEqual({ page: 1, pageSize: 10 })
+    expect(query.value).toEqual({ page: 2, pageSize: 10 })
     expect(host.querySelector('[data-custom-record]')?.textContent).toBe('Role 2')
 
     await customState!.refresh()
@@ -219,8 +219,8 @@ describe('ListView collection presentation', () => {
 
   it('keeps query ownership across namespace and controlled mode changes', async () => {
     const values = new Map<string, QueryValues>([
-      ['roles-primary', { page: 2, limit: 10, search: 'primary' }],
-      ['roles-archive', { page: 4, limit: 10, search: 'archive' }],
+      ['roles-primary', { page: 2, pageSize: 10, search: 'primary' }],
+      ['roles-archive', { page: 4, pageSize: 10, search: 'archive' }],
     ])
     const listeners = new Map<string, Set<(query: QueryValues) => void>>()
     const writes: Array<{ namespace: string; query: QueryValues }> = []
@@ -244,7 +244,7 @@ describe('ListView collection presentation', () => {
     }
     const namespace = ref('roles-primary')
     const controlled = ref(false)
-    const parentQuery = ref<RoleQuery>({ page: 8, limit: 10, search: 'controlled' })
+    const parentQuery = ref<RoleQuery>({ page: 8, pageSize: 10, search: 'controlled' })
     const updates: QueryValues[] = []
     const loads: QueryValues[] = []
     let collectionState: CollectionSlotProps<Role, RoleQuery> | undefined
@@ -295,8 +295,8 @@ describe('ListView collection presentation', () => {
     await frame()
     expect(loads).toHaveLength(2)
     expect(loads[1]).toMatchObject({ page: 3, search: 'primary' })
-    expect(writes).toEqual([{ namespace: 'roles-primary', query: { page: 3, limit: 10, search: 'primary' } }])
-    expect(updates).toEqual([{ page: 3, limit: 10, search: 'primary' }])
+    expect(writes).toEqual([{ namespace: 'roles-primary', query: { page: 3, pageSize: 10, search: 'primary' } }])
+    expect(updates).toEqual([{ page: 3, pageSize: 10, search: 'primary' }])
 
     namespace.value = 'roles-archive'
     await frame()
@@ -308,7 +308,7 @@ describe('ListView collection presentation', () => {
     await frame()
     expect(loads).toHaveLength(4)
     expect(loads[3]).toMatchObject({ page: 5, search: 'archive' })
-    expect(writes.at(-1)).toEqual({ namespace: 'roles-archive', query: { page: 5, limit: 10, search: 'archive' } })
+    expect(writes.at(-1)).toEqual({ namespace: 'roles-archive', query: { page: 5, pageSize: 10, search: 'archive' } })
 
     controlled.value = true
     await frame()
@@ -320,7 +320,7 @@ describe('ListView collection presentation', () => {
     expect(loads[5]).toMatchObject({ page: 9, search: 'controlled' })
     expect(parentQuery.value).toMatchObject({ page: 9, search: 'controlled' })
     expect(writes).toHaveLength(2)
-    expect(updates.at(-1)).toEqual({ page: 9, limit: 10, search: 'controlled' })
+    expect(updates.at(-1)).toEqual({ page: 9, pageSize: 10, search: 'controlled' })
 
     controlled.value = false
     await frame()
@@ -328,11 +328,11 @@ describe('ListView collection presentation', () => {
     expect(loads[6]).toMatchObject({ page: 5, search: 'archive' })
     expect(updates).toHaveLength(3)
 
-    restore('roles-archive', { page: 6, limit: 10, search: 'back' })
+    restore('roles-archive', { page: 6, pageSize: 10, search: 'back' })
     await frame()
     expect(loads).toHaveLength(8)
     expect(loads[7]).toMatchObject({ page: 6, search: 'back' })
-    expect(updates.at(-1)).toEqual({ page: 6, limit: 10, search: 'back' })
+    expect(updates.at(-1)).toEqual({ page: 6, pageSize: 10, search: 'back' })
     expect(writes).toHaveLength(2)
     expect(host.querySelector<HTMLInputElement>('header input')?.value).toBe('back')
   })

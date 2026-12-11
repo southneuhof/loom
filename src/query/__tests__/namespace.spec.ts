@@ -57,16 +57,16 @@ function createUrlAdapter(initial: Record<string, string> = {}) {
 describe('namespaced query ownership', () => {
   it('works with no explicit binding and derives values from defaults', () => {
     const location = createUrlAdapter()
-    const { result, app } = withApp(() => useNamespacedQuery({ namespace: 'roles', defaults: { page: 1, limit: 10 } }), {
+    const { result, app } = withApp(() => useNamespacedQuery({ namespace: 'roles', defaults: { page: 1, pageSize: 10 } }), {
       adapters: { query: location.adapter },
     })
 
-    expect(result.values.value).toEqual({ page: 1, limit: 10 })
+    expect(result.values.value).toEqual({ page: 1, pageSize: 10 })
 
     result.update({ page: 2 })
 
     expect(result.values.value.page).toBe(2)
-    expect(location.entries()).toEqual({ 'roles.page': '2', 'roles.limit': '10' })
+    expect(location.entries()).toEqual({ 'roles.page': '2', 'roles.pageSize': '10' })
     app.unmount()
   })
 

@@ -17,6 +17,7 @@ export function stableValue(value: unknown): unknown {
 
 interface SourceKey {
   resource: string
+  operation?: string
   namespace?: QueryNamespace
   searchParameters?: QueryValues
 }
@@ -35,12 +36,12 @@ export const isSameKey = (left: QueryKey, right: QueryKey): boolean => JSON.stri
 
 const filtersKey = (values: QueryValues = {}) => stableValue(normalizeQueryFilters(values))
 
-export function resourceOptionsKey({ resource, operation, namespace, query, searchParameters }: CollectionKeyInput & { operation?: string; namespace: QueryNamespace }): QueryKey {
-  return [...resourceOptionsKeyPrefix(resource), operation ?? null, namespace, filtersKey(query), filtersKey(searchParameters)]
+export function resourceOptionsKey({ resource, operation, namespace, query, searchParameters }: CollectionKeyInput): QueryKey {
+  return [...resourceOptionsKeyPrefix(resource), operation ?? null, namespace ?? null, filtersKey(query), filtersKey(searchParameters)]
 }
-export function collectionKey({ resource, query, searchParameters, namespace }: CollectionKeyInput): QueryKey {
-  return [...collectionKeyPrefix(resource), namespace ?? null, filtersKey(query), filtersKey(searchParameters)]
+export function collectionKey({ resource, query, searchParameters, namespace, operation }: CollectionKeyInput): QueryKey {
+  return [...collectionKeyPrefix(resource), operation ?? null, namespace ?? null, filtersKey(query), filtersKey(searchParameters)]
 }
-export function recordKey({ resource, id, variant, namespace, searchParameters }: RecordKeyInput): QueryKey {
-  return [...recordKeyPrefix(resource, id), variant, namespace ?? null, filtersKey(searchParameters)]
+export function recordKey({ resource, id, variant, namespace, searchParameters, operation }: RecordKeyInput): QueryKey {
+  return [...recordKeyPrefix(resource, id), variant, operation ?? null, namespace ?? null, filtersKey(searchParameters)]
 }

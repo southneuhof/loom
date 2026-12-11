@@ -4,6 +4,9 @@ import type { MaybePromise, RecordIdentity, RecordLoadContext } from '../contrac
 import type { QueryNamespace } from '../query/contracts'
 import type { SubmitError } from '../contracts/results'
 
+export type BeforeSubmit<TInput extends object, TOutput extends object, TRecord extends object = object> =
+  (context: { output: Readonly<TOutput>; original: Readonly<TRecord> | undefined; draft: FormDraftSnapshot<TInput> }) => MaybePromise<boolean>
+
 export type FormSubmit<TOutput extends object, TResult, TContext extends object = Readonly<Record<string, unknown>>> =
   (output: TOutput, scope: FormSubmitContext<TContext>) => MaybePromise<TResult>
 
@@ -29,7 +32,7 @@ export type FormBindingProps<TInput extends object, TOutput extends object, TRes
 export type FormProps<TInput extends object = Record<string, unknown>, TOutput extends object = Record<string, unknown>, TResult = unknown,
   TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Readonly<Record<string, unknown>>, TFields extends object = {},
 > = Omit<FormDefinition<TInput, TOutput, TResult, TKeys, TContext, TFields>, 'submit'> &
-  FormRuntimeProps<TInput, TContext> & FormBindingProps<TInput, TOutput, TResult, TContext>
+  FormRuntimeProps<TInput, TContext> & { beforeSubmit?: BeforeSubmit<TInput, TOutput>; original?: object } & FormBindingProps<TInput, TOutput, TResult, TContext>
 
 export type DialogFormCloseReason = 'cancel' | 'dismiss'
 export interface DialogFormCloseContext {

@@ -12,7 +12,15 @@ export interface OptionLoadContext
 export type OptionLoad<TOption extends object> =
   Load<OptionLoadContext, readonly TOption[] | import('./results').CollectionResult<TOption>>
 
-export interface CollectionLoadContext<TQuery = Record<string, unknown>> extends LoadSignalContext {
+export interface CollectionQuery extends Record<string, unknown> {
+  page?: number
+  pageSize?: number
+  search?: string
+  sort?: string
+  order?: 'asc' | 'desc'
+}
+
+export interface CollectionLoadContext<TQuery = CollectionQuery> extends LoadSignalContext {
   query: TQuery
   searchParameters: Record<string, unknown>
 }

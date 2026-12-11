@@ -1,6 +1,5 @@
 export { default as Table } from './Table.vue'
 export { default as TreeTable } from './TreeTable.vue'
-export { default as TreeTableContent } from './TreeTableContent.vue'
 export { default as TableContent } from './TableContent.vue'
 export { default as Detail } from './Detail.vue'
 export { default as Form } from './Form.vue'

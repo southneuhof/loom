@@ -1,7 +1,7 @@
 export { defineResource } from './defineResource'
 export { isStandardRowOperation } from '../contracts/access'
 export type {
-  BoundResource,
+  Resource,
   ResourceBinding,
   ResourceCreateDeclaration,
   ResourceCustomCommand,
@@ -26,3 +26,6 @@ export { createResourceRuntime, useResourceRuntime } from '../adapters/resourceR
 export type { ResourceRuntime } from '../adapters/resourceRuntime'
 export { composeSourceGuards } from './sourceGuard'
 export type { SourceGuard } from './sourceGuard'
+
+export { useResource } from './useResource'
+export type { Source } from './source'

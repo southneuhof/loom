@@ -189,7 +189,7 @@ describe('TreeTable ownership and presentation', () => {
     await flush()
     view.all('thead th button')[0]!.click()
     await flush()
-    expect(updateQuery).toHaveBeenCalledWith(expect.objectContaining({ sort_by: 'name', sort: 'asc' }))
+    expect(updateQuery).toHaveBeenCalledWith(expect.objectContaining({ sort: 'name', order: 'asc' }))
     expect(visibleNames(view)).toEqual(['Zebra', 'Alpha'])
     view.unmount()
   })
@@ -201,7 +201,7 @@ describe('TreeTable ownership and presentation', () => {
       TreeTable,
       treeProps({
         load,
-        querySchema: z.object({ page: z.number(), limit: z.number(), search: z.string().optional() }),
+        querySchema: z.object({ page: z.number(), pageSize: z.number(), search: z.string().optional() }),
       }),
       { slots: { error: ({ error }) => h('p', `Query error: ${(error as Error).message}`) } }
     )

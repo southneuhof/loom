@@ -6,9 +6,10 @@ import type { CollectionLoadContext } from '../../../contracts/load'
 import type { QueryValues } from '../../../query/contracts'
 import type { BaseInputControlBindings } from '../../../forms/contracts'
 import type { CollectionResult } from '../../../contracts/results'
-import { normalizeQueryFilters, resourceOptionsKey, stableValue } from '../../../query/keys'
+import { resourceOptionsKey } from '../../../query/keys'
 import { useLoader } from '../../../query/loader'
-import { resourceLoaderIdentity, resourceLoaderParameters } from '../../../resources/sourceMetadata'
+import { sourceScope } from '../../../resources/source'
+import { useCollectionQuery } from '../../../query/collectionRequest'
 import type { LookupInputProps, LookupModelValue } from './lookupInput.types'
 import { hasOptionSelection, optionParametersKey, sameOptionKeys, useOptionSelection } from '../../inputs/useOptionSource'
 import { useFieldAttrs } from '../../inputs/useFieldAttrs'
@@ -21,7 +22,7 @@ import SearchBox from '../../inputs/SearchBox.vue'
 import Table from '../../core/Table.vue'
 import { instanceIdentity } from '../../core/useCoreData'
 
-defineOptions({ inheritAttrs: false })
+defineOptions({ inheritAttrs: false, loomForm: { context: true } })
 const props = withDefaults(defineProps<LookupInputProps<TRecord, TContext>>(), {
   searchParameters: () => ({}), pick: 'id', placeholder: 'Select',
 })
@@ -36,9 +37,8 @@ type Selection = readonly (TRecord | Identity)[]
 const committed = shallowRef<Selection>([])
 const staged = shallowRef<Selection>(committed.value)
 const hydrationError = ref<string>()
-const search = ref('')
 const dialogOpen = ref(false)
-const query = ref<QueryValues>({ page: 1, limit: 5 })
+const query = ref<QueryValues>({ page: 1, pageSize: 5 })
 const sourceRevision = ref(0)
 const owner = instanceIdentity('lookup')
 let detailController: AbortController | undefined
@@ -49,32 +49,33 @@ const identityOf = (value: TRecord | Identity, pick = props.pick): unknown => is
 const viewKey = computed(() => props.view ?? Object.keys(props.table.columns)[0] ?? props.pick)
 const viewValue = (record: TRecord) => Reflect.get(record, viewKey.value)
 const tableContext = computed(() => Object.hasOwn(props.table, 'context') ? props.table.context : props.context)
-const combinedSearchParameters = computed(() => ({ ...props.searchParameters, ...(search.value ? { search: search.value } : {}) }))
-const parameters = () => resourceLoaderParameters(props.load, combinedSearchParameters.value)
+const parameters = computed(() => sourceScope(props.source, props.searchParameters))
+const request = useCollectionQuery(query, () => props.source?.querySchema, dialogOpen)
 const source = useLoader<CollectionLoadContext, CollectionResult<TRecord>>({
-  key: computed(() => {
-    const identity = resourceLoaderIdentity(props.load)
-    const keys = { query: query.value, searchParameters: parameters() }
-    return identity ? resourceOptionsKey({ ...identity, ...keys, namespace: props.namespace ?? identity.operation })
-      : ['lookup-options', owner, props.namespace ?? null, sourceRevision.value, stableValue(normalizeQueryFilters(keys.query)), stableValue(normalizeQueryFilters(keys.searchParameters))]
+  key: computed(() => resourceOptionsKey({
+    resource: props.source?.key ?? owner, operation: props.source?.operation ?? String(sourceRevision.value),
+    namespace: props.source ? undefined : props.namespace, searchParameters: parameters.value, query: request.query.value,
+  })),
+  context: computed(() => ({ query: request.query.value ?? {}, searchParameters: parameters.value })),
+  load: computed(() => {
+    const read = props.source
+    return read ? context => read.load(context) : props.load
   }),
-  context: computed(() => ({ query: { ...query.value }, searchParameters: parameters() })),
-  load: computed(() => props.data ? undefined : props.load),
-  enabled: dialogOpen,
+  enabled: () => dialogOpen.value && request.query.value !== undefined,
 })
 const rows = computed(() => props.data ? [...props.data] : source.data.value?.data ?? [])
 const loadedMeta = computed(() => props.data ? undefined : source.data.value?.meta)
-const loadPending = source.loading
-const loadError = computed(() => source.error.value?.message)
+const loadPending = computed(() => request.pending.value || source.loading.value)
+const loadError = computed(() => (request.error.value ?? source.error.value)?.message)
 const retry = () => source.refresh().catch(() => undefined)
 watch([() => props.load, () => props.data !== undefined], () => { sourceRevision.value++ })
-watch(() => optionParametersKey(combinedSearchParameters.value), () => { query.value = { ...query.value, page: 1 } })
+watch(() => optionParametersKey(parameters.value), () => { query.value = { ...query.value, page: 1 } })
 
 function readContext() {
   const data = props.data
   return {
     static: data !== undefined, pick: props.pick, multi: props.multi,
-    keys: data ? data.map(pickValue) : [props.load, props.namespace, props.loadDetail, optionParametersKey(props.searchParameters)],
+    keys: data ? data.map(pickValue) : [props.source?.key, props.source?.operation, props.load, props.namespace, props.loadDetail, optionParametersKey(parameters.value)],
   }
 }
 function selection(value = model.value): Selection {
@@ -214,7 +215,8 @@ const displayValue = computed(() => {
             <DialogDescription>Choose a record from the list to fill this field.</DialogDescription>
           </DialogHeader>
           <div class="flex flex-col gap-4">
-            <SearchBox v-model="search" class="w-full" />
+            <SearchBox :model-value="String(query.search ?? '')" class="w-full"
+              @update:model-value="search => query = { ...query, page: 1, search: search || undefined }" />
             <p v-if="hydrationError" role="alert" class="text-sm text-error">{{ hydrationError }}</p>
             <LoadingState v-if="loadPending" label="Loading records…" />
             <div v-else-if="loadError" class="flex items-center gap-2 text-sm text-error">
@@ -228,7 +230,7 @@ const displayValue = computed(() => {
               </Chip>
             </div>
             <Table v-if="!loadPending && !loadError" v-bind="table" :context="tableContext" :data="rows" :meta="loadedMeta"
-              :query="query" :namespace="namespace" :search-parameters="combinedSearchParameters" :page-size-options="[5, 10]"
+              :query="query" :namespace="namespace" :page-size-options="[5, 10]"
               :default-page-size="5" pagination="always" @update:query="query = $event" @row-click="toggle">
               <template #row-prefix="{ record }">
                 <button

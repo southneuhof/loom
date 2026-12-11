@@ -625,8 +625,8 @@ describe('internal loader', () => {
           load: syllabusLoad,
         }),
         materials: useLoader({
-          key: collectionKey({ resource: materialResource, query: { page: 1, limit: 100 }, searchParameters: { categoryId, syllabusId } }),
-          context: { query: { page: 1, limit: 100 }, searchParameters: { categoryId, syllabusId } },
+          key: collectionKey({ resource: materialResource, query: { page: 1, pageSize: 100 }, searchParameters: { categoryId, syllabusId } }),
+          context: { query: { page: 1, pageSize: 100 }, searchParameters: { categoryId, syllabusId } },
           load: materialLoad,
         }),
         privateActionQuery: useLoader({

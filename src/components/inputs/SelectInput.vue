@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
+import type { OptionReadSource } from './useOptionSource'
 import type { OptionLoad } from '../../contracts/load'
 import type { QueryNamespace } from '../../query/contracts'
 import { hasOptionSelection, sameOptionKeys, sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
@@ -27,6 +28,7 @@ const props = defineProps({
   placeholder: String,
   data: Array as PropType<readonly Option[]>,
   load: Function as PropType<OptionLoad<Option>>,
+  source: Object as PropType<OptionReadSource<Option>>,
   resource: String,
   namespace: String as PropType<QueryNamespace>,
   searchParameters: { type: Object as PropType<Record<string, unknown>>, default: () => ({}) },

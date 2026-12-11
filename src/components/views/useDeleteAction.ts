@@ -9,7 +9,6 @@ type Outcome = { error?: Readonly<SubmitError>; refreshing?: boolean }
 const refreshWarning = 'Changes saved. Could not refresh the data.'
 
 export function useDeleteAction<TRecord extends object>(options: {
-  view: 'list' | 'detail'
   scope: readonly (() => unknown)[]
   key: (record: TRecord) => string | undefined
   action: () => ((record: TRecord) => Promise<unknown>) | undefined
@@ -19,11 +18,9 @@ export function useDeleteAction<TRecord extends object>(options: {
   const outcomes = shallowReactive(new Map<string, Outcome>())
   const openKey = ref<string>()
   const revision = ref(0)
-  const detail = options.view === 'detail'
   watch(options.scope, () => {
     revision.value++
     openKey.value = undefined
-    if (detail) outcomes.clear()
   }, { flush: 'sync' })
   onBeforeUnmount(() => { revision.value++; outcomes.clear() })
 
@@ -57,27 +54,18 @@ export function useDeleteAction<TRecord extends object>(options: {
   async function run(record: TRecord) {
     const key = options.key(record)
     const action = options.action()
-    if (key === undefined || !action) throw new Error(`${detail ? 'DetailView' : 'ListView'} has no delete action.`)
+    if (key === undefined || !action) throw new Error('No delete action is available.')
     const existing = outcomes.get(key)
     if (existing) throw existing.error ?? new Error('A delete request is already in progress.')
-    const version = revision.value
     const pending = {}
     const owns = () => outcomes.get(key) === pending
-    const current = () => revision.value === version && (detail || options.action() === action)
-    const stale = () => new Error(`Delete completed after the ${options.view} changed.`)
     outcomes.set(key, pending)
     try {
-      let result: unknown
-      try {
-        result = await action(record)
-      } catch (cause) {
-        if (!owns()) throw stale()
-        const error = normalizeWriteError(cause, data.normalizeError)
-        if (error.postWrite) outcomes.set(key, { error })
-        throw current() ? error : stale()
-      }
-      if (detail || (owns() && current())) return result
-      throw stale()
+      return await action(record)
+    } catch (cause) {
+      const error = normalizeWriteError(cause, data.normalizeError)
+      if (owns() && error.postWrite) outcomes.set(key, { error })
+      throw error
     } finally {
       if (owns()) outcomes.delete(key)
     }
@@ -91,7 +79,7 @@ export function useDeleteAction<TRecord extends object>(options: {
     const action = options.action()
     if (key === undefined || openKey.value !== key || !action || outcomes.has(key)) return false
     const version = revision.value
-    const current = () => version === revision.value && (detail || options.action() === action)
+    const current = () => version === revision.value && options.action() === action
     try {
       await run(record)
     } catch (cause) {

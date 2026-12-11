@@ -5,8 +5,8 @@ import type { QueryValues } from '../../query/contracts'
 import { coerceQueryValues, useLoader, useNamespacedQuery } from '../../query'
 import { collectionKey } from '../../query/keys'
 import { instanceIdentity } from './useCoreData'
-import { resourceLoaderOwner, resourceLoaderParameters } from '../../resources/sourceMetadata'
-import { createSchemaRuntime } from '../../schemas/schemaRuntime'
+import { sourceScope } from '../../resources/source'
+import { useCollectionQuery } from '../../query/collectionRequest'
 
 export interface UseCollectionOptions {
   onUpdateQuery?: (query: QueryValues) => void
@@ -26,20 +26,16 @@ export interface CollectionReader<TRecord extends object, TQuery extends object>
   resetQuery: () => void
 }
 
-function queryError(issues: readonly { path: readonly (string | number)[] }[]): Error {
-  return new Error(`[loom][SURFACE_OPTION_INVALID] Collection query does not match querySchema at "${issues[0]?.path.join('.') || '$'}".`)
-}
-
 export function useCollection<TRecord extends object, TQuery extends object>(
   sourceGetter: () => CollectionSourceOptions<TRecord, TQuery>,
   options: UseCollectionOptions = {},
 ): CollectionReader<TRecord, TQuery> {
   const source = computed(sourceGetter)
-  const defaults = computed<QueryValues>(() => ({ page: 1, limit: source.value.defaultPageSize ?? 10 }))
+  const defaults = computed<QueryValues>(() => ({ page: 1, pageSize: source.value.defaultPageSize ?? 10 }))
   const controlled = () => source.value.query !== undefined
   const fallbackOwner = instanceIdentity('collection')
-  const owner = computed(() => resourceLoaderOwner(source.value.load, source.value.resource, source.value.namespace ?? fallbackOwner))
-  const searchParameters = computed(() => resourceLoaderParameters(source.value.load, source.value.searchParameters))
+  const owner = computed(() => source.value.source?.key ?? source.value.resource ?? source.value.namespace ?? fallbackOwner)
+  const searchParameters = computed(() => sourceScope(source.value.source, source.value.searchParameters))
   const namespace = () => source.value.namespace
   const queryState = useNamespacedQuery({ namespace: () => namespace() ?? 'collection', defaults })
   const queryValues = computed(() => controlled()
@@ -58,32 +54,32 @@ export function useCollection<TRecord extends object, TQuery extends object>(
   const effectiveQuery = computed<QueryValues>(() => {
     const values = queryValues.value
     if (!source.value.reorderable) return values
-    const { page: _page, limit: _limit, sort_by: _sortBy, sort: _sort, ...filters } = values
+    const { page: _page, pageSize: _pageSize, sort: _sort, order: _order, ...filters } = values
     return filters
   })
+  const querySchema = () => source.value.source?.querySchema ?? source.value.querySchema
+  const request = useCollectionQuery(effectiveQuery, querySchema, () => source.value.data === undefined)
   const load = computed(() => {
-    const { load, querySchema, sourceGuard } = source.value
-    if (!load) return undefined
-    const runtime = querySchema && createSchemaRuntime(querySchema)
+    const { source: read, load, sourceGuard } = source.value
+    if (!read && !load) return undefined
     return async (context: CollectionLoadContext<TQuery>) => {
-      if (runtime) {
-        const parsed = await runtime.parseAsync(context.query)
-        if (!parsed.success) throw queryError(parsed.issues)
-        const { page, limit } = context.query as QueryValues
-        context = { ...context, query: { ...(page !== undefined && { page }), ...(limit !== undefined && { limit }), ...parsed.data } as TQuery }
-      }
       sourceGuard?.beforeLoad(context)
-      const result = await load(context)
+      const result = await (read ? read.load(context) : load!(context))
       for (const record of result.data) sourceGuard?.record(record)
       return result
     }
   })
-  const context = computed(() => ({ query: effectiveQuery.value as TQuery, searchParameters: searchParameters.value }))
+  const context = computed(() => ({ query: request.query.value ?? effectiveQuery.value as TQuery, searchParameters: searchParameters.value }))
   const loaded = useLoader<CollectionLoadContext<TQuery>, CollectionResult<TRecord>>({
-    key: computed(() => collectionKey({ resource: owner.value, namespace: namespace(), ...context.value, query: effectiveQuery.value })),
-    context, load,
+    key: computed(() => collectionKey({
+      resource: owner.value, operation: source.value.source?.operation, namespace: source.value.source ? undefined : namespace(),
+      searchParameters: searchParameters.value, query: request.query.value as QueryValues | undefined,
+    })),
+    context, load, enabled: () => request.query.value !== undefined,
     data: computed(() => source.value.data && { data: source.value.data, meta: source.value.meta }),
   })
+  const loading = computed(() => request.pending.value || loaded.loading.value)
+  const error = computed(() => request.error.value ?? loaded.error.value)
   const records = computed(() => {
     const records = loaded.data.value?.data ?? []
     if (source.value.data !== undefined) {
@@ -102,11 +98,11 @@ export function useCollection<TRecord extends object, TQuery extends object>(
     records,
     meta: computed(() => loaded.data.value?.meta),
     context: computed(() => loaded.data.value?.context),
-    loading: loaded.loading,
-    error: loaded.error,
-    empty: computed(() => !loaded.loading.value && !loaded.error.value && !records.value.length),
+    loading,
+    error,
+    empty: computed(() => !loading.value && !error.value && !records.value.length),
     query: queryValues as Ref<TQuery>,
-    refresh: loaded.refresh,
+    refresh: async () => { if (source.value.data === undefined && request.query.value !== undefined) await loaded.refresh() },
     updateQuery: patch => publishQuery({ ...queryValues.value, ...patch }),
     replaceQuery: values => publishQuery(coerceQueryValues(values, defaults.value)),
     resetQuery: () => publishQuery(defaults.value),
@@ -116,9 +112,9 @@ export function useCollection<TRecord extends object, TQuery extends object>(
 export function collectionContent<TRecord extends object, TQuery extends object, TProps extends CollectionSourceOptions<TRecord, TQuery>>(
   props: TProps, reader: CollectionReader<TRecord, TQuery>,
 ) {
-  const { data, load, sourceGuard, resource, searchParameters, ...presentation } = props
+  const { data, load, source, sourceGuard, resource, searchParameters, ...presentation } = props
   return {
-    ...presentation, records: reader.records.value, resultContext: reader.context.value, meta: reader.meta.value,
+    ...presentation, querySchema: source?.querySchema ?? presentation.querySchema, records: reader.records.value, resultContext: reader.context.value, meta: reader.meta.value,
     loading: reader.loading.value, error: reader.error.value, empty: reader.empty.value, query: reader.query.value,
     refresh: reader.refresh, updateQuery: reader.updateQuery,
   }

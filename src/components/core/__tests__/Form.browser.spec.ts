@@ -12,6 +12,7 @@ import { defineForm } from '../../../forms/defineForm'
 import { defineResource } from '../../../resources/defineResource'
 import { defineTable } from '../../../tables/defineTable'
 import Form from '../Form.vue'
+import FormView from '../../views/FormView.vue'
 import TextInput from '../../inputs/TextInput.vue'
 import './browser.css'
 
@@ -103,7 +104,8 @@ describe('Form control contracts in the browser', () => {
       identity: (record: { id: string }) => record.id,
       create: {
         permission: null,
-        form: defineForm({
+        load,
+        ...defineForm({
           schema,
           fields: {
             name: ({ context }: FormFieldContext<CreateInput, WorkspaceContext>) => ({
@@ -115,11 +117,9 @@ describe('Form control contracts in the browser', () => {
         }),
       },
     })
-    const host = mountFormBrowser((runtime) => h(Form, resource.bind(runtime).create({
-      context: { workspaceId: 'Workspace North' },
-      searchParameters: { invitation: 'from invitation' },
-      load,
-    }).form))
+    const host = mountFormBrowser(() => h(FormView, {
+      resource, mode: 'create', context: { workspaceId: 'Workspace North' }, scope: { invitation: 'from invitation' },
+    }))
 
     await vi.waitFor(async () => {
       await settle()

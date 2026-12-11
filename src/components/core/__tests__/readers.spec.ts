@@ -3,8 +3,6 @@ import { computed, defineComponent, h, shallowRef, type ComponentPropsOptions, t
 import { z } from 'zod/v4'
 import type { CollectionSourceOptions, DetailProps } from '../contracts'
 import type { CollectionResult } from '../../../contracts'
-import { createResourceRuntime } from '../../../adapters/resourceRuntime'
-import { defineResource } from '../../../resources/defineResource'
 import { mountCore, flush, deferred } from './harness'
 import { useCollection, type CollectionReader } from '../useCollection'
 import { useRecord, type RecordReader } from '../useRecord'
@@ -86,21 +84,11 @@ describe('shared resource readers', () => {
   it('accepts equivalent bound composite identities with reordered keys', async () => {
     const compositeSchema = z.object({ id: z.object({ left: z.number(), right: z.number() }), name: z.string() })
     const boundId = { left: 1, right: 2 }
-    const resource = defineResource({
-      key: 'pairs',
-      identity: (record: { id: typeof boundId }) => record.id,
-      detail: {
-        permission: null,
-        detail: ({ id }) => ({
-          schema: compositeSchema,
-          fields: { name: {} },
-          load: async () => ({ id, name: 'Composite' }),
-        }),
-      },
-    })
     const source: DetailProps<{ id: typeof boundId; name: string }> = {
-      ...resource.bind(createResourceRuntime()).detail({ id: boundId }).detail,
+      schema: compositeSchema,
+      fields: { name: {} },
       id: { right: 2, left: 1 },
+      source: { key: 'pairs', operation: 'detail', load: async () => ({ id: boundId, name: 'Composite' }) },
     }
     const view = mountReader(() => {
       const reader = useRecord(() => source)
@@ -196,7 +184,7 @@ describe('shared resource readers', () => {
     await flush()
     expect(view.text()).toContain('Current')
     expect(calls).toHaveLength(1)
-    expect(calls[0]).toMatchObject({ status: 'active', page: 1, limit: 10 })
+    expect(calls[0]).toMatchObject({ status: 'active', page: 1, pageSize: 10 })
     expect(reader?.context.value).toEqual({ source: 'shared-reader' })
 
     reader!.updateQuery({ status: 'invalid' })

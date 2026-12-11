@@ -1,6 +1,11 @@
-import { defineAsyncComponent, type Component } from 'vue'
+import { defineAsyncComponent, type AsyncComponentLoader, type Component } from 'vue'
+import type { FormRendererCapabilities } from './registry'
 import FileInput from '../components/inputs/FileInput.vue'
 import TextInput from '../components/inputs/TextInput.vue'
+
+function formRenderer(load: AsyncComponentLoader, loomForm: FormRendererCapabilities) {
+  return Object.assign(defineAsyncComponent(load), { loomForm })
+}
 
 export const builtInFormRenderers = {
   text: TextInput,
@@ -18,7 +23,7 @@ export const builtInFormRenderers = {
   file: FileInput,
   image: defineAsyncComponent(() => import('../components/inputs/ImageInput.vue')),
   tag: defineAsyncComponent(() => import('../components/inputs/TagInput.vue')),
-  lookup: defineAsyncComponent(() => import('../components/composites/form-inputs/LookupInput.vue')),
-  table: defineAsyncComponent<Component>(() => import('../components/composites/form-inputs/TableInput.vue')),
+  lookup: formRenderer(() => import('../components/composites/form-inputs/LookupInput.vue'), { context: true }),
+  table: formRenderer(() => import('../components/composites/form-inputs/TableInput.vue'), { field: true, context: true }),
   separator: defineAsyncComponent(() => import('../components/composites/form-inputs/FormSeparator.vue')),
 } satisfies Record<string, Component>

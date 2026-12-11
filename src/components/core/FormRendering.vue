@@ -1,11 +1,11 @@
 <script setup lang="ts" generic="TInput extends object, TKeys extends string">
-import { computed, provide } from 'vue'
+import { computed, provide, toRaw } from 'vue'
 import type { FormInputSlotProps, FormSection, BaseInputControlBindings } from '../../forms/contracts'
 import { groupSections } from '../../display/sections'
 import type { RuntimeField } from '../../forms/behavior'
 import { formArrayContextKey } from '../../forms/draft'
 import type { useFormDraft } from '../../forms/useFormDraft'
-import { useRendererRegistry } from '../../renderers/registry'
+import { rendererCapabilities, useRendererRegistry } from '../../renderers/registry'
 import BaseInput from '../inputs/BaseInput.vue'
 
 const rendering = defineProps<{
@@ -34,11 +34,13 @@ function fieldBindings(field: RuntimeField<TInput, TKeys>) {
 }
 
 function rendererProps(field: RuntimeField<TInput, TKeys>): Readonly<Record<string, unknown>> {
-  const base = { ...field.props, label: field.label }
-  if (field.renderer === 'table') return { ...base, field: field.key, context: field.props.context ?? rendering.context }
-  if (field.renderer !== 'lookup') return base
-  if (Object.hasOwn(field.props, 'context') || rendering.context === undefined) return base
-  return { ...base, context: rendering.context }
+  const component = typeof field.renderer === 'string' ? renderers.require(field.renderer) : field.renderer
+  const capabilities = rendererCapabilities(toRaw(component))
+  return {
+    ...field.props, label: field.label,
+    ...(capabilities?.field && { field: field.key }),
+    ...(capabilities?.context && !Object.hasOwn(field.props, 'context') && { context: rendering.context }),
+  }
 }
 
 function slotBindings(field: RuntimeField<TInput, TKeys>) {

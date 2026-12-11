@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
 import { toast } from 'vue-sonner'
 import CheckboxGroupInput from '../CheckboxGroupInput.vue'
 import RadioGroupInput from '../RadioGroupInput.vue'
 import SelectInput from '../SelectInput.vue'
 import type { SelectModelValue } from '../selectInput.types'
-import { createResourceRuntime, defineResource, type CollectionLoadContext, type CollectionResult } from '../../..'
+import { defineResource, useResource, type CollectionLoadContext, type CollectionResult } from '../../..'
 import { mountInput } from './harness'
 import { createFrameworkQueryClient } from '../../../query'
 
@@ -43,24 +42,11 @@ describe('explicit option sources', () => {
       data: [{ id: 1, name: 'A' }],
       meta: { total: 1, totalPage: 1 },
     }))
-    const resource = defineResource({
-      key: 'test-options',
-      identity: (record: Option) => record.id,
-      list: {
-        permission: null,
-        table: {
-          schema: z.object({ id: z.number(), name: z.string() }),
-          columns: { name: {} },
-          load,
-        },
-      },
-    })
-    const list = resource.bind(createResourceRuntime()).list()
     const searchParameters = { active: true }
     const mounted = mountInput(CheckboxGroupInput, {
       model: [],
       props: {
-        load: list.table.load,
+        source: { key: 'test-options', operation: 'list', load },
         searchParameters,
       },
     })
@@ -271,36 +257,14 @@ describe('explicit option sources', () => {
       data: [{ id: 'standalone', name: 'Standalone' }],
       meta: { total: 1, page: 1, pageSize: 10 },
     }))
-    const roles = defineResource({
-      key: 'roles-option-cache',
-      identity: (record: Option) => record.id,
-      list: {
-        permission: null,
-        table: {
-          schema: z.object({ id: z.string(), name: z.string() }),
-          columns: { name: {} },
-          load: rolesLoad,
-        },
-      },
-    })
-    const teams = defineResource({
-      key: 'teams-option-cache',
-      identity: (record: Option) => record.id,
-      list: {
-        permission: null,
-        table: {
-          schema: z.object({ id: z.string(), name: z.string() }),
-          columns: { name: {} },
-          load: teamsLoad,
-        },
-      },
-    })
+    const roles = defineResource({ key: 'roles-option-cache', identity: (record: Option) => record.id })
+    const rolesSource = { key: roles.key, operation: 'list', load: rolesLoad }
+    const teamsSource = { key: 'teams-option-cache', operation: 'list', load: teamsLoad }
     const queryClient = createFrameworkQueryClient({ retry: 0, staleTime: Infinity })
-    const runtime = createResourceRuntime({ queryClient })
     const rolesInput = mountInput(SelectInput, {
       model: 'selected',
       props: {
-        load: roles.bind(runtime).list().table.load,
+        source: rolesSource,
         searchable: false,
       },
       queryClient,
@@ -308,7 +272,7 @@ describe('explicit option sources', () => {
     const teamsInput = mountInput(SelectInput, {
       model: 'team',
       props: {
-        load: teams.bind(runtime).list().table.load,
+        source: teamsSource,
         searchable: false,
       },
       queryClient,
@@ -334,7 +298,7 @@ describe('explicit option sources', () => {
     })
 
     roleOptions = [{ id: 'selected', name: 'Administrator' }]
-    await roles.bind(runtime).invalidate()
+    await rolesInput.app.runWithContext(() => useResource(roles)).invalidate()
     await vi.waitFor(() => expect(rolesLoad).toHaveBeenCalledTimes(2))
     await rolesInput.flush()
 
@@ -349,12 +313,12 @@ describe('explicit option sources', () => {
 
     rolesInput.cleanup()
     roleOptions = [{ id: 'selected', name: 'Senior administrator' }]
-    await roles.bind(runtime).invalidate({ id: 'selected' })
+    await teamsInput.app.runWithContext(() => useResource(roles)).invalidate('selected')
 
     const remountedRolesInput = mountInput(SelectInput, {
       model: 'selected',
       props: {
-        load: roles.bind(runtime).list().table.load,
+        source: rolesSource,
         searchable: false,
       },
       queryClient,

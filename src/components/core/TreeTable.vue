@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { TreeTableProps, TableSlots, TreeTableEvents, TreeRowScope } from './contracts'
 import type { ResolvedDisplayField } from '../../display/resolveDisplay'
 import { collectionContent, useCollection } from './useCollection'
-import TreeTableContent from './TreeTableContent.vue'
+import TableContent from './TableContent.vue'
 
 const props = defineProps<TreeTableProps<TRecord, TQuery, TContext>>()
 const emit = defineEmits<TreeTableEvents<TRecord>>()
@@ -11,7 +11,11 @@ const slots = defineSlots<TableSlots<TRecord, TQuery, TreeRowScope<TRecord>, Res
 const collection = useCollection<TRecord, TQuery>(() => props, {
   onUpdateQuery: value => emit('update:query', value),
 })
-const content = computed(() => collectionContent(props, collection))
+const content = computed(() => {
+  const { rowKey, children, treeColumn, expandedKeys, defaultExpandedKeys, subtreeFooterRows, ...table } = props
+  return { ...collectionContent(table, collection), pagination: props.pagination ?? false,
+    tree: { rowKey, children, treeColumn, expandedKeys, defaultExpandedKeys, subtreeFooterRows } }
+})
 const contentRef = ref<{ expandAll: () => void; collapseAll: () => void; reveal: (keys: readonly string[]) => void }>()
 
 defineExpose({
@@ -27,7 +31,7 @@ defineExpose({
 </script>
 
 <template>
-  <TreeTableContent
+  <TableContent
     ref="contentRef"
     v-bind="content"
     @update:expanded-keys="emit('update:expandedKeys', $event)"
@@ -40,5 +44,5 @@ defineExpose({
     <template v-for="name in Object.keys(slots)" :key="name" #[name]="scope">
       <slot :name="name" v-bind="scope ?? {}" />
     </template>
-  </TreeTableContent>
+  </TableContent>
 </template>

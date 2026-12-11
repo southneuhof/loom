@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { z } from 'zod'
-import TreeTableContent from '../TreeTableContent.vue'
+import TableContent from '../TableContent.vue'
 import { flush, mountCore } from './harness'
 
 type Node = { id: string; name: string; children: Node[] }
@@ -19,18 +19,20 @@ const contentProps = {
   loading: false,
   empty: false,
   query: {},
-  rowKey: 'id',
-  children: (record: Node) => record.children,
-  treeColumn: 'name',
+  tree: {
+    rowKey: 'id',
+    children: (record: Node) => record.children,
+    treeColumn: 'name',
+  },
   pagination: false,
 }
 
-describe('TreeTableContent', () => {
+describe('TableContent', () => {
   it('renders the loaded tree through the shared table and exposes local expansion commands', async () => {
     const emitted: string[][] = []
     const refresh = vi.fn()
     const updateQuery = vi.fn()
-    const view = mountCore(TreeTableContent, {
+    const view = mountCore(TableContent, {
       ...contentProps,
       refresh,
       updateQuery,
@@ -62,7 +64,7 @@ describe('TreeTableContent', () => {
   })
 
   it('spans all rendered columns for a full-width footer on a loaded tree', async () => {
-    const view = mountCore(TreeTableContent, {
+    const view = mountCore(TableContent, {
       ...contentProps,
       footerRows: [{ key: 'total', fullWidth: { text: 'Tree total' } }],
     }, {
@@ -81,7 +83,7 @@ describe('TreeTableContent', () => {
 
   it('forwards collection loading and error states to the existing content slots', async () => {
     const loading = mountCore(
-      TreeTableContent,
+      TableContent,
       { ...contentProps, loading: true },
       {
         slots: { loading: () => h('p', 'Tree loading') },
@@ -91,7 +93,7 @@ describe('TreeTableContent', () => {
     loading.unmount()
 
     const error = mountCore(
-      TreeTableContent,
+      TableContent,
       {
         ...contentProps,
         records: [],
@@ -109,7 +111,7 @@ describe('TreeTableContent', () => {
   })
 
   it('keeps ordinary cell content inside the owned disclosure and label structure', async () => {
-    const view = mountCore(TreeTableContent, contentProps, {
+    const view = mountCore(TableContent, contentProps, {
       slots: {
         'cell:name': ({ value }) => h('span', { class: 'custom-label' }, `Name: ${String(value)}`),
       },

@@ -1,8 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { configureParser, resetParserConfigForTests } from '@southneuhof/utilities/parse'
+import { describe, expect, it } from 'vitest'
+import { createDisplayFormatters } from '../formatters'
 import { resolveDisplayFields, resolveDisplayValue } from '../resolveDisplay'
 
-afterEach(resetParserConfigForTests)
 
 describe('display resolution', () => {
   it('resolves entry and dictionary labels in ordered field maps', () => {
@@ -53,8 +52,8 @@ describe('display resolution', () => {
   })
 
   it('uses configured app formatters and rejects unknown formatter keys', () => {
-    configureParser({ formatters: { statusCaption: (value) => `Status: ${String(value)}` } })
-    const fields = resolveDisplayFields({
+    const formatters = createDisplayFormatters({ formatters: { statusCaption: (value) => `Status: ${String(value)}` } })
+    const fields = resolveDisplayFields({ formatters,
       surface: 'table',
       entries: { status: { format: 'statusCaption' } },
     })
@@ -86,15 +85,15 @@ describe('display resolution', () => {
   })
 
   it('accepts structured values only when formatting produces text or a renderer handles them', () => {
-    configureParser({
+    const formatters = createDisplayFormatters({
       formatters: {
         assetText: (value) => JSON.stringify(value),
         assetIdentity: (value) => value,
       },
     })
     const asset = { url: '/file.png' }
-    const textField = resolveDisplayFields({ surface: 'detail', entries: { asset: { format: 'assetText' } } })[0]!
-    const identityField = resolveDisplayFields({ surface: 'detail', entries: { asset: { format: 'assetIdentity' } } })[0]!
+    const textField = resolveDisplayFields({ formatters, surface: 'detail', entries: { asset: { format: 'assetText' } } })[0]!
+    const identityField = resolveDisplayFields({ formatters, surface: 'detail', entries: { asset: { format: 'assetIdentity' } } })[0]!
     const rendererField = resolveDisplayFields({ surface: 'detail', entries: { asset: { renderer: 'assetPreview' } } })[0]!
 
     expect(resolveDisplayValue({ asset }, textField)).toBe('{"url":"/file.png"}')
@@ -109,14 +108,14 @@ describe('display resolution', () => {
       surface: 'table',
       entries: { displayName: { read: (record: { name: string }) => record.name, sortable: true, sortKey: 'name' } },
       recordKeys: ['name'],
-      queryKeys: ['sort_by'],
+      queryKeys: ['sort'],
     })).not.toThrow()
 
     expect(() => resolveDisplayFields({
       surface: 'table',
       entries: { displayName: { read: (record: { name: string }) => record.name, sortable: true, sortKey: 'name' } },
       recordKeys: ['name'],
-      queryKeys: ['sort_by'],
+      queryKeys: ['sort'],
       querySortKeys: ['status'],
     })).toThrow('[loom][SURFACE_OPTION_INVALID] Table column "displayName" member "sortKey" must be a key in the bound query schema.')
 
@@ -125,6 +124,6 @@ describe('display resolution', () => {
       entries: { displayName: { read: (record: { name: string }) => record.name, sortable: true, sortKey: 'name' } },
       recordKeys: ['name'],
       queryKeys: ['page'],
-    })).toThrow('[loom][SURFACE_OPTION_INVALID] Table column "displayName" member "sortKey" must be a bound query schema with a sort_by key.')
+    })).toThrow('[loom][SURFACE_OPTION_INVALID] Table column "displayName" member "sortKey" must be a bound query schema with a sort key.')
   })
 })

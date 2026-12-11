@@ -3,12 +3,12 @@ import { createApp, defineComponent, h, nextTick, ref, type App, type PropType }
 import { z } from 'zod/v4'
 import LookupInput from '../form-inputs/LookupInput.vue'
 import { defineTable } from '../../../tables/defineTable'
+import type { Source } from '../../../resources/source'
 import type { CollectionLoadContext, CollectionMeta, CollectionResult, Load, RecordIdentity, RecordLoadContext } from '../../../contracts'
 import { deferred } from '../../core/__tests__/harness'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
-import { createResourceRuntime } from '../../../adapters/resourceRuntime'
-import { defineResource } from '../../../resources/defineResource'
+import { defineResource, useResource } from '../../../resources'
 
 vi.mock('../../core/Table.vue', async () => {
   const { defineComponent, h } = await import('vue')
@@ -54,6 +54,7 @@ function mountLookup(mountOptions: {
   namespace?: string
   queryClient?: ReturnType<typeof createFrameworkQueryClient>
   loadDetail?: Load<RecordLoadContext & { id: RecordIdentity }, Option>
+  source?: Source<CollectionLoadContext, CollectionResult<Option>>
   load?: Load<CollectionLoadContext, CollectionResult<Option>>
   searchParameters?: Record<string, unknown>
   placeholder?: string
@@ -67,7 +68,7 @@ function mountLookup(mountOptions: {
   const app = createApp(defineComponent({
     setup: () => () => h(LookupInput, {
       table,
-      ...(mountOptions.load ? { load: mountOptions.load } : { data: options }),
+      ...(mountOptions.source ? { source: mountOptions.source } : mountOptions.load ? { load: mountOptions.load } : { data: options }),
       searchParameters: searchParameters.value,
       namespace: mountOptions.namespace,
       pick: 'id',
@@ -87,7 +88,7 @@ function mountLookup(mountOptions: {
   if (!mountOptions.closed) trigger?.click()
   const content = () => document.getElementById(trigger?.getAttribute('aria-controls') ?? '')
   return {
-    host,
+    host, app,
     open: () => trigger?.click(),
     model,
     setSearchParameters: (value: Record<string, unknown>) => { searchParameters.value = value },
@@ -111,28 +112,26 @@ afterEach(() => {
 })
 
 describe('LookupInput selection labels', () => {
-  it('shares resource reads, isolates namespaces and actions, and refreshes through the resource owner', async () => {
+  it('shares resource reads, isolates scopes and actions, and refreshes through the resource owner', async () => {
     let name = 'Before'
     const load = vi.fn(async () => ({ data: [{ id: 'one', name }] }))
     const otherLoad = vi.fn(async () => ({ data: [{ id: 'other', name: 'Other action' }] }))
-    const definition = {
-      key: 'lookup-sharing',
-      actions: { dataset: load, other: otherLoad },
-    }
-    const resource = defineResource(definition)
+    const resource = defineResource({ key: 'lookup-sharing', identity: (record: Option) => record.id })
+    const dataset = { key: resource.key, operation: 'dataset', load }
+    const otherAction = { key: resource.key, operation: 'other', load: otherLoad }
     const queryClient = createFrameworkQueryClient({ retry: 0, staleTime: Infinity })
-    const first = mountLookup({ model: null, load: resource.actions.dataset, queryClient })
-    const second = mountLookup({ model: null, load: resource.actions.dataset, queryClient })
+    const first = mountLookup({ model: null, source: dataset, queryClient })
+    const second = mountLookup({ model: null, source: dataset, queryClient })
     const isolated = mountLookup({
       model: null,
-      load: resource.actions.dataset,
-      namespace: 'isolated',
+      source: dataset,
+      searchParameters: { tenant: 'isolated' },
       queryClient,
     })
     const other = mountLookup({
       model: null,
-      load: resource.actions.other,
-      namespace: 'isolated',
+      source: otherAction,
+      searchParameters: { tenant: 'isolated' },
       queryClient,
     })
 
@@ -146,8 +145,7 @@ describe('LookupInput selection labels', () => {
     expect(otherLoad).toHaveBeenCalledOnce()
 
     name = 'After'
-    definition.key = 'changed-owner'
-    await resource.bind(createResourceRuntime({ queryClient })).invalidate()
+    await first.app.runWithContext(() => useResource(resource)).invalidate()
     await vi.waitFor(() => {
       expect(first.row(0).textContent).toBe('After')
       expect(second.row(0).textContent).toBe('After')
@@ -166,7 +164,7 @@ describe('LookupInput selection labels', () => {
     await vi.waitFor(() => expect(view.row(0)?.textContent).toBe('Option one'))
     expect(load).toHaveBeenCalledOnce()
     expect(load).toHaveBeenCalledWith({
-      query: { page: 1, limit: 5 },
+      query: { page: 1, pageSize: 5 },
       searchParameters: { parentId: 'parent' },
       signal: expect.any(AbortSignal),
     })

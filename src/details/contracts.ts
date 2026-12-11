@@ -36,7 +36,7 @@ export interface DetailDefinition<
   TFields extends Readonly<Record<string, unknown>> = Readonly<Record<string, DetailFieldEntry<TRecord>>>,
   TContext extends object = Readonly<Record<string, unknown>>,
 > {
-  readonly schema: RawSchema<object, TRecord>
+  readonly schema?: RawSchema<object, TRecord>
   readonly fields: TFields
   readonly sections?: readonly DetailSection<Extract<keyof TFields, string>>[]
   readonly labels?: LabelDictionary

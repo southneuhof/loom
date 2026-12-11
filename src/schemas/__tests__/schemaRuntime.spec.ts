@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z as z4 } from 'zod/v4'
-import { createSchemaRuntime, schemaOutputKeys, schemaSortByValues } from '../schemaRuntime'
+import { createSchemaRuntime, schemaOutputKeys, schemaSortValues } from '../schemaRuntime'
 
 describe('schema runtime', () => {
   it('discovers ordered input keys and required keys', () => {
@@ -15,6 +15,16 @@ describe('schema runtime', () => {
 
     expect(runtime.inputKeys).toEqual(['requiredAmount', 'optionalAmount', 'defaultAmount', 'prefaultAmount', 'caughtAmount'])
     expect([...runtime.requiredKeys]).toEqual(['requiredAmount'])
+  })
+
+  it('requires an optional field wrapped in nonoptional', async () => {
+    const runtime = createSchemaRuntime(z4.object({
+      name: z4.string().optional().nonoptional(),
+      note: z4.string().optional(),
+    }))
+    expect([...runtime.requiredKeys]).toEqual(['name'])
+    await expect(runtime.parseAsync({})).resolves.toMatchObject({ success: false, issues: [{ path: ['name'] }] })
+    await expect(runtime.parseAsync({ name: 'Ada' })).resolves.toMatchObject({ success: true })
   })
 
   it('infers optionality through field-level preprocess schemas', () => {
@@ -104,13 +114,13 @@ describe('schema runtime', () => {
   it('reads finite sort choices without running transforms', () => {
     let transformCalls = 0
     const schema4 = z4.object({
-      sort_by: z4.enum(['name', 'createdAt']).transform((value) => {
+      sort: z4.enum(['name', 'createdAt']).transform((value) => {
         transformCalls += 1
         return value
       }),
     })
 
-    expect(schemaSortByValues(schema4)).toEqual(['name', 'createdAt'])
+    expect(schemaSortValues(schema4)).toEqual(['name', 'createdAt'])
     expect(transformCalls).toBe(0)
   })
 
@@ -119,6 +129,6 @@ describe('schema runtime', () => {
   })
 
   it('returns no finite sort choices for an unbounded sort field', () => {
-    expect(schemaSortByValues(z4.object({ sort_by: z4.string() }))).toBeUndefined()
+    expect(schemaSortValues(z4.object({ sort: z4.string() }))).toBeUndefined()
   })
 })
