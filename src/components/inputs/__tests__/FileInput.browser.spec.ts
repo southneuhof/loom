@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { FormFields } from '../../../forms/contracts'
 import Form from '../../core/Form.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import type { AssetAdapter, AssetValue } from '../../../assets/contracts'
 
 type Asset = {

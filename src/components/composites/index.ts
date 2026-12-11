@@ -1,8 +1,0 @@
-export { default as ConfirmationDialog } from './ConfirmationDialog.vue'
-export type { ConfirmationDialogActions } from './ConfirmationDialog.vue'
-export { default as DialogForm } from './DialogForm.vue'
-export { default as IframePreviewDialog } from './IframePreviewDialog.vue'
-export { default as ViewTabs } from './ViewTabs.vue'
-export type { ViewTabsItem, RoutedTabItem, ViewTabsProps } from './viewTabs'
-export { default as LookupInput } from './form-inputs/LookupInput.vue'
-export { default as TableInput } from './form-inputs/TableInput.vue'

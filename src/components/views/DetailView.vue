@@ -174,7 +174,7 @@ const hasHeaderControls = () => slots.controls || updateTarget.value || canDelet
         <template v-if="$slots.description" #description><slot name="description" v-bind="controls" /></template>
         <template v-if="hasHeaderControls()" #controls>
           <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
-            <IconButton type="button" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled" @click="exportControls.printPdf">
+            <IconButton type="button" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled" @click="exportControls.formats.includes('xlsx') ? exportControls.openPreview() : exportControls.printPdf()">
               <Icon name="download" size="base" />
             </IconButton>
           </slot>

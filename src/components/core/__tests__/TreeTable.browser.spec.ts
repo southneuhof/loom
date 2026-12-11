@@ -4,7 +4,7 @@ import { createApp, h, nextTick, type App } from 'vue'
 import { z } from 'zod'
 import TreeTable from '../TreeTable.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import type { TreeRowScope } from '../contracts'
 import './browser.css'
 

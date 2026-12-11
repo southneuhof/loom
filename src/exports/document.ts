@@ -48,7 +48,7 @@ function cell<R extends object, C extends object>({ record, field, value, rawVal
   const typed = typeof xlsx?.value === 'function' ? xlsx.value({ record, context, value: raw }) : xlsx?.value
   if (typed !== undefined) return { ...presentation, value: typed }
   if (mapped && !(xlsx && field.renderer)) return { ...presentation, value: xlsxScalar(value) ?? null }
-  if (field.renderer) return presentation
+  if (field.renderer) return { ...presentation, text: typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : undefined }
   if (raw == null) return { ...presentation, value: null }
   const scalar = xlsxScalar(raw)
   return scalar === undefined ? { ...presentation, value: reportText(raw) } : { ...presentation, value: scalar, text: String(value ?? '') }
@@ -66,7 +66,7 @@ export function createExportSnapshot<TRecord extends object, TContext extends ob
   const { rows, context, config, fields, mapValue, kind, title, sheetName } = options
   const entries = rows.map(record => fields.map(field => {
     const resolved = displayFieldForRecord(record, field, context)
-    const sourceValue = readDisplayValue(record, resolved, context)
+    const sourceValue = readDisplayValue(record, resolved)
     const rawValue = mapValue ? mapValue({ record, field: resolved, value: sourceValue }) : sourceValue
     const value = mapValue ? (rawValue == null ? '' : xlsxScalar(rawValue) ?? (typeof rawValue === 'object' || typeof rawValue === 'bigint' ? reportText(rawValue) : rawValue)) : formatDisplayValue(rawValue, resolved)
     return { record, mapped: Boolean(mapValue), field: resolved, context, rawValue, value }

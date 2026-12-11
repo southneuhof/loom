@@ -6,7 +6,7 @@ import SelectInput from '../SelectInput.vue'
 import type { SelectModelValue } from '../selectInput.types'
 import { defineResource, useResource, type CollectionLoadContext, type CollectionResult } from '../../..'
 import { mountInput } from './harness'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 
 afterEach(() => vi.restoreAllMocks())
 

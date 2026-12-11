@@ -3,7 +3,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { z } from 'zod/v4'
 import { page, userEvent } from 'vitest/browser'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import { defineForm } from '../../../forms/defineForm'
 import Form from '../../core/Form.vue'
 

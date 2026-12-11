@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import LookupInput from '../form-inputs/LookupInput.vue'
 import type { CollectionLoadContext, CollectionResult, Load } from '../../../contracts'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import { defineTable } from '../../../tables/defineTable'
 import type { TableColumnContext } from '../../../tables/contracts'
 

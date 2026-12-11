@@ -8,7 +8,6 @@ import { displayFieldForRecord, formatDisplayValue, readDisplayValue, resolveDis
 import DisplayValue from '../../display/DisplayValue.vue'
 
 import { useDisplayFormatters } from '../../display/formatters'
-import { useRendererRegistry } from '../../renderers/registry'
 import { IconButton, Select, SelectContent, SelectItem, SelectTrigger } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
@@ -56,7 +55,6 @@ defineExpose({
   reveal: (keys: readonly string[]) => updateExpandedKeys([...state.expandedKeys.value, ...keys.flatMap(key => treeIndex.value?.ancestorsFor(key) ?? [])]),
 })
 
-const renderers = useRendererRegistry('display')
 const uiDefaults = useFrameworkUiDefaults()
 type RowBindings = { row: Row<TRecord>; index: number; tree?: TreeRowScope<TRecord>['tree'] }
 const [DefineRow, ReuseRow] = createReusableTemplate<RowBindings>({
@@ -72,16 +70,12 @@ RenderRow.inheritAttrs = false
 const tableContext = computed(() => (props.context ?? {}) as TContext)
 const activeQuery = computed(() => props.query as unknown as QueryValues)
 
-const fields = computed(() => {
-  const resolved = resolveDisplayFields({
-    surface: 'table', formatters, entries: props.columns, labels: props.labels, context: tableContext.value,
-    recordKeys: props.schema && schemaOutputKeys(props.schema),
-    queryKeys: props.querySchema && createSchemaRuntime(props.querySchema).inputKeys,
-    querySortKeys: props.querySchema && schemaSortValues(props.querySchema),
-  })
-  for (const field of resolved) if (field.renderer) renderers.require(field.renderer)
-  return resolved
-})
+const fields = computed(() => resolveDisplayFields({
+  surface: 'table', formatters, entries: props.columns, labels: props.labels, context: tableContext.value,
+  recordKeys: props.schema && schemaOutputKeys(props.schema),
+  queryKeys: props.querySchema && createSchemaRuntime(props.querySchema).inputKeys,
+  querySortKeys: props.querySchema && schemaSortValues(props.querySchema),
+}))
 const fieldKeys = computed(() => fields.value.map((field) => field.key))
 const preferences = useTablePreferences(() => props.namespace, fieldKeys, () => props.minColumnWidth, {
   visibility: () => props.visibleColumns === undefined,
@@ -130,7 +124,7 @@ const columns = computed<(ColumnDef<TRecord> & { meta: ColumnMeta })[]>(() =>
     id: field.key,
     header: field.label,
     meta: { field },
-    accessorFn: (record) => readDisplayValue(record, field, tableContext.value),
+    accessorFn: (record) => readDisplayValue(record, displayFieldForRecord(record, field, tableContext.value)),
     enableHiding: field.key !== hierarchy.value?.treeColumn,
     minSize: props.minColumnWidth,
     enableSorting: field.sortable === true && !props.reorderable,

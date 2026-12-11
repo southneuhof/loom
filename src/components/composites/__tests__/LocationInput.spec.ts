@@ -3,7 +3,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import type { Coordinate, LocationOperations, LocationPrediction } from '../../../contracts'
 import LocationInput from '../form-inputs/LocationInput.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 
 vi.mock('vue3-google-map', async () => {
   const { defineComponent, h } = await import('vue')

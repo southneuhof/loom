@@ -1,8 +1,0 @@
-export { default as Icon } from './Icon.vue'
-export type { RemixIconName } from './Icon.vue'
-export { default as ImagePreview } from './ImagePreview.vue'
-export { default as ImagePreviewMulti } from './ImagePreviewMulti.vue'
-export { default as Loader } from './Loader.vue'
-export { default as LoadingState } from './LoadingState.vue'
-export { default as StatusChip } from './StatusChip.vue'
-export { default as Toast } from './Toast.vue'

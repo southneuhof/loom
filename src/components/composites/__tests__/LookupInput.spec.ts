@@ -8,7 +8,8 @@ import type { CollectionLoadContext, CollectionMeta, CollectionResult, Load, Rec
 import { deferred } from '../../core/__tests__/harness'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
-import { defineResource, useResource } from '../../../resources'
+import { defineResource } from '../../../resources/defineResource'
+import { useResource } from '../../../resources/useResource'
 
 vi.mock('../../core/Table.vue', async () => {
   const { defineComponent, h } = await import('vue')

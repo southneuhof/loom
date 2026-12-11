@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import type { ExportDocument } from '@southneuhof/spool'
 import type { ExportControls, ExportOptions, ExportFormat } from './contracts'
 
 const defaultExportStyles: NonNullable<ExportOptions['styles']> = {
@@ -14,7 +15,7 @@ caption{text-align:start;font-weight:bold;margin-bottom:8px}
 `,
 }
 
-export function useExport<TSnapshot>(options: {
+export function useExport<TSnapshot extends { document: ExportDocument }>(options: {
   available: MaybeRefOrGetter<boolean>
   hasDownloads?: MaybeRefOrGetter<boolean>
   source?: MaybeRefOrGetter<unknown>
@@ -24,6 +25,7 @@ export function useExport<TSnapshot>(options: {
   const open = ref(false)
   const target = shallowRef<HTMLElement>()
   const snapshot = shallowRef<TSnapshot>()
+  const renderDocument = ref(false)
   const pending = ref(0)
   const busy = computed(() => pending.value > 0)
   const error = shallowRef<Error>()
@@ -41,8 +43,14 @@ export function useExport<TSnapshot>(options: {
       signal.throwIfAborted()
       configuration.value = config
       snapshot.value = prepared
-      await nextTick()
     }
+    signal.throwIfAborted()
+    return snapshot.value
+  }
+
+  async function prepareTarget(signal: AbortSignal) {
+    renderDocument.value = true
+    await nextTick()
     signal.throwIfAborted()
     if (!target.value) throw new Error('[loom] Export template is not ready.')
     return target.value
@@ -73,12 +81,12 @@ export function useExport<TSnapshot>(options: {
   function output(format: ExportFormat) {
     if (!formats.value.includes(format)) return Promise.resolve()
     return run(async (signal) => {
-      const element = await prepare(signal)
+      const { document } = await prepare(signal)
       const { downloadXlsx, print } = await import('@southneuhof/spool')
       signal.throwIfAborted()
-      const { orientation, filename, styles } = configuration.value
-      if (format === 'pdf') await print({ target: element, orientation, title: filename, styles, signal })
-      else await downloadXlsx(element, { orientation, filename, styles })
+      const { orientation, filename, styles, component } = configuration.value
+      if (format === 'pdf') await print({ target: await prepareTarget(signal), orientation, title: filename, styles, signal })
+      else await downloadXlsx(component ? await prepareTarget(signal) : document, { orientation, filename, styles, signal })
     })
   }
 
@@ -90,6 +98,7 @@ export function useExport<TSnapshot>(options: {
     formats: formats.value,
     openPreview: () => run(async (signal) => {
       await prepare(signal, true)
+      await prepareTarget(signal)
       open.value = true
     }),
     printPdf: () => output('pdf'),
@@ -103,11 +112,12 @@ export function useExport<TSnapshot>(options: {
     queue = Promise.resolve()
     pending.value = 0
     snapshot.value = undefined
+    renderDocument.value = false
     error.value = undefined
     if (!available.value) open.value = false
     else if (open.value) void controls.value.openPreview()
   }, { deep: true })
 
   onBeforeUnmount(() => source.abort())
-  return { controls, open, target, snapshot, configuration, reportError }
+  return { controls, open, target, snapshot: computed(() => renderDocument.value ? snapshot.value : undefined), configuration, reportError }
 }

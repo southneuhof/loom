@@ -4,7 +4,7 @@ import { createApp, h, nextTick, ref } from 'vue'
 import { z } from 'zod'
 import Table from '../Table.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import './browser.css'
 
 declare module 'vitest/browser' {

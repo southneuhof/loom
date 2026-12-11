@@ -1,7 +1,7 @@
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import SelectInput from '../SelectInput.vue'
 import type { SelectModelValue } from '../selectInput.types'
 import { mountInput } from './harness'

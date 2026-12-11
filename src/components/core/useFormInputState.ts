@@ -13,7 +13,6 @@ function createPendingRegistry(track: boolean) {
           released = true
           if (track) pending.value -= 1
         },
-        released: () => released,
       }
     },
   }

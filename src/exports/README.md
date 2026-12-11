@@ -25,11 +25,11 @@ Each export configuration inherits the effective view configuration. An explicit
 
 List options retain `pageSize`, `sheetName`, callable `filename({ query })`, `mapValue({ record, field, value })`, and the export-specific `load` callback. The callback returns a complete array or collection result. `table.load` instead uses the normal page collection process. Default collection exports retain active filters, sort, search parameters, and context. They collect all pages. Set `recordIdentity` for paged records with a custom or composite key. The collector can also use the table row key or a scalar `id`. Without a key, the collector checks page metadata and repeated record references. An incomplete empty page, overlapping page, or page safety limit raises an error.
 
-List output supports `formats: ['xlsx', 'pdf']`. The default download button opens `Menu`. PDF opens the native print dialog. XLSX opens the workbook preview. The preview has a download action and sheet selection. Detail output supports PDF only. List reports use landscape. Detail reports use portrait. Set `orientation` to change this default.
+List exports offer XLSX and PDF by default. Detail exports offer PDF by default and can opt into XLSX through `formats`. PDF opens the native print dialog. The workbook preview includes a download action and sheet selection for multi-sheet reports. List reports use landscape. Detail reports use portrait. Set `orientation` to change this default.
 
-Export field entries can add `xlsx` with `value`, `numberFormat`, and `hyperlink`. A value callback receives `{ record, context, value }`. Display accessors, per-row fields, formatters, and renderers remain available. An explicit typed XLSX value takes precedence over rendered text.
+Export field entries can add `xlsx` with `value`, `numberFormat`, and `hyperlink`. A value callback receives `{ record, context, value }`. Standard XLSX reports use the typed document. Set `xlsx.value` for fields whose renderer supplies text from a complex value. Preview and PDF still use the display renderers.
 
-Set `component` to a Vue report component. It receives `rows`, `record`, `document`, `context`, and `config`. Use the components from `@southneuhof/spool/vue` or custom HTML. `styles` selects inherited or isolated styles. The built-in report uses isolated styles.
+Set `component` to a Vue report component. It receives `rows`, `record`, `document`, `context`, and `config`. Custom XLSX reports use the component's rendered HTML tables. Use the components from `@southneuhof/spool/vue` or custom HTML. `styles` selects inherited or isolated styles for HTML. The built-in report uses isolated styles.
 
 ## Controls
 

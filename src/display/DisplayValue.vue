@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const renderers = useRendererRegistry('display')
 const renderer = computed(() => (props.field.renderer ? renderers.require(props.field.renderer) : undefined))
-const isMultilineText = computed(() => !renderer.value && typeof props.value === 'string' && props.value.includes('\n'))
+const isMultilineText = computed(() => typeof props.value === 'string' && props.value.includes('\n'))
 </script>
 
 <template>

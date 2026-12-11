@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { z } from 'zod'
 import ListView from '../ListView.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import type { CollectionLoadContext, CollectionResult } from '../../../contracts'
 import type { CollectionSlotProps, TableProps } from '../../core/contracts'
 import type { QueryLocationAdapter, QueryValues } from '../../../query/contracts'
@@ -91,7 +91,7 @@ describe('ListView collection presentation', () => {
           load,
           footerRows: [{ key: 'total', cells: { name: { text: 'One role' } } }],
         },
-        export: { formats: ['xlsx'] },
+        export: { formats: ['xlsx'], filename: 'roles.xlsx' },
       }, {
         'export-action': ({ exportControls }: { exportControls: ExportControls }) =>
           h('button', { onClick: exportControls.openPreview }, 'Review workbook'),
@@ -110,6 +110,26 @@ describe('ListView collection presentation', () => {
     expect(frames).toHaveLength(1)
     expect(frames[0].contentDocument?.body.textContent).toContain('Administrator')
     expect(load).toHaveBeenCalledOnce()
+
+    const exportFrames: Node[] = []
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        exportFrames.push(...Array.from(record.addedNodes).filter(node => node instanceof HTMLIFrameElement))
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    let filename: string | undefined
+    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      filename = this.download
+    })
+    try {
+      await page.getByRole('button', { name: 'Save workbook' }).click()
+      await vi.waitFor(() => expect(filename).toBe('roles.xlsx'))
+      expect(exportFrames).toHaveLength(0)
+    } finally {
+      download.mockRestore()
+      observer.disconnect()
+    }
   })
 
   it('renders its custom empty slot when loading returns no records', async () => {

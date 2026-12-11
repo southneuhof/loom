@@ -9,7 +9,7 @@ import type { SchemaIssue } from "../../contracts/results"
 import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "./contracts"
 import { useRouter } from "vue-router"
 import { resolveDisplayFields } from "../../display/resolveDisplay"
-import { coerceQueryValues } from "../../query"
+import { coerceQueryValues } from "../../query/namespace"
 import { stableValue } from "../../query/keys"
 import { checkIdentityValue } from "../../resources/identity"
 import type { RecordIdentity } from "../../contracts/load"
@@ -353,7 +353,7 @@ const exportState = useExport({
     const context = configuration.context ?? ({} as TContext)
     const fields = resolveDisplayFields<TRecord, TContext>({ entries: configuration.columns, labels: configuration.labels, context, surface: 'table', formatters }).filter(field => patch?.columns !== undefined || columnPreferences.visibleKeys.value.includes(field.key))
     if (!fields.length) throw new Error('[loom] Export requires one visible column.')
-    return createExportSnapshot({ sheetName: (report.sheetName ?? uiDefaults.exportWorksheetLabel).slice(0, 31), mapValue: report.mapValue, kind: 'table', title: report.title ?? props.title, rows, context, config: configuration, fields })
+    return createExportSnapshot({ sheetName: report.sheetName ?? uiDefaults.exportWorksheetLabel, mapValue: report.mapValue, kind: 'table', title: report.title ?? props.title, rows, context, config: configuration, fields })
   },
 })
 const exportControls = exportState.controls
@@ -414,7 +414,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
         <SearchBox class="min-w-0 flex-1 sm:w-72 sm:flex-none" :model-value="String(currentQuery.search ?? '')"
           @update:model-value="search => setQuery({ search: search || undefined, page: 1 })" />
         <ListFilterPopover v-if="showFilterPopover" :session="filterSession" :sections="filters?.sections" :context="table.context"
-          :active-filter-keys="activeFilterKeys" :reset-label="filters?.resetLabel" :apply="() => validateAndCommitFilters(true)" @reset="resetFilters" />
+          :active-filter-keys="activeFilterKeys" :label="filters?.label" :reset-label="filters?.resetLabel" :apply="() => validateAndCommitFilters(true)" @reset="resetFilters" />
         <ListColumnsDialog :columns="columnFields" :visible-columns="columnPreferences.visibleKeys.value"
           @update:visible-columns="setVisibleColumns" @reset="resetColumns">
           <template v-if="$slots['column-dialog']" #default>

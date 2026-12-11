@@ -70,13 +70,11 @@ function checkFormatter(field: Pick<ResolvedDisplayField, 'surface' | 'key' | 'f
   }
 }
 
-export function readDisplayValue<TRecord extends object, TContext extends object = {}>(record: TRecord, field: ResolvedDisplayField<TRecord, TContext>, context?: TContext): unknown {
-  const display = displayFieldForRecord(record, field, context)
-  return display.read ? display.read(record) : Reflect.get(record, display.key)
+export function readDisplayValue<TRecord extends object, TContext extends object = {}>(record: TRecord, field: ResolvedDisplayField<TRecord, TContext>): unknown {
+  return field.read ? field.read(record) : Reflect.get(record, field.key)
 }
 
 export function formatDisplayValue<TRecord extends object, TContext extends object>(rawValue: unknown, field: ResolvedDisplayField<TRecord, TContext>): unknown {
-  checkFormatter(field)
   const value = field.format && rawValue != null ? (field.formatters ?? useDisplayFormatters()).format(field.format, rawValue) : rawValue
   const dateNeedsFormat = value instanceof Date && !field.format
   if (dateNeedsFormat || !field.renderer && value != null && !['string', 'number', 'boolean'].includes(typeof value)) {

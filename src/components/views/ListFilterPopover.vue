@@ -13,6 +13,7 @@ const props = defineProps<{
   sections?: FormProps['sections']
   context?: FormProps['context']
   activeFilterKeys: readonly string[]
+  label?: string
   resetLabel?: string
   apply: () => Promise<boolean>
 }>()
@@ -32,7 +33,7 @@ async function applyFilters() {
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <IconButton variant="standard" ariaLabel="Filter">
+      <IconButton variant="standard" :ariaLabel="label ?? 'Filter'">
         <Icon name="filter" />
       </IconButton>
     </PopoverTrigger>

@@ -4,7 +4,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App, type VNodeChild
 import { z } from 'zod/v4'
 import { useResourceRuntime } from '../../../adapters/resourceRuntime'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 import type { FormFieldContext, FormInputSlotProps } from '../../../forms/contracts'
 import type { RecordLoadContext } from '../../../contracts/load'
 import type { TableColumnContext } from '../../../tables/contracts'

@@ -4,13 +4,10 @@ import { groupSections } from '../../display/sections'
 import type { DetailDefinition, DetailFieldEntry } from '../../details/contracts'
 import DisplayValue from '../../display/DisplayValue.vue'
 import { resolveDisplayFields, resolveDisplayValue } from '../../display/resolveDisplay'
-import { schemaOutputKeys } from '../../schemas/schemaRuntime'
 import { useDisplayFormatters } from '../../display/formatters'
-import { useRendererRegistry } from '../../renderers/registry'
 
 const props = defineProps<DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> & { record: TRecord }>()
 const formatters = useDisplayFormatters()
-const renderers = useRendererRegistry('display')
 const sectionedEntries = computed(() => {
   const fields = resolveDisplayFields({
     surface: 'detail', formatters,
@@ -18,12 +15,8 @@ const sectionedEntries = computed(() => {
     labels: props.labels,
     record: props.record,
     context: props.context,
-    recordKeys: props.schema && schemaOutputKeys(props.schema),
   })
-  const entries = fields.map((field) => {
-    if (field.renderer) renderers.require(field.renderer)
-    return { field, value: resolveDisplayValue(props.record, field) }
-  })
+  const entries = fields.map(field => ({ field, value: resolveDisplayValue(props.record, field) }))
   return groupSections(entries, (entry) => entry.field.key, props.sections)
 })
 </script>

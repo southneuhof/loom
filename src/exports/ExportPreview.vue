@@ -36,15 +36,14 @@ watch([host, previewHost, open, () => props.configuration, () => props.snapshot]
   })
   preparing.value = true
   try {
-    const { prepareDocument } = await import('@southneuhof/spool')
+    const { discoverSheets, prepareDocument } = await import('@southneuhof/spool')
     signal.throwIfAborted()
     const { orientation, styles } = configuration
     prepared = await prepareDocument({ target: element, container, orientation, styles, title: ui.exportPreviewLabel, signal })
     if (signal.aborted) return prepared.dispose()
     prepared.frame.style.cssText = 'width:100%;height:60vh;border:0;position:static;visibility:visible'
     prepared.frame.removeAttribute('aria-hidden')
-    sheets.value = Array.from(prepared.target.querySelectorAll<HTMLElement>('[data-xlsx-sheet]'))
-      .map(element => ({ name: element.dataset.xlsxSheet || ui.exportWorksheetLabel, element }))
+    sheets.value = discoverSheets(prepared.target)
     showSheet(0)
   } catch (cause) {
     if (!signal.aborted) emit('error', cause instanceof Error ? cause : new Error(String(cause)))
@@ -73,12 +72,12 @@ function navigateSheets(event: KeyboardEvent) {
   <div style="position:fixed;left:-100000px;top:0;width:1000px;pointer-events:none" aria-hidden="true">
     <div v-if="snapshot" ref="host" class="loom-export-document">
       <component :is="configuration.component" v-if="configuration.component" v-bind="snapshot" :config="snapshot.config" />
-      <ExportTable v-else-if="snapshot.document.kind === 'table'" :document="snapshot.document">
+      <ExportTable v-else-if="snapshot.document.kind === 'table'" :document="snapshot.document" :xlsx-metadata="false">
         <template #cell="{ column, index }">
           <DisplayValue v-if="entries?.[index]?.[column.id]" :field="entries[index][column.id].field" :record="entries[index][column.id].record" :value="entries[index][column.id].value" :index="index" />
         </template>
       </ExportTable>
-      <ExportFields v-else :document="snapshot.document">
+      <ExportFields v-else :document="snapshot.document" :xlsx-metadata="false">
         <template #value="{ index }">
           <DisplayValue v-if="snapshot.entries[0]?.[index]" :field="snapshot.entries[0][index].field" :record="snapshot.entries[0][index].record" :value="snapshot.entries[0][index].value" :index="index" />
         </template>

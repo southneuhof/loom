@@ -65,8 +65,7 @@ export interface ListExportConfiguration<TRecord extends object = Record<string,
   table?: ListExportSource<TRecord, TQuery, TContext>
 }
 
-export interface DetailExportConfiguration<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends Omit<ExportOptions, 'formats'> {
-  formats?: readonly 'pdf'[]
+export interface DetailExportConfiguration<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends ExportOptions {
   permission?: string | null
   title?: string
   detail?: DetailExportSource<TRecord, TContext>
