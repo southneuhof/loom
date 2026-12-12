@@ -174,7 +174,7 @@ function filterField<K extends Extract<keyof TFilterInput, string>>(key: K): Lis
 const inlineKeySet = computed(() => new Set<string>(props.filters?.inlineKeys ?? []))
 const popoverFieldKeys = computed(() => Object.keys(props.filters?.fields ?? {}).filter((key) => !inlineKeySet.value.has(key)))
 const showFilterPopover = computed(() => Boolean(props.filters && props.filterControls !== "slot" && popoverFieldKeys.value.length > 0))
-const popoverActiveFilterKeys = computed(() => [...declaredFilterQueryKeys()].filter((key) => !inlineKeySet.value.has(key) && currentQuery.value[key] !== undefined))
+const popoverActiveCount = computed(() => [...declaredFilterQueryKeys()].filter((key) => !inlineKeySet.value.has(key) && currentQuery.value[key] !== undefined).length)
 const createTarget = computed(() => routes.value.createRoute && can.value?.("create") !== false ? routes.value.createRoute : undefined)
 
 const emptyDraft = snapshotDraft<TFilterInput>({})
@@ -425,7 +425,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
         <SearchBox class="min-w-0 flex-1 sm:w-72 sm:flex-none" :model-value="String(currentQuery.search ?? '')"
           @update:model-value="search => setQuery({ search: search || undefined, page: 1 })" />
         <ListFilterPopover v-if="showFilterPopover" :session="filterSession" :sections="filters?.sections" :context="table.context"
-          :exclude-keys="filters?.inlineKeys" :active-filter-keys="popoverActiveFilterKeys" :label="filters?.label" :reset-label="filters?.resetLabel"
+          :exclude-keys="filters?.inlineKeys" :active-count="popoverActiveCount" :label="filters?.label" :reset-label="filters?.resetLabel"
           :apply="() => validateAndCommitFilters(true)" @reset="resetPopoverFilters" />
         <ListColumnsDialog :columns="columnFields" :visible-columns="columnPreferences.visibleKeys.value"
           @update:visible-columns="setVisibleColumns" @reset="resetColumns">

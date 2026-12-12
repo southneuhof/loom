@@ -9,6 +9,9 @@ export interface FrameworkUiDefaultsInput {
   loadingLabel?: string
   notFoundLabel?: string
   retryLabel?: string
+  activeFiltersLabel?: (count: number) => string
+  applyFiltersLabel?: string
+  resetFilterLabel?: string
   exportLabel?: string
   exportPdfLabel?: string
   exportXlsxLabel?: string
@@ -40,6 +43,9 @@ export interface ResolvedFrameworkUiDefaults {
   loadingLabel: string
   notFoundLabel: string
   retryLabel: string
+  activeFiltersLabel: (count: number) => string
+  applyFiltersLabel: string
+  resetFilterLabel: string
   exportLabel: string
   exportPdfLabel: string
   exportXlsxLabel: string
@@ -77,6 +83,9 @@ export function resolveFrameworkUiDefaults(
     loadingLabel: input.loadingLabel ?? 'Loading…',
     notFoundLabel: input.notFoundLabel ?? 'Record not found.',
     retryLabel: input.retryLabel ?? 'Retry',
+    activeFiltersLabel: input.activeFiltersLabel ?? ((count) => `${count} active`),
+    applyFiltersLabel: input.applyFiltersLabel ?? 'Apply filters',
+    resetFilterLabel: input.resetFilterLabel ?? 'Reset filter',
     exportLabel: input.exportLabel ?? 'Export',
     exportPdfLabel: input.exportPdfLabel ?? 'Export as PDF',
     exportXlsxLabel: input.exportXlsxLabel ?? 'Export as XLSX',

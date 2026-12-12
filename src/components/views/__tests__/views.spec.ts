@@ -479,7 +479,7 @@ describe('ListView', () => {
     filter.dispatchEvent(new Event('input'))
     await flush()
     expect(contexts.at(-1)).toMatchObject({ active: 'no', search: 'admin', pageSize: 25, page: 1 })
-    expect(document.querySelector('[aria-label="Active filters"]')?.textContent).toBe('Aktif')
+    expect(document.querySelector('[data-slot="popover-content"] [role="status"]')?.textContent).toBe('1 active')
 
     const appliedCount = updates.length
     ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Apply filters')!.click()
@@ -872,7 +872,7 @@ describe('ListView', () => {
       const status = view.find<HTMLInputElement>('input[aria-label="Status"]')!
       const trigger = view.find<HTMLButtonElement>('button[aria-label="Filter"]')!
       const popover = () => document.querySelector('[data-slot="popover-content"]')
-      const activeFilters = () => popover()?.querySelector('[aria-label="Active filters"]')
+      const activeFilters = () => popover()?.querySelector('[role="status"]')
 
       expect(status.placeholder).toBe('Work order status')
       status.value = 'open'
@@ -901,7 +901,7 @@ describe('ListView', () => {
 
       trigger.click()
       await flush()
-      expect(activeFilters()?.textContent).toBe('Depot')
+      expect(activeFilters()?.textContent).toBe('1 active')
 
       status.value = 'invalid'
       status.dispatchEvent(new Event('input', { bubbles: true }))
