@@ -4,13 +4,14 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { z } from 'zod'
 import ListView from '../ListView.vue'
+import TextInput from '../../inputs/TextInput.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
 import type { CollectionLoadContext, CollectionResult } from '../../../contracts'
 import type { CollectionSlotProps, TableProps } from '../../core/contracts'
 import type { QueryLocationAdapter, QueryValues } from '../../../query/contracts'
 import type { ExportControls } from '../../../exports/contracts'
-import type { ListViewActions } from '../contracts'
+import type { ListFilterField, ListViewActions } from '../contracts'
 import toolbarStyles from '../../../test/tailwind.browser.css?inline'
 
 type Role = { name: string }
@@ -33,7 +34,7 @@ afterEach(() => {
 })
 
 describe('ListView collection presentation', () => {
-  it('keeps the search and toolbar buttons in one row at desktop and mobile widths', async () => {
+  it('aligns toolbar actions and inline filters at desktop and mobile widths', async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight }
     onTestFinished(() => page.viewport(viewport.width, viewport.height))
     const host = document.createElement('div')
@@ -52,11 +53,21 @@ describe('ListView collection presentation', () => {
         table,
         export: { formats: ['xlsx'] },
         filters: {
-          schema: z.object({ status: z.string() }),
-          fields: { status: { label: 'Status', renderer: 'text' } },
-          queryKeys: ['status'],
-          toDraft: query => typeof query.status === 'string' ? { status: query.status } : {},
+          schema: z.object({ status: z.string().optional(), owner: z.string().optional(), depot: z.string().optional() }),
+          fields: {
+            status: { label: 'Status', renderer: 'text' },
+            owner: { label: 'Owner', renderer: 'text' },
+            depot: { label: 'Depot', renderer: 'text' },
+          },
+          inlineKeys: ['status', 'owner'],
+          queryKeys: ['status', 'owner', 'depot'],
+          toDraft: () => ({}),
         },
+      }, {
+        'inline-filters': ({ field }: { field: (key: 'status' | 'owner') => ListFilterField<string> }) => [
+          h(TextInput, { ...field('status').input, class: 'w-32' }),
+          h(TextInput, { ...field('owner').input, class: 'w-32' }),
+        ],
       }),
     }))
     app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] }))
@@ -76,6 +87,12 @@ describe('ListView collection presentation', () => {
         right = button.right
       }
       expect(right).toBeLessThanOrEqual(width)
+
+      const status = (await page.getByRole('textbox', { name: 'Status' }).findElement()).getBoundingClientRect()
+      const owner = (await page.getByRole('textbox', { name: 'Owner' }).findElement()).getBoundingClientRect()
+      expect(owner.left).toBeGreaterThan(status.right)
+      expect(owner.y + owner.height / 2).toBeCloseTo(status.y + status.height / 2)
+      expect(owner.right).toBeLessThanOrEqual(width)
     }
   })
 

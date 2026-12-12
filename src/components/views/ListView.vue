@@ -63,7 +63,7 @@ const slots = defineSlots<{
   "column-dialog"?: (props: { columns: typeof columnFields.value; reset: () => void }) => unknown
   header?: (props: { exportControls: ExportControls }) => unknown
   empty?: () => unknown
-  filters?: (props: FilterSlotProps) => unknown
+  "inline-filters"?: (props: FilterSlotProps) => unknown
   context?: (props: ListViewContextSlotProps) => unknown
   toolbar?: (props: { exportControls: ExportControls } & FilterSlotProps) => unknown
   body?: (props: CollectionSlotProps<TRecord, TQuery> & { setQuery: (patch: QueryValues) => void; replaceQuery: (values: QueryValues) => void; table: TableContentProps<TRecord, TQuery, TContext>; exportControls: ExportControls }) => unknown
@@ -160,18 +160,21 @@ function filterField<K extends Extract<keyof TFilterInput, string>>(key: K): Lis
   const field = filterSession?.fieldFor(key)
   const label = field?.label ?? key
   const props = field?.props ?? {}
+  const placeholder = typeof props.placeholder === "string" && props.placeholder ? props.placeholder : label
   const value = filterSession?.controlValue(key) as TFilterInput[K] | undefined
   const setValue = (next: TFilterInput[K] | undefined) => filterSession?.setValue(key, next)
   const error = filterSession?.issueFor(key)
   return {
     key, label, value, setValue, error, props, touched: filterSession?.touchedField(key) ?? false,
-    input: { ...props, label, modelValue: value, 'onUpdate:modelValue': setValue, error },
+    input: { ...props, placeholder, 'aria-label': label, modelValue: value, 'onUpdate:modelValue': setValue, error },
     options: normalizeFilterOptions(props.data),
   }
 }
 
-const showFilterPopover = computed(() => Boolean(props.filters && props.filterControls !== "slot" && Object.keys(props.filters.fields).length))
-const activeFilterKeys = computed(() => [...declaredFilterQueryKeys()].filter(key => currentQuery.value[key] !== undefined))
+const inlineKeySet = computed(() => new Set<string>(props.filters?.inlineKeys ?? []))
+const popoverFieldKeys = computed(() => Object.keys(props.filters?.fields ?? {}).filter((key) => !inlineKeySet.value.has(key)))
+const showFilterPopover = computed(() => Boolean(props.filters && props.filterControls !== "slot" && popoverFieldKeys.value.length > 0))
+const popoverActiveFilterKeys = computed(() => [...declaredFilterQueryKeys()].filter((key) => !inlineKeySet.value.has(key) && currentQuery.value[key] !== undefined))
 const createTarget = computed(() => routes.value.createRoute && can.value?.("create") !== false ? routes.value.createRoute : undefined)
 
 const emptyDraft = snapshotDraft<TFilterInput>({})
@@ -251,13 +254,21 @@ async function resetFilters() {
   await validateAndCommitFilters()
 }
 
+async function resetPopoverFilters() {
+  if (!filterSession) return
+  if (!inlineKeySet.value.size) return resetFilters()
+  const defaults: Readonly<Record<string, unknown>> = props.filters?.defaults ?? {}
+  for (const key of popoverFieldKeys.value) filterSession.setValue(key, defaults[key])
+  await validateAndCommitFilters()
+}
+
 if (filterSession) {
   watch(filterSession.editVersion, () => validateAndCommitFilters(), { flush: "sync" })
   filterSession.start()
 }
 
 const viewSlots = new Set([
-  'header', 'filters', 'body', 'collection', 'create-action', 'resource-action', 'export-action', 'column-dialog',
+  'header', 'inline-filters', 'body', 'collection', 'create-action', 'resource-action', 'export-action', 'column-dialog',
   'row-actions-view', 'row-actions-edit', 'row-actions-delete', 'footer', 'row-actions', 'context', 'toolbar',
 ])
 const passthroughSlots = () => Object.keys(slots).filter(name => !viewSlots.has(name))
@@ -414,7 +425,8 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
         <SearchBox class="min-w-0 flex-1 sm:w-72 sm:flex-none" :model-value="String(currentQuery.search ?? '')"
           @update:model-value="search => setQuery({ search: search || undefined, page: 1 })" />
         <ListFilterPopover v-if="showFilterPopover" :session="filterSession" :sections="filters?.sections" :context="table.context"
-          :active-filter-keys="activeFilterKeys" :label="filters?.label" :reset-label="filters?.resetLabel" :apply="() => validateAndCommitFilters(true)" @reset="resetFilters" />
+          :exclude-keys="filters?.inlineKeys" :active-filter-keys="popoverActiveFilterKeys" :label="filters?.label" :reset-label="filters?.resetLabel"
+          :apply="() => validateAndCommitFilters(true)" @reset="resetPopoverFilters" />
         <ListColumnsDialog :columns="columnFields" :visible-columns="columnPreferences.visibleKeys.value"
           @update:visible-columns="setVisibleColumns" @reset="resetColumns">
           <template v-if="$slots['column-dialog']" #default>
@@ -451,9 +463,11 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
         </slot>
       </template>
 
-      <template v-if="exportControls.error || $slots.filters" #subbar>
+      <template v-if="exportControls.error || $slots['inline-filters']" #subbar>
         <p v-if="exportControls.error" role="alert" class="break-words text-sm text-error">{{ exportControls.error.message }}</p>
-        <slot name="filters" v-bind="filterSlotProps" />
+        <div v-if="$slots['inline-filters']" class="flex flex-wrap items-center gap-2">
+          <slot name="inline-filters" v-bind="filterSlotProps" />
+        </div>
       </template>
     </PageHeader>
 

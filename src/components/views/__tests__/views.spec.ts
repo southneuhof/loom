@@ -3,7 +3,7 @@ import { createApp, defineComponent, h, ref, toRaw, type Component } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { z } from 'zod'
 import type { CollectionSlotProps } from '../../core/contracts'
-import type { DetailViewControls, DetailViewReadyProps, ListViewSlotActions } from '../contracts'
+import type { DetailViewControls, DetailViewReadyProps, ListFilterField, ListViewSlotActions } from '../contracts'
 import type { QueryValues } from '../../../query/contracts'
 import type { RecordIdentity } from '../../../contracts'
 import { useResourceRuntime } from '../../../adapters/resourceRuntime'
@@ -14,6 +14,8 @@ import PageHeader from '../PageHeader.vue'
 import FormView from '../FormView.vue'
 import Detail from '../../core/Detail.vue'
 import Form from '../../core/Form.vue'
+import SelectInput from '../../inputs/SelectInput.vue'
+import TextInput from '../../inputs/TextInput.vue'
 import { deferred, flush, mountCore } from '../../core/__tests__/harness'
 import { testAssetAdapter } from '../../inputs/__tests__/harness'
 import type { AssetAdapter } from '../../../assets/contracts'
@@ -780,7 +782,7 @@ describe('ListView', () => {
     }
   })
 
-  it('omits the filter popover when filterControls is slot and derives field bindings in #filters', async () => {
+  it('omits the filter popover in slot mode and renders label-free inline bindings', async () => {
     const query = ref<QueryValues>({ page: 1, pageSize: 10 })
     const updates: QueryValues[] = []
     const view = mountCore(ListView, {
@@ -815,10 +817,11 @@ describe('ListView', () => {
       },
     }, {
       slots: {
-        filters: ({ field }: { field: (key: 'status') => { label: string; value: unknown; options: readonly { id: string; label: string }[]; setValue: (v: string | undefined) => void } }) => {
+        'inline-filters': ({ field }: { field: (key: 'status') => ListFilterField<string> }) => {
           const status = field('status')
           return h('div', { 'data-quick-filters': '' }, [
             h('span', { 'data-filter-label': '' }, status.label),
+            h(SelectInput, status.input),
             ...status.options.map((option) =>
               h('button', { type: 'button', 'data-chip': option.id, onClick: () => status.setValue(option.id) }, option.label),
             ),
@@ -830,6 +833,8 @@ describe('ListView', () => {
 
     expect(view.find('[aria-label="Filter"]')).toBeNull()
     expect(view.find('[data-filter-label]')?.textContent).toBe('Status')
+    expect(view.find('[data-quick-filters] label')).toBeNull()
+    expect(view.find<HTMLInputElement>('input[role="combobox"][aria-label="Status"]')?.placeholder).toBe('Status')
     expect(view.all('[data-chip]').map((node) => node.textContent)).toEqual(['Open', 'Closed'])
 
     view.find<HTMLButtonElement>('[data-chip="closed"]')!.click()
@@ -837,6 +842,107 @@ describe('ListView', () => {
 
     expect(updates.at(-1)).toMatchObject({ status: 'closed', page: 1 })
     view.unmount()
+  })
+
+  it.each([undefined, 'central'])('shares inline and popover filters and resets the depot to %s', async (defaultDepot) => {
+    const updates: QueryValues[] = []
+    const view = mountCore(ListView, {
+      table: tableProps,
+      filters: {
+        schema: z.object({ status: z.literal('open').optional(), depotId: z.string().optional() }),
+        fields: {
+          status: { label: 'Status', renderer: 'text', props: { placeholder: 'Work order status' } },
+          depotId: { label: 'Depot', renderer: 'text' },
+        },
+        sections: [{ title: 'Status filters', fields: ['status'] }, { title: 'Depot filters', fields: ['depotId'] }],
+        inlineKeys: ['status'],
+        defaults: { depotId: defaultDepot },
+        queryKeys: ['status', 'depotId'],
+        toDraft: (query: Readonly<QueryValues>) => query,
+      },
+      'onUpdate:query': (query: QueryValues) => updates.push(query),
+    }, {
+      slots: {
+        'inline-filters': ({ field, touch }: { field: (key: 'status') => ListFilterField<string>; touch: (key: 'status') => void }) =>
+          h(TextInput, { ...field('status').input, 'onValidation:touch': () => touch('status') }),
+      },
+    })
+    try {
+      await flush()
+      const status = view.find<HTMLInputElement>('input[aria-label="Status"]')!
+      const trigger = view.find<HTMLButtonElement>('button[aria-label="Filter"]')!
+      const popover = () => document.querySelector('[data-slot="popover-content"]')
+      const activeFilters = () => popover()?.querySelector('[aria-label="Active filters"]')
+
+      expect(status.placeholder).toBe('Work order status')
+      status.value = 'open'
+      status.dispatchEvent(new Event('input', { bubbles: true }))
+      await flush()
+      expect(updates.at(-1)).toMatchObject({ status: 'open' })
+
+      trigger.click()
+      await flush()
+      expect(popover()?.querySelector('label')?.textContent?.trim()).toBe('Depot')
+      expect(popover()?.textContent).not.toContain('Status filters')
+      if (defaultDepot === undefined) {
+        expect(trigger.getAttribute('data-variant')).toBe('standard')
+        expect(activeFilters()).toBeNull()
+      }
+
+      const depot = popover()!.querySelector<HTMLInputElement>('input')!
+      depot.value = 'north'
+      depot.dispatchEvent(new Event('input', { bubbles: true }))
+      await flush()
+      ;[...popover()!.querySelectorAll('button')].find((button) => button.textContent === 'Apply filters')!.click()
+      await flush()
+      expect(updates.at(-1)).toMatchObject({ status: 'open', depotId: 'north' })
+      expect(trigger.getAttribute('data-variant')).toBe('tonal')
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+      trigger.click()
+      await flush()
+      expect(activeFilters()?.textContent).toBe('Depot')
+
+      status.value = 'invalid'
+      status.dispatchEvent(new Event('input', { bubbles: true }))
+      await flush()
+      status.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      await flush()
+      expect(status.getAttribute('aria-invalid')).toBe('true')
+      expect(popover()?.querySelector('[role="alert"]')).toBeNull()
+      status.value = 'open'
+      status.dispatchEvent(new Event('input', { bubbles: true }))
+      await flush()
+
+      ;[...popover()!.querySelectorAll('button')].find((button) => button.textContent === 'Reset filter')!.click()
+      await flush()
+      expect(status.value).toBe('open')
+      expect(popover()?.querySelector('input')?.value).toBe(defaultDepot ?? '')
+      expect(updates.at(-1)).toMatchObject({ status: 'open' })
+      expect(updates.at(-1)?.depotId).toBe(defaultDepot)
+      expect(trigger.getAttribute('data-variant')).toBe(defaultDepot === undefined ? 'standard' : 'tonal')
+    } finally {
+      view.unmount()
+    }
+  })
+
+  it('omits the filter popover by default when all filter fields are inline', async () => {
+    const view = mountCore(ListView, {
+      table: tableProps,
+      filters: {
+        schema: z.object({ status: z.string().optional() }),
+        fields: { status: { label: 'Status', renderer: 'text' } },
+        inlineKeys: ['status'],
+        queryKeys: ['status'],
+        toDraft: () => ({}),
+      },
+    })
+    try {
+      await flush()
+      expect(view.find('button[aria-label="Filter"]')).toBeNull()
+    } finally {
+      view.unmount()
+    }
   })
 
   it('omits the outer body card frame when bodyVariant is plain', async () => {

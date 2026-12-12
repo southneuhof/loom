@@ -11,6 +11,7 @@ import BaseInput from '../inputs/BaseInput.vue'
 const rendering = defineProps<{
   sections?: readonly FormSection<TKeys>[]
   context?: object
+  excludeKeys?: readonly string[]
   session: Pick<ReturnType<typeof useFormDraft<TInput, object, unknown, TKeys, object, object>>,
     'arrayFields' | 'draft' | 'visibleKeys' | 'visibleFields' | 'issues' | 'validating' |
     'controlGeneration' | 'controlValue' | 'setValue' | 'issueFor' | 'touch' | 'setControlError' |
@@ -72,7 +73,11 @@ const formIssues = computed(() => session.issues.value.filter(({ path: [key] }) 
   typeof key !== 'string' || !session.visibleKeys.value.has(key),
 ))
 
-const fieldGroups = computed(() => groupSections(session.visibleFields.value, (field) => field.key, rendering.sections))
+const fieldGroups = computed(() => groupSections(
+  session.visibleFields.value.filter((field) => !rendering.excludeKeys?.includes(field.key)),
+  (field) => field.key,
+  rendering.sections,
+))
 </script>
 
 <template>

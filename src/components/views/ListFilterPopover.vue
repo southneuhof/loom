@@ -12,6 +12,7 @@ const props = defineProps<{
   session?: FormProps['session']
   sections?: FormProps['sections']
   context?: FormProps['context']
+  excludeKeys?: readonly string[]
   activeFilterKeys: readonly string[]
   label?: string
   resetLabel?: string
@@ -33,7 +34,7 @@ async function applyFilters() {
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <IconButton variant="standard" :ariaLabel="label ?? 'Filter'">
+      <IconButton :variant="activeFilters.length ? 'tonal' : 'standard'" :ariaLabel="label ?? 'Filter'">
         <Icon name="filter" />
       </IconButton>
     </PopoverTrigger>
@@ -43,7 +44,7 @@ async function applyFilters() {
           {{ filter.label }}
         </StatusChip>
       </div>
-      <FormRendering v-if="session" :session="session" :sections="sections" :context="context" />
+      <FormRendering v-if="session" :session="session" :sections="sections" :context="context" :exclude-keys="excludeKeys" />
       <div class="flex justify-end gap-2">
         <Button type="button" variant="text" @click="emit('reset')">{{ resetLabel ?? 'Reset filter' }}</Button>
         <Button type="button" @click="applyFilters">Apply filters</Button>

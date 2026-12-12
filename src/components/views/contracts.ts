@@ -69,6 +69,7 @@ export type ListFilters<
   queryKeys: readonly (keyof TQuery extends never ? string : Extract<keyof TQuery, string>)[]
   toDraft: (query: Readonly<QueryValues>) => FormDraft<TInput>
   defaults?: FormDraft<TInput>
+  inlineKeys?: readonly Extract<keyof TInput, string>[]
   label?: string
   resetLabel?: string
 }
