@@ -1,4 +1,4 @@
-<script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>, TId extends RecordIdentity = RecordIdentity">
+<script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>, TId extends RecordIdentity = RecordIdentity, TFilterOutput extends Partial<TQuery> = Partial<TQuery>">
 import { computed, h, nextTick, ref, watch, type FunctionalComponent } from "vue"
 import { createReusableTemplate } from "@vueuse/core"
 import type { CollectionSlotProps, RowReorderPayload, TableContentProps, TableProps } from "../core/contracts"
@@ -40,7 +40,7 @@ import { useFrameworkUiDefaults } from "../../defaults/uiDefaults"
 import { withCurrentQuery } from "./routeQuery"
 import { useDeleteAction } from "./useDeleteAction"
 
-const props = withDefaults(defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext, TId>>(), { createRoute: undefined, detailRoute: undefined, updateRoute: undefined, export: undefined })
+const props = withDefaults(defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext, TId, TFilterOutput>>(), { createRoute: undefined, detailRoute: undefined, updateRoute: undefined, export: undefined })
 const router = useRouter()
 const { access } = useFrameworkAdapters()
 const formatters = useDisplayFormatters()
@@ -76,7 +76,7 @@ type FilterSlotProps = {
   issues: readonly SchemaIssue[]
   validating: boolean
   setValue: <K extends Extract<keyof TFilterInput, string>>(key: K, value: TFilterInput[K]) => void
-  validate: () => Promise<SchemaParseResult<Partial<TQuery>> | undefined>
+  validate: () => Promise<SchemaParseResult<TFilterOutput> | undefined>
   reset: () => Promise<void>
   setError: (key: Extract<keyof TFilterInput, string>, message: string | undefined) => void
   errorFor: (key: Extract<keyof TFilterInput, string>) => string | undefined

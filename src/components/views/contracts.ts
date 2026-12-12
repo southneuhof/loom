@@ -56,12 +56,17 @@ export type FormViewSlots<
   footer?: (props: { readonly draft: FormDraftSnapshot<TInput> | undefined }) => unknown
 }
 
-export type ListFilters<TQuery extends object = Record<string, unknown>, TInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>> = Omit<
-  FormDefinition<TInput, Partial<TQuery>, unknown, Extract<keyof TInput, string>, TContext>,
+export type ListFilters<
+  TQuery extends object = Record<string, unknown>,
+  TInput extends object = Partial<TQuery>,
+  TContext extends object = Readonly<Record<string, unknown>>,
+  TOutput extends Partial<TQuery> = Partial<TQuery>,
+> = Omit<
+  FormDefinition<TInput, TOutput, unknown, Extract<keyof TInput, string>, TContext>,
   'submit'
 > & {
   submit?: never
-  queryKeys: readonly Extract<keyof TQuery, string>[]
+  queryKeys: readonly (keyof TQuery extends never ? string : Extract<keyof TQuery, string>)[]
   toDraft: (query: Readonly<QueryValues>) => FormDraft<TInput>
   defaults?: FormDraft<TInput>
   label?: string
@@ -115,11 +120,12 @@ export type ListViewProps<
   TFilterInput extends object = Partial<TQuery>,
   TContext extends object = Readonly<Record<string, unknown>>,
   TId extends RecordIdentity = RecordIdentity,
+  TFilterOutput extends Partial<TQuery> = Partial<TQuery>,
 > = {
   title?: string
   description?: string
   actionLabels?: Partial<Record<'create' | 'view' | 'edit' | 'delete', string>>
-  filters?: ListFilters<TQuery, TFilterInput, TContext>
+  filters?: ListFilters<TQuery, TFilterInput, TContext, TFilterOutput>
   filterControls?: ListViewFilterControls
   bodyVariant?: ListViewBodyVariant
   exportAccess?: (record?: TRecord) => boolean

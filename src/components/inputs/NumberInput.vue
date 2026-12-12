@@ -14,6 +14,9 @@ const props = defineProps({
   prefix: { type: String, default: '' },
   icon: { type: String, default: '' },
   placeholder: { type: [String, Number], default: '' },
+  min: { type: [Number, String], default: undefined },
+  max: { type: [Number, String], default: undefined },
+  step: { type: [Number, String], default: undefined },
   defaultValue: Number,
   locale: { type: String, default: 'en-US' },
   currency: { type: String, default: '' },
@@ -27,6 +30,7 @@ const emit = defineEmits<{
   (event: 'validation:touch'): void
 }>()
 const { fieldProps, nativeAttrs } = useFieldAttrs(props)
+const limits = computed(() => ({ min: props.min, max: props.max, step: props.step }))
 const editing = ref(false)
 const numberValue = ref('')
 const invalidValue = ref(false)
@@ -96,7 +100,7 @@ const localizedPrefix = computed(() => {
     </template>
     <template #default="{ controlBindings: { disabled, required, ...controlBindings } }">
       <TextField
-        v-bind="{ ...nativeAttrs(), ...controlBindings }"
+        v-bind="{ ...nativeAttrs(), ...controlBindings, ...limits }"
         :model-value="numberValue"
         :prefix="localizedPrefix || undefined"
         :suffix="props.suffix || undefined"

@@ -176,7 +176,7 @@ describe('LookupInput selection labels', () => {
     let firstSignal: AbortSignal | undefined
     const first = new Promise<CollectionResult<Option>>((resolve) => { resolveFirst = resolve })
     const load = vi.fn(({ searchParameters, signal }: CollectionLoadContext) => {
-      if (searchParameters.parentId === 'first') {
+      if (searchParameters?.parentId === 'first') {
         firstSignal = signal
         return first
       }

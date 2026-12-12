@@ -3,6 +3,20 @@ import NumberInput from '../NumberInput.vue'
 import { mountInput } from './harness'
 
 describe('NumberInput', () => {
+  it('forwards number limits and removes them when they are unset', async () => {
+    const view = mountInput(NumberInput, { model: 42.5, props: { min: 0, max: '100', step: 0.5 } })
+    try {
+      const input = view.host.querySelector('input')!
+      expect([input.min, input.max, input.step]).toEqual(['0', '100', '0.5'])
+
+      view.setProps({ min: undefined, max: undefined, step: undefined })
+      await view.flush()
+      expect([input.min, input.max, input.step]).toEqual(['', '', ''])
+    } finally {
+      view.cleanup()
+    }
+  })
+
   it('accepts a typed decimal separator and edits the value in the configured locale', async () => {
     const view = mountInput(NumberInput, { model: 42.5, props: { locale: 'de-DE' } })
     try {

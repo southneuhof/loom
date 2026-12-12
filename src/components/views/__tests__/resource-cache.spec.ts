@@ -7,6 +7,7 @@ import { createResourceRuntime, type ResourceRuntime } from '../../../adapters/r
 import type { FrameworkPluginOptions } from '../../../adapters/plugin'
 import type { DetailViewReadyProps } from '../contracts'
 import { createFrameworkQueryClient } from '../../../query/client'
+import type { CollectionLoadContext } from '../../../contracts'
 import { defineResource } from '../../../resources/defineResource'
 import { useResource } from '../../../resources/useResource'
 import DetailView from '../DetailView.vue'
@@ -56,8 +57,8 @@ describe('resource cache ownership', () => {
     const principal = ref('first')
     const query = { search: ' Ada ', pageSize: 25 }
     const normalized = z.object({ search: z.string().trim().toLowerCase(), pageSize: z.number() })
-    const load = vi.fn(({ query, searchParameters }: { query: { search: string }; searchParameters: Record<string, unknown> }) => ({
-      data: [{ id: 1, name: `${principal.value}: ${searchParameters.team}/${query.search}` }],
+    const load = vi.fn(({ query, searchParameters }: CollectionLoadContext<{ search: string }>) => ({
+      data: [{ id: 1, name: `${principal.value}: ${searchParameters?.team}/${query.search}` }],
     }))
     const make = (key: string, operation: string, team: string, search: string) => ({
       key,

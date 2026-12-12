@@ -22,12 +22,12 @@ export interface CollectionQuery extends Record<string, unknown> {
 
 export interface CollectionLoadContext<TQuery = CollectionQuery> extends LoadSignalContext {
   query: TQuery
-  searchParameters: Record<string, unknown>
+  searchParameters?: Record<string, unknown>
 }
 
 export interface RecordLoadContext<TIdentity extends RecordIdentity = RecordIdentity> extends LoadSignalContext {
   id?: TIdentity
-  searchParameters: Record<string, unknown>
+  searchParameters?: Record<string, unknown>
 }
 
 export type RecordIdentityValue = string | number

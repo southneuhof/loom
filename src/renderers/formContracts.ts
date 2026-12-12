@@ -59,9 +59,8 @@ export type FormRendererPropBag<TRenderer extends FormRenderer, TContext extends
 
 type WithoutFormOwnedProps<TProps> = TProps extends object ? Omit<TProps, FormOwnedProp> : never
 
-export type FormRendererProps<TRenderer extends FormRenderer, TContext extends object = Readonly<Record<string, unknown>>> = (TRenderer extends 'table'
-  ? WithoutFormOwnedProps<FormRendererPropBag<TRenderer, TContext>>
-  : Omit<FormRendererPropBag<TRenderer, TContext>, FormOwnedProp>) &
+export type FormRendererProps<TRenderer extends FormRenderer, TContext extends object = Readonly<Record<string, unknown>>> =
+  WithoutFormOwnedProps<FormRendererPropBag<TRenderer, TContext>> &
   (TRenderer extends 'text' | 'password' ? TextInputDataAttributes & AriaAttributes & Pick<InputHTMLAttributes, 'id' | 'role' | 'inputmode' | 'minlength' | 'pattern' | 'title' | 'tabindex'> : {})
 
 type RequiredKeys<TObject> = TObject extends object
@@ -108,7 +107,8 @@ type Multi<TProps> = 'multi' extends keyof TProps ? TProps extends { multi?: inf
 export type ConfiguredFormModel<TRenderer extends FormRenderer, TProps> =
   TRenderer extends 'text' ? TextInputModelValue<TProps extends { constraint: infer C extends readonly TextInputConstraint[] } ? C : readonly ['decimal', 'text']>
   : TRenderer extends 'textarea' ? TextareaInputModelValue<'constraint' extends keyof TProps ? Extract<TProps['constraint'], readonly TextareaInputConstraint[] | undefined> : undefined>
-  : TRenderer extends 'select' | 'lookup' ? SelectInputModelValue<TProps>
+  : TRenderer extends 'lookup' ? SelectInputModelValue<TProps extends { source: { load: infer TLoad } } ? TProps & { load: TLoad } : TProps>
+  : TRenderer extends 'select' ? SelectInputModelValue<TProps>
   : TRenderer extends 'radio' ? RadioInputModelValue<TProps>
   : TRenderer extends 'checkbox-group' ? CheckboxGroupInputModelValue<TProps>
   : TRenderer extends 'file' | 'image' ? FileInputModelValue<Mode<TProps>, Multi<TProps>>

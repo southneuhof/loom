@@ -3,7 +3,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { z } from 'zod/v4'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import LookupInput from '../form-inputs/LookupInput.vue'
-import type { CollectionLoadContext, CollectionResult, Load } from '../../../contracts'
+import type { CollectionLoadContext, CollectionResult, Load, RecordLoadContext } from '../../../contracts'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
 import { defineTable } from '../../../tables/defineTable'
@@ -36,7 +36,7 @@ function mountLookup(mountOptions: {
   disabled?: boolean
   multi?: boolean
   data?: readonly Option[]
-  loadDetail?: (context: { id: unknown; searchParameters: Record<string, unknown>; signal: AbortSignal }) => Promise<unknown>
+  loadDetail?: (context: RecordLoadContext) => Promise<unknown>
   load?: Load<CollectionLoadContext, CollectionResult<Option>>
 }) {
   const model = ref(mountOptions.model ?? null)
@@ -286,7 +286,7 @@ describe('LookupInput real dialog', () => {
     const missing = mountLookup({
       model: 'one',
       load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
-      loadDetail: async ({ searchParameters }) => searchParameters.divisionId ? undefined : options[0],
+      loadDetail: async ({ searchParameters }) => searchParameters?.divisionId ? undefined : options[0],
     })
     await frame()
     missing.setProps({ searchParameters: { divisionId: 'south' } })
@@ -296,7 +296,7 @@ describe('LookupInput real dialog', () => {
     const mismatched = mountLookup({
       model: 'one',
       load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
-      loadDetail: async ({ searchParameters }) => searchParameters.divisionId ? options[1] : options[0],
+      loadDetail: async ({ searchParameters }) => searchParameters?.divisionId ? options[1] : options[0],
     })
     await frame()
     mismatched.setProps({ searchParameters: { divisionId: 'south' } })
@@ -305,8 +305,8 @@ describe('LookupInput real dialog', () => {
   })
 
   it('preserves a scalar when new-context detail fails and exposes the error', async () => {
-    const loadDetail = async ({ searchParameters }: { searchParameters: Record<string, unknown> }) => {
-      if (searchParameters.divisionId) throw new Error('Detail unavailable')
+    const loadDetail = async ({ searchParameters }: RecordLoadContext) => {
+      if (searchParameters?.divisionId) throw new Error('Detail unavailable')
       return options[0]
     }
     const view = mountLookup({
@@ -376,7 +376,7 @@ describe('LookupInput real dialog', () => {
     const view = mountLookup({
       model: 'one',
       load: async ({ searchParameters }) => ({
-        data: searchParameters.divisionId === 'south' ? [options[1]] : [options[0]],
+        data: searchParameters?.divisionId === 'south' ? [options[1]] : [options[0]],
         meta: { total: 1, page: 1, pageSize: 5 },
       }),
       loadDetail: async ({ id }) => options.find((item) => item.id === id),

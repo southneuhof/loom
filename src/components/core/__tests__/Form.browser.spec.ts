@@ -97,7 +97,7 @@ describe('Form control contracts in the browser', () => {
     type CreateInput = { name: string }
     const schema = z.object({ name: z.string() })
     const load = async ({ searchParameters }: RecordLoadContext) => ({
-      name: `Prepared ${String(searchParameters.invitation)}`,
+      name: `Prepared ${String(searchParameters?.invitation)}`,
     })
     const resource = defineResource({
       key: 'binding-create-load-browser',

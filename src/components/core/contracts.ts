@@ -86,8 +86,15 @@ export interface TreeRowScope<TRecord extends object> {
 export type SubtreeFooterRows<TRecord extends object> = (scope: TreeRowScope<TRecord>) => readonly TableFooterRow[] | undefined
 
 export type TreeTableProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
-  Omit<TableProps<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> &
-  CollectionSource<TRecord, TQuery> &
+  Omit<TablePresentationOptions<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> &
+  Omit<CollectionQueryOptions<TQuery>, 'reorderable'> &
+  CollectionSource<TRecord, TQuery> & {
+    meta?: CollectionMeta
+    searchParameters?: Record<string, unknown>
+    resource?: string
+    query?: TQuery
+    sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>>
+  } &
   TreePresentationOptions<TRecord>
 
 export interface TableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends TablePresentationOptions<TRecord, TQuery, TContext> {
