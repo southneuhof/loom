@@ -13,9 +13,10 @@ export function defineResource<
   Create extends RawSchema<object, object> = RawSchema<object, object>,
   Update extends RawSchema<object, object> = RawSchema<object, object>,
 >(
-  definition: { identity: (record: R) => I } & Omit<Resource<NoInfer<R>, NoInfer<I>, Q, C, A>, 'routeAccess' | 'identity' | 'create' | 'update'> & {
+  definition: { identity: (record: R) => I } & Omit<Resource<NoInfer<R>, NoInfer<I>, Q, C, A>, 'routeAccess' | 'identity' | 'create' | 'update' | 'actions'> & {
     create?: ResourceCreateDeclaration<NoInfer<R>, NoInfer<RawSchemaOutput<Create>>> & { schema: Create }
     update?: ResourceUpdateDeclaration<NoInfer<R>, NoInfer<I>, C, NoInfer<RawSchemaOutput<Update>>> & { schema: Update }
+    actions?: A & Record<string, ResourceAction<NoInfer<R>, NoInfer<I>>>
   },
 ): Resource<R, I, Q, C, A, RawSchemaOutput<Create>, RawSchemaOutput<Update>> {
   const routeAccess = resourceOperations.flatMap(operation => {

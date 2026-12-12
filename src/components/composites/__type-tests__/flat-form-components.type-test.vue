@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { z } from 'zod/v4'
 import { defineForm } from '../../../forms/defineForm'
+import { defineTable } from '../../../tables/defineTable'
 import type { FormProps } from '../../../forms/props'
 import DialogForm from '../DialogForm.vue'
 import Form from '../../core/Form.vue'
@@ -15,12 +16,17 @@ const formProps: FormProps<Input, Output, string> = {
 }
 
 const options = [{ id: 'north', name: 'North' }]
-const table = { columns: { name: {} } }
+const table = defineTable<(typeof options)[number]>({ columns: { name: { read: (record) => record.name } } })
+const schemaTable = defineTable({
+  schema: z.object({ id: z.string(), name: z.string() }),
+  columns: { name: { read: (record) => record.name } },
+})
 const load = () => ({ data: options })
 const relationProps = { table, pick: 'id', view: 'name' } as const
+const region = z.enum(['north', 'south'])
 const lookupForm = defineForm({
   schema: z.object({
-    regionId: z.string(),
+    regionId: region,
     officeId: z.string().nullish(),
     teamId: z.string().nullish(),
     capacity: z.number(),
@@ -28,11 +34,21 @@ const lookupForm = defineForm({
   fields: {
     regionId: { renderer: 'lookup', props: { ...relationProps, source: { key: 'regions', load } } },
     officeId: { renderer: 'lookup', props: { ...relationProps, load } },
-    teamId: { renderer: 'lookup', props: { ...relationProps, data: options } },
+    teamId: { renderer: 'lookup', props: { ...relationProps, table: schemaTable, data: [{ id: 'north', name: 'North' }] } },
     capacity: { renderer: 'number', props: { min: 0, max: 100, step: 1 } },
   },
   submit: async ({ regionId }) => regionId,
 })
+
+const schemaWithRegion = z.object({ region })
+// @ts-expect-error A lookup needs a table.
+defineForm({ schema: schemaWithRegion, fields: { region: { renderer: 'lookup', props: { data: options } } } })
+// @ts-expect-error A lookup needs a data source.
+defineForm({ schema: schemaWithRegion, fields: { region: { renderer: 'lookup', props: relationProps } } })
+// @ts-expect-error A lookup rejects unknown props.
+defineForm({ schema: schemaWithRegion, fields: { region: { renderer: 'lookup', props: { ...relationProps, data: options, unknown: true } } } })
+// @ts-expect-error The table must be able to read the option records.
+defineForm({ schema: schemaWithRegion, fields: { region: { renderer: 'lookup', props: { ...relationProps, data: [{ id: 'north' }] } } } })
 </script>
 
 <template>

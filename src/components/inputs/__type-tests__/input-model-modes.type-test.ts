@@ -42,3 +42,27 @@ export const canvasDraft = defineForm({
     local: { renderer: 'canvas', props: { mode: 'file' } },
   },
 })
+
+const status = z.enum(['available', 'in_maintenance', 'retired'])
+const data = [{ value: 'available', label: 'Available' }, { value: 'retired', label: 'Retired' }]
+const props = { data, pick: 'value', view: 'label' } as const
+
+defineForm({
+  schema: z.object({ selectStatus: status, radioStatus: status }),
+  fields: {
+    selectStatus: { renderer: 'select', props },
+    radioStatus: { renderer: 'radio', props },
+  },
+})
+
+const statusSchema = z.object({ status })
+// @ts-expect-error A string field rejects numeric options.
+defineForm({ schema: statusSchema, fields: { status: { renderer: 'select', props: { data: [{ id: 1 }] } } } })
+// @ts-expect-error A number field rejects string options.
+defineForm({ schema: z.object({ status: z.number() }), fields: { status: { renderer: 'radio', props } } })
+// @ts-expect-error A known option must be in the enum.
+defineForm({ schema: statusSchema, fields: { status: { renderer: 'select', props: { data: [{ id: 'unknown' }] } } } })
+// @ts-expect-error A multi-select requires an array field.
+defineForm({ schema: statusSchema, fields: { status: { renderer: 'select', props: { ...props, multi: true } } } })
+// @ts-expect-error A single select requires a scalar field.
+defineForm({ schema: z.object({ status: z.array(status) }), fields: { status: { renderer: 'select', props: { ...props, multi: false } } } })
