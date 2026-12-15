@@ -52,16 +52,25 @@ function finishMount() {
   initializingEditor = undefined
   processEditorQueue()
 }
+function iframeAttrs(bindings: BaseInputControlBindings | undefined) {
+  return {
+    'aria-describedby': bindings?.['aria-describedby'] ?? null,
+    'aria-invalid': bindings?.['aria-invalid'] == null ? null : String(bindings['aria-invalid']),
+    'aria-required': bindings?.['aria-required'] == null ? null : String(bindings['aria-required']),
+  }
+}
 function syncIframe() {
   if (!initialized || !latestBindings || !editor?.iframeElement) return
-  editor.dom.setAttribs(editor.iframeElement, {
-    'aria-describedby': latestBindings['aria-describedby'] ?? null,
-    'aria-invalid': latestBindings['aria-invalid'] == null ? null : String(latestBindings['aria-invalid']),
-    'aria-required': latestBindings['aria-required'] == null ? null : String(latestBindings['aria-required']),
-  })
+  editor.dom.setAttribs(editor.iframeElement, iframeAttrs(latestBindings))
+}
+function editorInit(bindings: BaseInputControlBindings) {
+  latestBindings = bindings
+  if (!init.iframe_attrs) {
+    init.iframe_attrs = Object.fromEntries(Object.entries(iframeAttrs(bindings)).filter((entry): entry is [string, string] => entry[1] !== null))
+  }
+  return init
 }
 const vSyncAria = {
-  beforeMount: (_el: Element, { value }: { value: BaseInputControlBindings }) => { latestBindings = value },
   mounted: (_el: Element, { value }: { value: BaseInputControlBindings }) => { latestBindings = value; syncIframe() },
   updated: (_el: Element, { value }: { value: BaseInputControlBindings }) => { latestBindings = value; syncIframe() },
 }
@@ -74,6 +83,9 @@ const init: RawEditorOptions = {
   content_style: ".mce-content-body {font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,'Open Sans','Helvetica Neue',sans-serif;}",
   setup(instance) {
     editor = instance
+    instance.on('PostRender', () => {
+      if (instance.iframeElement && latestBindings) instance.dom.setAttribs(instance.iframeElement, iframeAttrs(latestBindings))
+    })
     instance.on('init', () => { initialized = true; syncIframe(); finishMount() })
     instance.on('remove', () => { if (editor === instance) { editor = null; initialized = false } })
   },
@@ -93,7 +105,7 @@ onBeforeUnmount(() => {
 <template>
   <BaseInput v-bind="props" v-slot="{ controlBindings }">
     <div v-if="shouldMount" v-sync-aria="controlBindings">
-      <Editor v-model="modelValue" :id="controlBindings.id" :disabled="controlBindings.disabled" api-key="no-api-key" :init="init" />
+      <Editor v-model="modelValue" :id="controlBindings.id" :disabled="controlBindings.disabled" api-key="no-api-key" :init="editorInit(controlBindings)" />
     </div>
     <LoadingState v-else label="Loading editor…" class="min-h-0 flex-none rounded border border-[#ccc] bg-[#f5f5f5]" :style="{ height: `${props.height}px` }" />
   </BaseInput>

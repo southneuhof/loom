@@ -12,7 +12,10 @@ describe('RichTextInput browser iframe links', () => {
       queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }),
     })
 
-    await vi.waitFor(() => expect(tinymce.get('rich-text-control')).toBeDefined(), { timeout: 15000 })
+    await vi.waitFor(() => {
+      expect(host.querySelector('iframe')).not.toBeNull()
+      expect(tinymce.get('rich-text-control')).toBeDefined()
+    }, { timeout: 15000 })
     const editor = tinymce.get('rich-text-control')!
     const iframe = host.querySelector('iframe')!
     const errorId = host.querySelector<HTMLElement>('[role="alert"]')!.id

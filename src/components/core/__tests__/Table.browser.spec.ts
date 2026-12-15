@@ -39,7 +39,7 @@ describe('Table browser layout', () => {
     }
 
     const first = mountTable()
-    const row = await vi.waitUntil(() => first.host.querySelector<HTMLTableRowElement>('tbody tr[data-draggable]'), { timeout: 5000 })
+    const row = await vi.waitUntil(() => first.host.querySelector<HTMLTableRowElement>('tbody tr'), { timeout: 5000 })
     const footer = first.host.querySelector<HTMLTableRowElement>('tfoot tr')!
     expect(footer.cells[2].getBoundingClientRect().left).toBe(row.cells[2].getBoundingClientRect().left)
     expect(footer.cells[2].style.textAlign).toBe('end')

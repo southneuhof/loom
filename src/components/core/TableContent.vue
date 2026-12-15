@@ -159,7 +159,7 @@ function updateScrollOverflow() {
     right: !!el && el.scrollWidth - el.clientWidth - el.scrollLeft > 1,
   }
 }
-useResizeObserver(() => [scrollContainer.value, tableElement.value, actionHeader.value], updateScrollOverflow)
+useResizeObserver([scrollContainer, tableElement, actionHeader], updateScrollOverflow)
 const visibleColumns = computed(() => table.getVisibleLeafColumns())
 const footerProps = () => ({ columns: visibleColumns.value.map(columnField), prefix: !!slots['row-prefix'], actions: !!slots['row-actions'] })
 watch([scrollContainer, tableElement, visibleColumns, tableData, columnSizing], updateScrollOverflow, { flush: 'post' })

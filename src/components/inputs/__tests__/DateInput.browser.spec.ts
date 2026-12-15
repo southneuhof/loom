@@ -24,12 +24,14 @@ describe('Date picker browser interactions', () => {
     await vi.waitFor(() => expect(date.model.value).toBe('2026-02-20'))
     await userEvent.fill(date.host.querySelector<HTMLInputElement>('#date-control')!, '2026-02-31')
     expect(validation).toHaveBeenLastCalledWith('Enter a valid date.')
+    date.cleanup()
 
     const range = mountInput(DateRangeInput, { model: ['2026-11-10', '2026-11-12'], props: { inline: true, locale: 'en-US' } })
     await frame()
     await userEvent.click(dayCell(range.host, '15'))
     await userEvent.click(dayCell(range.host, '20'))
     await vi.waitFor(() => expect(range.model.value).toEqual(['2026-11-15', '2026-11-20']))
+    range.cleanup()
 
     const touch = vi.fn()
     mountInput(MonthInput, { model: '2026-02-01', props: { label: 'Month', locale: 'en-US', 'onValidation:touch': touch } })

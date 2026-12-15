@@ -48,9 +48,10 @@ describe('ListView browser layout', () => {
     const row = host.querySelector('tbody tr')!
     const actions = row.lastElementChild!
     expect(actions.getBoundingClientRect().left).toBeGreaterThanOrEqual(row.firstElementChild!.getBoundingClientRect().right)
-    host.style.width = '100%'
+    host.style.width = '700px'
     await frame()
     expect(getComputedStyle(actions).position).toBe('sticky')
+    host.style.width = '100%'
 
     for (const width of [1280, 390]) {
       await page.viewport(width, 720)
