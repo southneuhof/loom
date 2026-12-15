@@ -1,6 +1,5 @@
 <script setup lang="ts" generic="TMode extends FileInputMode = 'asset', TMulti extends boolean = false">
 import { computed } from 'vue'
-import { MIME_TYPE_NAMES } from '@southneuhof/utilities/object'
 import FileComponent from '../utils/FileComponent.vue'
 import Icon from '../base/Icon.vue'
 import { Button, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@southneuhof/loom-m3-vue'
@@ -25,7 +24,8 @@ const {
 })
 const { inputError, invalidModel } = controller
 const uiDefaults = useFrameworkUiDefaults()
-const acceptTypesPretty = computed(() => acceptTypes.value.map((type) => MIME_TYPE_NAMES[type] ?? type))
+const mimeTypeNames: Record<string, string> = { 'application/pdf': 'PDF', 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/jpg': 'JPG' }
+const acceptTypesPretty = computed(() => acceptTypes.value.map((type) => mimeTypeNames[type] ?? type))
 
 const stageLabels = { reading: 'Preparing', processing: 'Processing', uploading: 'Uploading' }
 </script>

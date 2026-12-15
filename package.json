@@ -47,7 +47,6 @@
   "dependencies": {
     "@southneuhof/loom-m3-core": "0.1.1",
     "@southneuhof/loom-m3-vue": "0.1.1",
-    "@southneuhof/utilities": "workspace:^",
     "@tanstack/vue-query": "5.101.4",
     "@tanstack/vue-table": "8.21.3",
     "@vueuse/core": "^12.5.0",

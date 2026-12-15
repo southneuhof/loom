@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import IframePreviewDialog from '../composites/IframePreviewDialog.vue'
-import { getFileExtension, isPreviewableExtension } from '@southneuhof/utilities/object'
 import type { AssetValue } from '../../assets/contracts'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { useAssetAdapter } from '../../assets/provider'
@@ -17,6 +16,12 @@ const props = withDefaults(defineProps<{
   style?: 'card' | 'link'
   icon?: RemixIconName
 }>(), { style: 'card', icon: 'file' })
+
+const previewableExtensions = new Set(['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp'])
+const getFileExtension = (name: string) => {
+  const dot = name.lastIndexOf('.')
+  return dot === -1 ? '' : name.slice(dot + 1).toLowerCase()
+}
 
 const uiDefaults = useFrameworkUiDefaults()
 const assets = useAssetAdapter({ optional: true })
@@ -44,7 +49,7 @@ const file = computed(() => {
   }
 })
 
-const isPreviewable = computed(() => isPreviewableExtension(file.value.extension))
+const isPreviewable = computed(() => previewableExtensions.has(file.value.extension))
 </script>
 
 <template>
