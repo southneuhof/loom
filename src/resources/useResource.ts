@@ -1,14 +1,10 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { isCancelledError } from '@tanstack/vue-query'
 import type { RouteLocationRaw } from 'vue-router'
-import { useResourceRuntime } from '../adapters/resourceRuntime'
-import type { RecordIdentity, ResourceOperation } from '../contracts'
-import { isStandardRowOperation } from '../contracts/access'
-import { WriteRefreshError } from '../contracts/results'
+import { useResourceRuntime } from '../runtime'
+import { isStandardRowOperation, WriteRefreshError, type RecordIdentity, type ResourceOperation } from '../contracts'
 import { invalidateResourceData, type ResourceInvalidation } from '../query/client'
-import { customAllowed } from './access'
-import { resolveIdentity, sameIdentity } from './identity'
-import type { Resource, ResourceAction, ResourceCommands, ResourceRoute, ResourceStaticRoute } from './operations'
+import { customAllowed, resolveIdentity, sameIdentity, type Resource, type ResourceAction, type ResourceCommands, type ResourceRoute, type ResourceStaticRoute } from './define'
 
 export function routeTarget<I extends RecordIdentity>(route?: ResourceRoute<I> | ResourceStaticRoute, id?: I): RouteLocationRaw | undefined {
   if (!route) return
@@ -47,9 +43,7 @@ export function useResource<R extends object, I extends RecordIdentity, Q extend
 
   async function refreshWrite(target: ResourceInvalidation, operation: string, result: unknown) {
     const refresh = () => invalidateResourceData(queryClient, target, true)
-    try {
-      await refresh()
-    } catch (error) {
+    try { await refresh() } catch (error) {
       if (!isCancelledError(error)) throw new WriteRefreshError(operation, target.resource, result, refresh, error)
     }
   }

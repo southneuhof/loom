@@ -1,19 +1,13 @@
 import type { VNodeChild } from 'vue'
-import type { QueryNamespace } from '../query/contracts'
-import type { DisplayField, DisplayValueConfiguration } from '../display/contracts'
-import type { LabelDictionary } from '../contracts/labels'
-import type { RawSchema } from '../schemas/contracts'
-import type { CallbackScopeContext, ContextRequirements } from '../contracts/contextRequirements'
+import type { CallbackScopeContext, ContextRequirements, LabelDictionary } from './contracts'
+import type { DisplayField, DisplayValueConfiguration } from './display/resolveDisplay'
+import type { QueryNamespace } from './query/client'
+import type { RawSchema, RawSchemaOutput } from './schemas'
 
-export interface TableColumnContext<TContext extends object = {}> {
-  readonly context: TContext
-}
-
+export interface TableColumnContext<TContext extends object = {}> { readonly context: TContext }
 export type TableColumnContextValue<TEntry> = CallbackScopeContext<TEntry>
-
 type TableColumnCellContextValue<TEntry> = (TEntry extends (...args: never[]) => unknown ? ReturnType<TEntry> : TEntry) extends { readonly cell: infer TCell }
-  ? CallbackScopeContext<TCell>
-  : never
+  ? CallbackScopeContext<TCell> : never
 
 export type TableColumnCell<TRecord extends object, TContext extends object = {}> =
   | DisplayValueConfiguration<TRecord>
@@ -30,22 +24,12 @@ type TableColumnMetadata<TRecord extends object> = {
 
 export type TableColumn<TRecord extends object = Record<string, unknown>, TValue = unknown, TContext extends object = {}> =
   | (TableColumnMetadata<TRecord> & DisplayField<TRecord, TValue> & { readonly cell?: never })
-  | (TableColumnMetadata<TRecord> & {
-      readonly cell: TableColumnCell<TRecord, TContext>
-      readonly read?: never
-      readonly renderer?: never
-      readonly props?: never
-      readonly format?: never
-    })
+  | (TableColumnMetadata<TRecord> & { readonly cell: TableColumnCell<TRecord, TContext>; readonly read?: never; readonly renderer?: never; readonly props?: never; readonly format?: never })
 
-export type TableColumnResolver<
-  TRecord extends object,
-  TContext extends object = {},
-> = (scope: TableColumnContext<TContext>) => TableColumn<TRecord, unknown, TContext>
-
+export type TableColumnResolver<TRecord extends object, TContext extends object = {}> =
+  (scope: TableColumnContext<TContext>) => TableColumn<TRecord, unknown, TContext>
 export type TableColumnEntry<TRecord extends object, TContext extends object = {}> =
-  | TableColumn<TRecord, unknown, TContext>
-  | TableColumnResolver<TRecord, TContext>
+  TableColumn<TRecord, unknown, TContext> | TableColumnResolver<TRecord, TContext>
 
 export type TableColumnsContext<TColumns extends object> = ContextRequirements<{
   [TKey in keyof TColumns]: TableColumnContextValue<Exclude<TColumns[TKey], undefined>> | TableColumnCellContextValue<Exclude<TColumns[TKey], undefined>>
@@ -92,4 +76,14 @@ export interface TablePresentationOptions<TRecord extends object, TQuery extends
   columnSizing?: Readonly<Record<string, number>>
   rowKey?: string | ((record: TRecord) => string | number)
   footerRows?: readonly TableFooterRow[]
+}
+
+export function defineTable<TSchema extends RawSchema<object, object>, const TColumns extends object>(
+  definition: { schema: TSchema; columns: TColumns & { [K in keyof TColumns]: TableColumnEntry<RawSchemaOutput<TSchema>, any> }; labels?: LabelDictionary },
+): Omit<TableDefinition<RawSchemaOutput<TSchema>, Readonly<TColumns>, Extract<TableColumnsContext<TColumns>, object>>, 'schema'> & { readonly schema: TSchema }
+export function defineTable<TRecord extends object = Record<string, unknown>, TContext extends object = Record<string, unknown>>(
+  definition: { schema?: never; columns: Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>; labels?: LabelDictionary },
+): TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext>
+export function defineTable(definition: { schema?: RawSchema<object, object>; columns: object; labels?: LabelDictionary }): unknown {
+  return definition
 }

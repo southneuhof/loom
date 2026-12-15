@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Popover, PopoverAnchor, PopoverContent } from '@southneuhof/loom-m3-vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, useId, type InputHTMLAttributes, type PropType, type Ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, useId, watch, type InputHTMLAttributes, type PropType } from 'vue'
 import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
-import type { Coordinate, LocationOperations, LocationPrediction } from '../../../contracts/location'
+import type { Coordinate, LocationOperations, LocationPrediction } from '../../../contracts'
 import { commonProps } from '../../inputs/commonprops'
 import { fieldAttrs, nativeAttrs } from '../../inputs/fieldAttrs'
 import OpenStreetMap from '../../utils/OpenStreetMap.vue'
@@ -20,128 +20,81 @@ const props = defineProps({
 })
 const modelValue = defineModel<Coordinate | null>()
 const emit = defineEmits<{ 'validation:touch': [] }>()
+
+type Slot = 'config' | 'search' | 'location'
 const query = ref('')
 const searchOpen = ref(false)
-const searching = ref(false)
 const active = ref(-1)
 const searchAnchor = ref<HTMLDivElement>()
 const resultsId = useId()
 const predictions = ref<readonly LocationPrediction[]>([])
-const center = computed(() => modelValue.value ?? { lat: -1.2100164677737193, lng: 117.56306695042623 })
 const selected = ref<{ point: Coordinate; label: string }>()
-const searchPlaceholder = computed(() => {
-  const point = modelValue.value
-  if (!point) return 'Search location...'
-  if (selected.value?.point.lat === point.lat && selected.value.point.lng === point.lng) return selected.value.label
-  return `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`
-})
 const apiKey = ref<string>()
-const loadingConfig = ref(false)
-const locating = ref(false)
-const loading = computed(() => locating.value || loadingConfig.value)
 const error = ref<{ message: string; retry: () => void; actionLabel?: string }>()
-const provider = () => props.mapProvider === 'openstreetmap' ? { mapProvider: props.mapProvider } : {}
-let config: AbortController | undefined
-let search: AbortController | undefined
-let location: AbortController | undefined
+const pending = reactive<Record<Slot, boolean>>({ config: false, search: false, location: false })
+const controllers: Partial<Record<Slot, AbortController>> = {}
 let timer: ReturnType<typeof setTimeout> | undefined
 
-function focusSearch() {
-  searchAnchor.value?.querySelector('input')?.focus()
-}
-function stopLocation() {
-  location?.abort()
-  locating.value = false
+const center = computed(() => modelValue.value ?? { lat: -1.2100164677737193, lng: 117.56306695042623 })
+const loading = computed(() => pending.location || pending.config)
+const searchPlaceholder = computed(() => {
+  const p = modelValue.value
+  if (!p) return 'Search location...'
+  return selected.value?.point.lat === p.lat && selected.value.point.lng === p.lng ? selected.value.label : `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`
+})
+const provider = () => props.mapProvider === 'openstreetmap' ? { mapProvider: props.mapProvider } : {}
+const focusSearch = () => searchAnchor.value?.querySelector('input')?.focus()
+const showSearch = () => { searchOpen.value = Boolean(query.value.trim()) }
+const abort = (slot: Slot) => { controllers[slot]?.abort(); pending[slot] = false }
+const stopSearch = () => { clearTimeout(timer); abort('search'); predictions.value = [] }
+
+async function run<T>(slot: Slot, read: (signal: AbortSignal) => T | Promise<T>, apply: (result: T) => void, fail: (reason: unknown) => void) {
+  abort(slot)
+  const { signal } = controllers[slot] = new AbortController()
+  pending[slot] = true; error.value = undefined
+  try { const result = await read(signal); if (!signal.aborted) apply(result) }
+  catch (reason) { if (!signal.aborted) fail(reason) }
+  finally { if (!signal.aborted) pending[slot] = false }
 }
 function choose(point: Coordinate | null, label?: string) {
   if (props.disabled) return
-  stopLocation()
-  query.value = ''
-  searchOpen.value = false
-  error.value = undefined
+  abort('location'); query.value = ''; searchOpen.value = false; error.value = undefined
   selected.value = point && label ? { point, label } : undefined
   modelValue.value = point && { lat: point.lat, lng: point.lng }
   emit('validation:touch')
 }
-
-async function runRequest<T>(
-  signal: AbortSignal, pending: Ref<boolean>, read: (signal: AbortSignal) => T | Promise<T>,
-  apply: (result: T) => void, fail: (reason: unknown) => void,
-) {
-  pending.value = true
-  error.value = undefined
-  try {
-    const result = await read(signal)
-    if (!signal.aborted) apply(result)
-  } catch (reason) {
-    if (!signal.aborted) fail(reason)
-  } finally {
-    if (!signal.aborted) pending.value = false
-  }
-}
-
-function loadConfig() {
-  config?.abort()
-  config = new AbortController()
-  return runRequest(config.signal, loadingConfig,
-    (signal) => props.operations.mapConfig({ ...provider(), signal }),
-    (result) => { apiKey.value = result.apiKey },
-    () => { error.value = { message: 'Unable to load map.', retry: loadConfig } },
-  )
-}
-
+const loadConfig = () => run('config', (signal) => props.operations.mapConfig({ ...provider(), signal }), (r) => { apiKey.value = r.apiKey }, () => { error.value = { message: 'Unable to load map.', retry: loadConfig } })
 function autocomplete(input: string) {
-  search?.abort()
-  search = new AbortController()
   searchOpen.value = true
-  return runRequest(search.signal, searching,
-    (signal) => props.operations.autocomplete({ ...provider(), input, signal }),
-    (result) => { predictions.value = result },
-    () => {
-      searchOpen.value = false
-      error.value = { message: 'Location search failed.', retry: () => autocomplete(query.value) }
-    },
-  )
+  return run('search', (signal) => props.operations.autocomplete({ ...provider(), input, signal }), (r) => { predictions.value = r },
+    () => { searchOpen.value = false; error.value = { message: 'Location search failed.', retry: () => autocomplete(query.value) } })
 }
-
-function locate(read: (signal: AbortSignal) => Promise<Coordinate>, retry: () => void, label?: string) {
-  stopLocation()
-  location = new AbortController()
-  return runRequest(location.signal, locating, read, (point) => choose(point, label), (reason) => {
-    const denied = reason && typeof reason === 'object' && 'code' in reason && reason.code === 1
-    error.value = { message: label !== undefined ? 'Unable to load location.' : denied ? 'User denied geolocation' : 'Unable to find your location.', retry }
-  })
-}
+const locate = (read: (signal: AbortSignal) => Promise<Coordinate>, retry: () => void, label?: string) => run('location', read, (p) => choose(p, label), (reason) => {
+  const denied = Boolean(reason && typeof reason === 'object' && 'code' in reason && reason.code === 1)
+  error.value = { message: label !== undefined ? 'Unable to load location.' : denied ? 'User denied geolocation' : 'Unable to find your location.', retry }
+})
 function selectPrediction(prediction: LocationPrediction) {
-  focusSearch()
-  searchOpen.value = false
+  focusSearch(); searchOpen.value = false
   return locate(async (signal) => props.operations.detail({ ...provider(), id: prediction.id, signal }),
     () => selectPrediction(prediction), [prediction.primaryText, prediction.secondaryText].filter(Boolean).join(', '))
 }
 function getCurrentLocation() {
   if (!navigator.geolocation) {
-    error.value = { message: 'Browser ini tidak mendukung lokasi perangkat. Search location atau pilih titik pada peta.', actionLabel: 'Search location', retry: focusSearch }
+    error.value = { message: 'Device location is not supported in this browser. Search for a location or pick a point on the map.', actionLabel: 'Search location', retry: focusSearch }
     return
   }
   return locate((signal) => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
-    ({ coords }) => { if (!signal.aborted) resolve({ lat: coords.latitude, lng: coords.longitude }) }, reject,
-  )), getCurrentLocation)
+    ({ coords }) => { if (!signal.aborted) resolve({ lat: coords.latitude, lng: coords.longitude }) }, reject)), getCurrentLocation)
 }
-
-const showSearch = () => { searchOpen.value = Boolean(query.value.trim()) }
 function searchKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') searchOpen.value = false
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    showSearch()
-    const count = predictions.value.length
-    const down = event.key === 'ArrowDown'
+  else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault(); showSearch()
+    const count = predictions.value.length, down = event.key === 'ArrowDown'
     if (count) active.value = active.value < 0 ? (down ? 0 : count - 1) : (active.value + (down ? 1 : count - 1)) % count
-  }
-  if (event.key === 'Enter' && searchOpen.value) {
+  } else if (event.key === 'Enter' && searchOpen.value) {
     event.preventDefault()
-    const prediction = predictions.value[active.value]
-    if (prediction) void selectPrediction(prediction)
+    if (predictions.value[active.value]) void selectPrediction(predictions.value[active.value]!)
   }
 }
 const searchBindings = computed<InputHTMLAttributes>(() => ({
@@ -151,36 +104,16 @@ const searchBindings = computed<InputHTMLAttributes>(() => ({
   onFocus: showSearch, onClick: showSearch, onKeydown: searchKeydown,
 }))
 
-function stopSearch() {
-  clearTimeout(timer)
-  search?.abort()
-  predictions.value = []
-  searching.value = false
-}
 watch(query, (value) => {
-  stopSearch()
-  stopLocation()
-  error.value = undefined
-  active.value = -1
-  showSearch()
+  stopSearch(); abort('location'); error.value = undefined; active.value = -1; showSearch()
   if (!searchOpen.value) return
-  searching.value = true
+  pending.search = true
   if (props.mapProvider === 'openstreetmap') timer = setTimeout(() => void autocomplete(value), 300)
   else void autocomplete(value)
 })
-watch(modelValue, stopLocation)
-watch(() => props.mapProvider, () => {
-  stopSearch()
-  stopLocation()
-  query.value = ''
-  apiKey.value = undefined
-  void loadConfig()
-}, { immediate: true })
-onBeforeUnmount(() => {
-  stopSearch()
-  stopLocation()
-  config?.abort()
-})
+watch(modelValue, () => abort('location'))
+watch(() => props.mapProvider, () => { stopSearch(); abort('location'); query.value = ''; apiKey.value = undefined; void loadConfig() }, { immediate: true })
+onBeforeUnmount(() => { stopSearch(); abort('location'); abort('config') })
 </script>
 
 <template>
@@ -195,34 +128,20 @@ onBeforeUnmount(() => {
             <div ref="searchAnchor" class="map-search relative w-full rounded-full text-on-surface">
               <SearchBox v-model="query" v-bind="{ ...nativeAttrs($attrs, controlBindings), ...searchBindings }" :debounced="false" :clearable="false" :placeholder="searchPlaceholder" class="pe-22" />
               <div class="absolute inset-y-0 right-1 flex items-center">
-                <button v-if="modelValue" type="button" class="map-tool" aria-label="Clear location" :disabled="props.disabled" @click="choose(null)">
-                  <Icon name="close" />
-                </button>
-                <button type="button" class="map-tool" aria-label="Use current location" :disabled="props.disabled || loading" @click="getCurrentLocation">
-                  <Icon name="crosshair" />
-                </button>
+                <button v-if="modelValue" type="button" class="inline-flex size-10 items-center justify-center rounded-full hover:bg-on-surface/[8%] disabled:opacity-50" aria-label="Clear location" :disabled="props.disabled" @click="choose(null)"><Icon name="close" /></button>
+                <button type="button" class="inline-flex size-10 items-center justify-center rounded-full hover:bg-on-surface/[8%] disabled:opacity-50" aria-label="Use current location" :disabled="props.disabled || loading" @click="getCurrentLocation"><Icon name="crosshair" /></button>
               </div>
             </div>
           </PopoverAnchor>
           <PopoverContent match-width class="location-search-results gap-0 p-1 max-h-72 overflow-y-auto" align="start" :side-offset="4" :auto-focus-on-open="false" :restore-focus-on-close="false" :preserve-outside-interaction="[...getOutsideInteractionSelectors(), '.map-search']">
-            <LoadingState v-if="searching" size="sm" label="Searching…" class="min-h-24 px-4 py-5" />
+            <LoadingState v-if="pending.search" size="sm" label="Searching…" class="min-h-24 px-4 py-5" />
             <div v-else-if="!predictions.length && !error" role="status" class="flex min-h-24 flex-col items-center justify-center gap-1 px-4 py-5 text-center text-sm">
-              <span>No results</span>
-              <span class="text-muted">Try another place or address.</span>
+              <span>No results</span><span class="text-muted">Try another place or address.</span>
             </div>
             <div v-else-if="predictions.length" :id="resultsId" role="listbox" aria-label="Location search results" data-slot="menu-viewport">
-              <button
-                v-for="(prediction, index) in predictions"
-                v-bind="{ id: resultsId + '-' + index, role: 'option', 'aria-selected': active === index }"
-                :key="prediction.id"
-                type="button"
-                tabindex="-1"
-                data-slot="menu-item"
-                :data-highlighted="active === index ? '' : undefined"
-                @pointerdown.prevent
-                @pointermove="active = index"
-                @click="selectPrediction(prediction)"
-              >
+              <button v-for="(prediction, index) in predictions" :key="prediction.id" type="button" tabindex="-1" data-slot="menu-item"
+                v-bind="{ id: `${resultsId}-${index}`, role: 'option', 'aria-selected': active === index }"
+                :data-highlighted="active === index ? '' : undefined" @pointerdown.prevent @pointermove="active = index" @click="selectPrediction(prediction)">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-on-surface/[5%] text-muted"><Icon name="map-pin" /></span>
                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span class="text-sm font-medium leading-5">{{ prediction.primaryText }}</span>
@@ -234,9 +153,7 @@ onBeforeUnmount(() => {
         </Popover>
         <div v-if="error" role="alert" class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-surface px-3 py-2 text-sm text-on-surface shadow-md">
           <span>{{ error.message }}</span>
-          <button type="button" class="rounded px-1 py-1 font-medium text-primary underline underline-offset-4" :disabled="loading || searching" @click="error.retry()">
-            {{ error.actionLabel ?? 'Try again' }}
-          </button>
+          <button type="button" class="rounded px-1 py-1 font-medium text-primary underline underline-offset-4" :disabled="loading || pending.search" @click="error.retry()">{{ error.actionLabel ?? 'Try again' }}</button>
         </div>
       </div>
     </div>
@@ -245,25 +162,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .location-preview { clip-path: inset(0 round 1rem); }
-.map-top-shade {
-  background: linear-gradient(to bottom, rgb(0 0 0 / 10%), transparent), linear-gradient(to bottom, color-mix(in srgb, var(--md-sys-color-surface) 65%, transparent), transparent);
-  backdrop-filter: blur(3px);
-  mask-image: linear-gradient(black, transparent);
-}
-.map-tool {
-  display: inline-flex;
-  width: 40px;
-  height: 40px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-}
-.map-tool:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
-.map-tool:disabled { opacity: 0.5; }
+.map-top-shade { background: linear-gradient(to bottom, rgb(0 0 0 / 10%), transparent), linear-gradient(to bottom, color-mix(in srgb, var(--md-sys-color-surface) 65%, transparent), transparent); backdrop-filter: blur(3px); mask-image: linear-gradient(black, transparent); }
 .location-preview :deep(.leaflet-top.leaflet-left) { top: auto; right: 12px; bottom: 32px; left: auto; }
 .location-preview :deep(.leaflet-control-zoom) { margin: 0; overflow: hidden; border: 0; border-radius: 12px; box-shadow: 0 2px 8px #0002; }
 .location-preview :deep(.leaflet-control-zoom a) { background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
-@media (prefers-reduced-transparency: reduce) {
-  .map-top-shade { background: var(--md-sys-color-surface); backdrop-filter: none; mask-image: none; }
-}
+@media (prefers-reduced-transparency: reduce) { .map-top-shade { background: var(--md-sys-color-surface); backdrop-filter: none; mask-image: none; } }
 </style>

@@ -2,17 +2,11 @@
 import { Chip } from '@southneuhof/loom-m3-vue'
 import { computed } from 'vue'
 
-type StatusChipColor = 'primary' | 'secondary' | 'tertiary' | 'warning' | 'error' | 'info' | 'success' | 'neutral'
-
 const props = withDefaults(defineProps<{
-  color?: StatusChipColor | null
+  color?: 'primary' | 'secondary' | 'tertiary' | 'warning' | 'error' | 'info' | 'success' | 'neutral' | null
   variant?: 'fill' | 'tonal' | 'outline'
   interactive?: boolean
-}>(), {
-  color: 'primary',
-  variant: 'fill',
-  interactive: false,
-})
+}>(), { color: 'primary', variant: 'fill', interactive: false })
 
 const colorMap = {
   primary: ['bg-primary text-on-primary', 'bg-primary-container text-on-primary-container', 'outline-primary/[24%]'],
@@ -24,17 +18,12 @@ const colorMap = {
   info: ['bg-info text-on-info', 'bg-info-container text-on-info-container', 'outline-info/[24%]'],
   neutral: ['bg-surface-variant text-on-surface-variant', 'bg-surface-container-high text-on-surface', 'outline-outline/[24%]'],
 }
-const variants = { fill: 0, tonal: 1, outline: 2 }
 const tone = computed(() => props.color === null
   ? 'bg-surface-container-highest text-on-surface'
-  : [colorMap[props.color][variants[props.variant]], props.variant === 'outline' && 'bg-transparent outline outline-1 -outline-offset-1'])
+  : [colorMap[props.color][props.variant === 'fill' ? 0 : props.variant === 'tonal' ? 1 : 2], props.variant === 'outline' && 'bg-transparent outline outline-1 -outline-offset-1'])
 </script>
 
 <template>
-  <Chip v-if="interactive" variant="assist" :class="['w-fit whitespace-nowrap border-0', tone]">
-    <slot />
-  </Chip>
-  <span v-else :class="['inline-flex w-fit items-center whitespace-nowrap rounded-m3-sm px-2 py-1 m3-label-large', tone]">
-    <slot />
-  </span>
+  <Chip v-if="interactive" variant="assist" :class="['w-fit whitespace-nowrap border-0', tone]"><slot /></Chip>
+  <span v-else :class="['inline-flex w-fit items-center whitespace-nowrap rounded-m3-sm px-2 py-1 m3-label-large', tone]"><slot /></span>
 </template>

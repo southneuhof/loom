@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
-import { FrameworkPlugin, type FrameworkPluginOptions } from '../../adapters/plugin'
+import { FrameworkPlugin, type FrameworkPluginOptions } from '../../plugin'
 
 export function withApp<T>(setup: () => T, options: FrameworkPluginOptions = {}) {
   let result!: T

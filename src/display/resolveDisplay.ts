@@ -1,8 +1,39 @@
 import { useDisplayFormatters, type DisplayFormatters } from './formatters'
-import type { DetailFieldEntry } from '../details/contracts'
-import type { DisplayField } from './contracts'
-import { resolveLabel, type LabelDictionary } from '../contracts/labels'
-import type { TableColumnCell, TableColumnEntry } from '../tables/contracts'
+import type { DetailFieldEntry } from '../details'
+import { resolveLabel, type Label, type LabelDictionary } from '../contracts'
+import type { DisplayRendererKey, DisplayRendererProps } from '../renderers/displayContracts'
+import type { TableColumnCell, TableColumnEntry } from '../tables'
+
+export interface DisplayField<TRecord extends object = Record<string, unknown>, TValue = unknown, TRenderer extends DisplayRendererKey = DisplayRendererKey> {
+  readonly label?: Label
+  readonly read?: (record: TRecord) => TValue
+  readonly renderer?: TRenderer
+  readonly props?: DisplayRendererProps<TRenderer>
+  readonly format?: string
+}
+
+export type DisplayValueConfiguration<TRecord extends object = Record<string, unknown>, TValue = unknown, TRenderer extends DisplayRendererKey = DisplayRendererKey> =
+  | Omit<DisplayField<TRecord, TValue, never>, 'label'>
+  | (TRenderer extends DisplayRendererKey ? Omit<DisplayField<TRecord, TValue, TRenderer>, 'label'> : never)
+
+export function groupSections<T>(
+  entries: readonly T[], keyOf: (entry: T) => string,
+  sections?: readonly { title: string; description?: string; fields: readonly string[] }[],
+) {
+  const groups: { key: string; title?: string; description?: string; entries: readonly T[] }[] = []
+  if (!sections?.length) return groups.concat({ key: 'default', entries })
+  const remaining = new Map(entries.map((entry) => [keyOf(entry), entry]))
+  for (const [index, section] of sections.entries()) {
+    const members = section.fields.flatMap((key) => {
+      const entry = remaining.get(key)
+      remaining.delete(key)
+      return entry === undefined ? [] : [entry]
+    })
+    if (members.length) groups.push({ key: `section-${index}`, title: section.title, description: section.description, entries: members })
+  }
+  if (remaining.size) groups.push({ key: 'section-remaining', entries: [...remaining.values()] })
+  return groups
+}
 
 export interface ResolvedDisplayField<TRecord extends object = Record<string, unknown>, TContext extends object = {}> extends Omit<DisplayField<TRecord>, 'props'> {
   readonly formatters?: DisplayFormatters
@@ -58,7 +89,7 @@ export function displayFieldForRecord<TRecord extends object, TContext extends o
   if (!field.cell) return field
   const { cell, ...base } = field
   const configured = typeof cell === 'function' ? cell({ record, context }) : cell
-  const resolved = { ...base, ...configured, props: { ...configured.props } }
+  const resolved = { ...base, ...configured, props: { ...(configured.props as Record<string, unknown> | undefined) } }
   checkFormatter(resolved)
   return resolved
 }

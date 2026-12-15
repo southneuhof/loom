@@ -1,12 +1,11 @@
-import { inject, type InjectionKey } from 'vue'
-import type { AccessAdapter } from '../contracts/access'
-import type { QueryLocationAdapter, QueryValues } from '../query/contracts'
-import { WriteRefreshError, type SchemaIssue, type SubmitError } from '../contracts/results'
-import type { AssetAdapter } from '../assets/contracts'
+import { hasInjectionContext, inject, type InjectionKey } from 'vue'
+import type { QueryClient } from '@tanstack/vue-query'
+import { isRecord, WriteRefreshError, type AccessAdapter, type SchemaIssue, type SubmitError } from './contracts'
+import type { AssetAdapter } from './assets/index'
+import type { QueryLocationAdapter, QueryValues } from './query/client'
+import { createFrameworkQueryClient } from './query/client'
 
-export interface DataAdapter {
-  normalizeError: (error: unknown) => SubmitError
-}
+export interface DataAdapter { normalizeError: (error: unknown) => SubmitError }
 export type UiAdapter = { colorPreference(): { value: 'light' | 'dark' } }
 export type QueryRuntimeDefaults = { staleTime?: number; retry?: number; refetchOnWindowFocus?: boolean }
 export interface FrameworkAdaptersInput {
@@ -18,9 +17,12 @@ export interface FrameworkAdaptersInput {
   ui?: UiAdapter
   assets?: AssetAdapter
 }
-export type ResolvedFrameworkAdapters = Required<Pick<FrameworkAdaptersInput, 'query' | 'access' | 'ui'>> & { data: DataAdapter; assets?: AssetAdapter; principalKey?: FrameworkAdaptersInput['principalKey'] }
+export type ResolvedFrameworkAdapters = Required<Pick<FrameworkAdaptersInput, 'query' | 'access' | 'ui'>> & {
+  data: DataAdapter
+  assets?: AssetAdapter
+  principalKey?: FrameworkAdaptersInput['principalKey']
+}
 
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 function isIssue(value: unknown): value is SchemaIssue {
   return isRecord(value) && typeof value.message === 'string' && Array.isArray(value.path)
     && value.path.every(part => typeof part === 'string' || typeof part === 'number')
@@ -47,6 +49,7 @@ export const defaultDataAdapter: DataAdapter = {
     }
   },
 }
+
 export function createMemoryQueryLocationAdapter(): QueryLocationAdapter {
   const values = new Map<string, QueryValues>()
   const listeners = new Map<string, Set<(values: QueryValues) => void>>()
@@ -66,14 +69,30 @@ export function createMemoryQueryLocationAdapter(): QueryLocationAdapter {
 
 export const defaultAccessAdapter: AccessAdapter = { allows: () => true }
 const defaultUiAdapter: UiAdapter = { colorPreference: () => ({ value: 'light' }) }
-export function resolveFrameworkAdapters({ data, query = createMemoryQueryLocationAdapter(), access = defaultAccessAdapter, ui = defaultUiAdapter, assets, principalKey }: FrameworkAdaptersInput = {}): ResolvedFrameworkAdapters {
+
+export function resolveFrameworkAdapters({
+  data, query = createMemoryQueryLocationAdapter(), access = defaultAccessAdapter, ui = defaultUiAdapter, assets, principalKey,
+}: FrameworkAdaptersInput = {}): ResolvedFrameworkAdapters {
   return { data: { ...defaultDataAdapter, ...data }, query, access, ui, principalKey, ...(assets && { assets }) }
 }
 
-export const frameworkAdaptersKey: InjectionKey<ResolvedFrameworkAdapters> = Symbol.for('loom-adapters')
-export function useFrameworkAdapters(): ResolvedFrameworkAdapters {
-  const adapters = inject(frameworkAdaptersKey)
-  if (!adapters) throw new Error('[loom] FrameworkPlugin is not installed.')
-  return adapters
+export interface ResourceRuntime {
+  readonly adapters: ResolvedFrameworkAdapters
+  readonly queryClient: QueryClient
 }
-export const useFrameworkUi = (): UiAdapter => inject(frameworkAdaptersKey)?.ui ?? defaultUiAdapter
+
+export const resourceRuntimeKey: InjectionKey<ResourceRuntime> = Symbol.for('loom-runtime')
+
+export function createResourceRuntime(options: { adapters?: FrameworkAdaptersInput; queryClient?: QueryClient } = {}): ResourceRuntime {
+  const { adapters, queryClient } = options
+  return { adapters: resolveFrameworkAdapters(adapters), queryClient: queryClient ?? createFrameworkQueryClient(adapters?.queryDefaults) }
+}
+
+export function useResourceRuntime(): ResourceRuntime {
+  const runtime = hasInjectionContext() ? inject(resourceRuntimeKey) : undefined
+  if (!runtime) throw new Error('[loom] FrameworkPlugin is not installed.')
+  return runtime
+}
+
+export const useFrameworkAdapters = (): ResolvedFrameworkAdapters => useResourceRuntime().adapters
+export const useFrameworkUi = (): UiAdapter => (hasInjectionContext() ? inject(resourceRuntimeKey, undefined)?.adapters.ui : undefined) ?? defaultUiAdapter

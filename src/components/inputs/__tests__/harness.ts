@@ -1,23 +1,20 @@
 import { onTestFinished } from 'vitest'
 import { createApp, h, nextTick, ref, shallowRef, type Component } from 'vue'
 import type { QueryClient } from '@tanstack/vue-query'
-import { FrameworkPlugin } from '../../../adapters/plugin'
-import type { FrameworkAdaptersInput } from '../../../adapters/projectAdapters'
-import type { AssetAdapter, AssetValue } from '../../../assets/contracts'
+import { FrameworkPlugin } from '../../../plugin'
+import type { FrameworkAdaptersInput } from '../../../runtime'
+import type { AssetAdapter, AssetValue } from '../../../assets/index'
 
 export const testAssetAdapter: AssetAdapter = {
   read(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-    const asset = value as Record<string, unknown>
-    if (asset.kind !== 'file' || typeof asset.id !== 'string' || typeof asset.url !== 'string' || typeof asset.name !== 'string') return null
-    return value as AssetValue
+    const a = value as Record<string, unknown>
+    return a.kind === 'file' && typeof a.id === 'string' && typeof a.url === 'string' && typeof a.name === 'string'
+      ? (value as AssetValue)
+      : null
   },
-  preview(asset) {
-    return { imageURL: asset.url, thumbnailURL: asset.url }
-  },
-  async upload() {
-    throw new Error('Test asset upload is not configured.')
-  },
+  preview: (item) => ({ imageURL: item.url, thumbnailURL: item.url }),
+  async upload() { throw new Error('Test asset upload is not configured.') },
 }
 
 export function mountInput<T>(component: Component, options: {
@@ -38,48 +35,28 @@ export function mountInput<T>(component: Component, options: {
     render: () => h(component, {
       ...props.value,
       modelValue: model.value,
-      'onUpdate:modelValue': (value: T) => {
-        model.value = value
-        options.onUpdate?.(value)
-      },
+      'onUpdate:modelValue': (value: T) => { model.value = value; options.onUpdate?.(value) },
     }, options.slots),
   })
   if (options.framework !== false) {
-    app.use(FrameworkPlugin, {
-      adapters: { assets: testAssetAdapter, ...options.adapters },
-      queryClient: options.queryClient,
-    })
+    app.use(FrameworkPlugin, { adapters: { assets: testAssetAdapter, ...options.adapters }, queryClient: options.queryClient })
   }
   if (options.idPrefix) app.config.idPrefix = options.idPrefix
   app.mount(host)
   let active = true
-  function cleanup() {
-    if (!active) return
-    active = false
-    app.unmount()
-    host.remove()
-  }
+  const cleanup = () => { if (!active) return; active = false; app.unmount(); host.remove() }
   onTestFinished(cleanup)
   return {
-    app,
-    host,
-    model,
+    app, host, model, cleanup,
     find: <E extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<E>(selector)!,
     click: (label: string) => host.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click(),
     setProps(value: Record<string, unknown>) { props.value = { ...props.value, ...value } },
-    async flush() {
-      await Promise.resolve()
-      await nextTick()
-      await Promise.resolve()
-      await nextTick()
-    },
-    cleanup,
+    async flush() { await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick() },
   }
 }
 
-export function asset(name: string): AssetValue {
-  return { kind: 'file', id: `/uploads/${name}`, url: `https://files.test/${name}`, name }
-}
+export const asset = (name: string): AssetValue =>
+  ({ kind: 'file', id: `/uploads/${name}`, url: `https://files.test/${name}`, name })
 
 export function selectFiles(host: HTMLElement, ...files: File[]) {
   const input = host.querySelector<HTMLInputElement>('input[type="file"]')!
@@ -94,7 +71,7 @@ export function dropFile(element: Element, file: File) {
 }
 
 export async function frame(times = 4) {
-  for (let attempt = 0; attempt < times; attempt += 1) {
+  for (let i = 0; i < times; i += 1) {
     await nextTick()
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     await nextTick()

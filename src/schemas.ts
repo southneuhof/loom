@@ -1,5 +1,15 @@
 import { core, type ZodType } from 'zod'
-import type { RawSchema, RawSchemaOutput, SchemaParseResult } from './contracts'
+import type { SchemaIssue } from './contracts'
+
+export interface RawSchema<TInput = unknown, TOutput = unknown> {
+  readonly _input: TInput
+  readonly _output: TOutput
+  parseAsync: (input: unknown) => Promise<TOutput>
+}
+
+export type RawSchemaInput<TSchema extends RawSchema> = TSchema['_input']
+export type RawSchemaOutput<TSchema extends RawSchema> = TSchema['_output']
+export type SchemaParseResult<TOutput> = { success: true; data: TOutput } | { success: false; issues: SchemaIssue[] }
 
 type Definition = {
   type: string
@@ -49,9 +59,7 @@ function required(schema: Inspectable): boolean {
 function stringOptions(schema: Inspectable): string[] | undefined {
   let def: Definition | undefined
   for (const current of schemaChain(schema)) def = current._def
-  if (def?.type === 'literal' && def.values?.every((value): value is string => typeof value === 'string')) {
-    return [...new Set(def.values)]
-  }
+  if (def?.type === 'literal' && def.values?.every((value): value is string => typeof value === 'string')) return [...new Set(def.values)]
   if (def?.type === 'enum') {
     const values = Object.values(def.entries ?? {}).filter((value): value is string => typeof value === 'string')
     return values.length ? [...new Set(values)] : undefined
@@ -103,12 +111,12 @@ export function createSchemaRuntime<TSchema extends RawSchema<object, object>>(s
   }
 }
 
-export function schemaSortValues(schema: RawSchema): readonly string[] | undefined {
+export const schemaSortValues = (schema: RawSchema): readonly string[] | undefined => {
   const field = objectSchema(schema)?.shape.sort
   return field && stringOptions(field)
 }
 
-export function schemaOutputKeys(schema: RawSchema): readonly string[] | undefined {
+export const schemaOutputKeys = (schema: RawSchema): readonly string[] | undefined => {
   const output = objectSchema(schema, 'out')
   return output && Object.getOwnPropertyNames(output.shape)
 }

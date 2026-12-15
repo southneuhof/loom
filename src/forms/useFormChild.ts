@@ -6,21 +6,17 @@ export function useFormChild<TInput extends object, TOutput extends object, TRes
   const slots = useSlots()
   return {
     instance,
-    slotNames: () => Object.keys(slots).filter(name => name === 'loading' || name === 'load-error' || name.startsWith('input:')),
+    slotNames: () => Object.keys(slots).filter(n => n === 'loading' || n === 'load-error' || n.startsWith('input:')),
     state: {
-      draft: computed(() => instance.value?.draft),
-      dirty: computed(() => instance.value?.dirty ?? false),
-      submitting: computed(() => instance.value?.submitting ?? false),
-      submitPending: computed(() => instance.value?.submitPending ?? false),
-      postWriteError: computed(() => instance.value?.postWriteError),
-      validating: computed(() => instance.value?.validating ?? false),
+      draft: computed(() => instance.value?.draft), dirty: computed(() => instance.value?.dirty ?? false),
+      submitting: computed(() => instance.value?.submitting ?? false), submitPending: computed(() => instance.value?.submitPending ?? false),
+      postWriteError: computed(() => instance.value?.postWriteError), validating: computed(() => instance.value?.validating ?? false),
       inputPending: computed(() => instance.value?.inputPending ?? false),
     },
     actions: {
       validate: () => instance.value?.validate(),
       submit: (options?: FormSubmitOptions<TInput, TOutput, TResult, TContext>) => instance.value?.submit(options),
-      reset: () => instance.value?.reset(),
-      refresh: () => instance.value?.refresh(),
+      reset: () => instance.value?.reset(), refresh: () => instance.value?.refresh(),
     },
   }
 }

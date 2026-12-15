@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { useNamespacedQuery } from '../namespace'
-import type { QueryLocationAdapter, QueryValues } from '../contracts'
+import type { QueryLocationAdapter, QueryValues } from '../client'
 import { withApp } from './harness'
 
 it('isolates URL bindings, applies defaults, restores history and avoids duplicate writes', async () => {

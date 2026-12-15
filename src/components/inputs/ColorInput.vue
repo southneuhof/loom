@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
 import { IconButton, Popover, PopoverContent, PopoverTrigger } from '@southneuhof/loom-m3-vue'
-import BaseInput from './BaseInput.vue'
 import Icon from '../base/Icon.vue'
+import BaseInput from './BaseInput.vue'
 import { commonProps, type TouchValidationEvents } from './commonprops'
 import { fieldAttrs, nativeAttrs } from './fieldAttrs'
-import { alphaPercentToHex, hexAlphaToPercent, normalizeHexColor, sanitizeHexInput, sanitizePercentInput } from './color.utils'
 
 type PresetColor = { id: string; label?: string; value: string }
 defineOptions({ inheritAttrs: false })
@@ -16,37 +15,25 @@ const props = defineProps({
 })
 const emit = defineEmits<TouchValidationEvents>()
 const model = defineModel<string>({ default: '' })
-const color = computed(() => normalizeHexColor(model.value))
+
+const clamp = (n: number) => Math.min(100, Math.max(0, n))
+const toHexAlpha = (n: number) => Math.round(clamp(n) / 100 * 255).toString(16).padStart(2, '0').toUpperCase()
+const normalizeHex = (v: string) => { const h = v.trim().toUpperCase(); return /^#[0-9A-F]{6}$/.test(h) ? `${h}FF` : /^#[0-9A-F]{8}$/.test(h) ? h : '' }
+
+const color = computed(() => normalizeHex(model.value))
 const rgb = computed(() => color.value.slice(0, 7) || '#FFFFFF')
 const alpha = computed(() => color.value.slice(7) || 'FF')
-const opacity = computed(() => hexAlphaToPercent(alpha.value))
+const opacity = computed(() => Math.round(Number.parseInt(alpha.value || 'FF', 16) / 255 * 100))
 const hexText = ref('')
 const alphaText = ref('')
 
-function resetDraft() {
-  hexText.value = rgb.value.slice(1)
-  alphaText.value = String(opacity.value)
-}
+const resetDraft = () => { hexText.value = rgb.value.slice(1); alphaText.value = String(opacity.value) }
 watch(color, resetDraft, { immediate: true })
 
-function commit(value: string) {
-  model.value = value
-  resetDraft()
-  emit('validation:touch')
-}
-function setHex() {
-  if (hexText.value.length === 6) commit(`#${hexText.value}${alpha.value}`)
-  else resetDraft()
-}
-function setAlpha() {
-  if (alphaText.value) commit(`${rgb.value}${alphaPercentToHex(Number(alphaText.value))}`)
-  else resetDraft()
-}
-function setPreset(value: string) {
-  const preset = normalizeHexColor(value)
-  if (preset) commit(preset)
-}
-const inputValue = (event: Event) => (event.target as HTMLInputElement).value
+const commit = (value: string) => { model.value = value; resetDraft(); emit('validation:touch') }
+const setHex = () => hexText.value.length === 6 ? commit(`#${hexText.value}${alpha.value}`) : resetDraft()
+const setAlpha = () => alphaText.value ? commit(`${rgb.value}${toHexAlpha(Number(alphaText.value))}`) : resetDraft()
+const val = (event: Event) => (event.target as HTMLInputElement).value
 </script>
 
 <template>
@@ -63,34 +50,32 @@ const inputValue = (event: Event) => (event.target as HTMLInputElement).value
       <PopoverContent v-if="!disabled" align="start" :side-offset="4" class="w-72 max-w-[calc(100vw-32px)] space-y-3">
         <label class="flex items-center justify-between gap-3">
           <span>Color</span>
-          <input type="color" :value="rgb" class="h-9 w-20 cursor-pointer" @input="commit(`${inputValue($event).toUpperCase()}${alpha}`)" />
+          <input type="color" :value="rgb" class="h-9 w-20 cursor-pointer" @input="commit(`${val($event).toUpperCase()}${alpha}`)" />
         </label>
         <label class="flex items-center gap-3">
           <span>Opacity</span>
-          <input type="range" min="0" max="100" :value="opacity" class="min-w-0 flex-1"
-            @input="commit(`${rgb}${alphaPercentToHex(Number(inputValue($event)))}`)" />
+          <input type="range" min="0" max="100" :value="opacity" class="min-w-0 flex-1" @input="commit(`${rgb}${toHexAlpha(Number(val($event)))}`)" />
         </label>
         <div class="flex items-center gap-2">
           <label class="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-outline px-2 py-1">
             <span>Hex</span>
             <input :value="hexText" class="min-w-0 w-full bg-transparent"
-              @input="(event) => { hexText = sanitizeHexInput(inputValue(event)); (event.target as HTMLInputElement).value = hexText }"
+              @input="(e) => { hexText = val(e).replace(/[^0-9a-f]/gi, '').slice(0, 6).toUpperCase(); (e.target as HTMLInputElement).value = hexText }"
               @blur="setHex" @keydown.enter.prevent="setHex" />
           </label>
           <label class="flex items-center rounded-md border border-outline px-2 py-1">
             <input :value="alphaText" inputmode="numeric" aria-label="Opacity percentage" class="w-9 bg-transparent text-right"
-              @input="(event) => { alphaText = sanitizePercentInput(inputValue(event)); (event.target as HTMLInputElement).value = alphaText }"
+              @input="(e) => { const d = val(e).replace(/\D/g, ''); alphaText = d ? String(clamp(Number(d))) : ''; (e.target as HTMLInputElement).value = alphaText }"
               @blur="setAlpha" @keydown.enter.prevent="setAlpha" />%
           </label>
-          <IconButton v-if="color" variant="standard" ariaLabel="Clear color" type="button" @click="commit('')">
-            <Icon name="close" size="sm" />
-          </IconButton>
+          <IconButton v-if="color" variant="standard" ariaLabel="Clear color" type="button" @click="commit('')"><Icon name="close" size="sm" /></IconButton>
         </div>
         <div v-if="presetColors.length" class="grid grid-cols-5 gap-2" role="group" aria-label="Preset colors">
           <button v-for="preset in presetColors" :key="preset.id" type="button" :aria-label="preset.label || preset.id"
-            :aria-pressed="color === normalizeHexColor(preset.value)"
-            class="swatch h-9 rounded-md border border-outline-variant aria-pressed:ring-2 aria-pressed:ring-primary" @click="setPreset(preset.value)">
-            <span :style="{ backgroundColor: normalizeHexColor(preset.value) }" />
+            :aria-pressed="color === normalizeHex(preset.value)"
+            class="swatch h-9 rounded-md border border-outline-variant aria-pressed:ring-2 aria-pressed:ring-primary"
+            @click="normalizeHex(preset.value) && commit(normalizeHex(preset.value))">
+            <span :style="{ backgroundColor: normalizeHex(preset.value) }" />
           </button>
         </div>
       </PopoverContent>
@@ -99,12 +84,6 @@ const inputValue = (event: Event) => (event.target as HTMLInputElement).value
 </template>
 
 <style scoped>
-.swatch {
-  overflow: hidden;
-  background: conic-gradient(#ddd 25%, white 0 50%, #ddd 0 75%, white 0) 0 0 / 10px 10px;
-}
-.swatch > span {
-  display: block;
-  height: 100%;
-}
+.swatch { overflow: hidden; background: conic-gradient(#ddd 25%, white 0 50%, #ddd 0 75%, white 0) 0 0 / 10px 10px; }
+.swatch > span { display: block; height: 100%; }
 </style>

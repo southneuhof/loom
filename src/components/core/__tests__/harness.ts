@@ -1,10 +1,9 @@
-import { createApp, shallowReactive, h, nextTick, type Component } from 'vue'
+import { createApp, h, nextTick, shallowReactive, type Component } from 'vue'
 import { onTestFinished } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { createResourceRuntime, type ResourceRuntime } from '../../../adapters/resourceRuntime'
-import { FrameworkPlugin } from '../../../adapters/plugin'
+import { createResourceRuntime, type FrameworkAdaptersInput, type ResourceRuntime } from '../../../runtime'
+import { FrameworkPlugin } from '../../../plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
-import type { FrameworkAdaptersInput } from '../../../adapters/projectAdapters'
 import { testAssetAdapter } from '../../inputs/__tests__/harness'
 import type { RendererRegistriesInput } from '../../../renderers/registry'
 import type { FrameworkUiDefaultsInput } from '../../../defaults/uiDefaults'
@@ -20,11 +19,14 @@ export interface MountOptions {
   slots?: Record<string, (scope: Record<string, unknown>) => unknown>
 }
 
-export function mountCore<TExposed = Record<string, unknown>>(component: Component, props: Record<string, unknown> | ((runtime: ResourceRuntime) => Record<string, unknown>), options: MountOptions = {}) {
+export function mountCore<TExposed = Record<string, unknown>>(
+  component: Component,
+  props: Record<string, unknown> | ((runtime: ResourceRuntime) => Record<string, unknown>),
+  options: MountOptions = {},
+) {
   const host = document.createElement('div')
   document.body.appendChild(host)
   let exposed: TExposed | undefined
-
   const runtime = options.runtime ?? createResourceRuntime({
     adapters: { assets: testAssetAdapter, ...options.adapters },
     queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }),
@@ -41,18 +43,10 @@ export function mountCore<TExposed = Record<string, unknown>>(component: Compone
     history: createMemoryHistory(),
     routes: [{ path: '/:pathMatch(.*)*', name: 'test-route', component: { render: () => null } }],
   })
-  app.use(router)
-  app.use(FrameworkPlugin, {
-    runtime,
-    renderers: options.renderers,
-    uiDefaults: options.uiDefaults,
-  })
+  app.use(router).use(FrameworkPlugin, { runtime, renderers: options.renderers, uiDefaults: options.uiDefaults })
   let mounted = true
   app.onUnmount(() => { mounted = false })
-  const unmount = () => {
-    if (mounted) app.unmount()
-    host.remove()
-  }
+  const unmount = () => { if (mounted) app.unmount(); host.remove() }
   onTestFinished(unmount)
   const mountErrors: unknown[] = []
   app.config.errorHandler = (error) => { mountErrors.push(error) }
@@ -65,13 +59,9 @@ export function mountCore<TExposed = Record<string, unknown>>(component: Compone
   } finally {
     app.config.errorHandler = undefined
   }
-
   return {
     app, router, host, runtime, unmount,
-    setProps(patch: Record<string, unknown>) {
-      Object.assign(overrides, patch)
-      return nextTick()
-    },
+    setProps(patch: Record<string, unknown>) { Object.assign(overrides, patch); return nextTick() },
     exposed: () => exposed as TExposed & Record<string, unknown>,
     text: () => host.textContent ?? '',
     find: <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector),
@@ -80,15 +70,11 @@ export function mountCore<TExposed = Record<string, unknown>>(component: Compone
 }
 
 export async function flush(times = 6) {
-  for (let attempt = 0; attempt < times; attempt += 1) {
-    await Promise.resolve()
-    await nextTick()
-  }
+  for (let i = 0; i < times; i += 1) { await Promise.resolve(); await nextTick() }
 }
 
-export function fieldInput(view: { host: HTMLElement }, key: string) {
-  return view.host.querySelector<HTMLInputElement>(`[id$="-field-${key}"]`)!
-}
+export const fieldInput = (view: { host: HTMLElement }, key: string) =>
+  view.host.querySelector<HTMLInputElement>(`[id$="-field-${key}"]`)!
 
 export function setText(view: { host: HTMLElement }, key: string, value: string, inputType = 'insertText') {
   const input = fieldInput(view, key)

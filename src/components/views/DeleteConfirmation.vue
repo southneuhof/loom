@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'
-import { WriteRefreshError } from '../../contracts/results'
+import { WriteRefreshError } from '../../contracts'
 import type { ListViewDeleteState } from './contracts'
 
 defineProps<{ state: ListViewDeleteState; confirm: () => unknown; showError?: boolean }>()
@@ -9,8 +9,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 <template>
   <div v-if="showError && state.error" role="alert" class="max-w-64 whitespace-normal text-sm text-error">
-    <p v-if="state.error instanceof WriteRefreshError">Changes saved. Could not refresh the data.</p>
-    <p v-else>The delete may have completed. Check the record before trying again.</p>
+    <p>{{ state.error instanceof WriteRefreshError ? 'Changes saved. Could not refresh the data.' : 'The delete may have completed. Check the record before trying again.' }}</p>
     <p>{{ state.error.message }}</p>
     <Button v-if="state.refresh" type="button" variant="text" :disabled="state.refreshing" @click.stop="state.refresh()">Retry refresh</Button>
   </div>

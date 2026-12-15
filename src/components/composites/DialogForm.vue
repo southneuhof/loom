@@ -3,11 +3,11 @@ import { computed, inject, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@southneuhof/loom-m3-vue'
 import { getOutsideInteractionSelectors } from '../../utilities/outside-interaction'
 import type { FormDraftSnapshot, FormSubmission, FormSubmitOptions } from '../../forms/contracts'
-import type { SubmitError } from '../../contracts/results'
+import type { SubmitError } from '../../contracts'
 import type { DialogFormCloseReason, DialogFormProps, DialogFormSlots, FormProps } from '../../forms/props'
 import { useFormChild } from '../../forms/useFormChild'
 import Form from '../core/Form.vue'
-import { defaultDataAdapter, frameworkAdaptersKey, normalizeWriteError } from '../../adapters/projectAdapters'
+import { defaultDataAdapter, normalizeWriteError, resourceRuntimeKey } from '../../runtime'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 
 defineOptions({ inheritAttrs: false })
@@ -19,31 +19,26 @@ defineSlots<DialogFormSlots<TInput, TKeys, TOutput, TResult, TContext>>()
 const emit = defineEmits<{
   'update:modelValue': [value: FormDraftSnapshot<TInput>]
   submitted: [submission: FormSubmission<TOutput, TResult>]
-  error: [error: SubmitError]
-  reset: []
-  open: []; close: []
+  error: [error: SubmitError]; reset: []; open: []; close: []
 }>()
 
 const { instance, state, actions, slotNames } = useFormChild<TInput, TOutput, TResult, TContext>()
 const { dirty, submitting, submitPending, postWriteError, validating, inputPending } = state
 const controlled = computed(() => props.modelValue !== undefined || props['onUpdate:modelValue'] !== undefined || !props.submit)
-const updateModel = (value: FormDraftSnapshot<TInput>) => emit('update:modelValue', value)
 const formProps = computed(() => {
-  const { open: dialogOpen, title, description, closeOnSubmitted, beforeClose, cancelLabel, class: dialogClass, style, modelValue, submit, 'onUpdate:modelValue': update, ...rest } = props
-  if (controlled.value) return { ...rest, modelValue, submit, 'onUpdate:modelValue': updateModel }
-  return { ...rest, submit }
+  const { open: _o, title: _t, description: _d, closeOnSubmitted: _c, beforeClose: _b, cancelLabel: _cl, class: _cls, style: _s, modelValue, submit, 'onUpdate:modelValue': _u, ...rest } = props
+  return controlled.value ? { ...rest, modelValue, submit, 'onUpdate:modelValue': (value: FormDraftSnapshot<TInput>) => emit('update:modelValue', value) } : { ...rest, submit }
 })
 const ui = useFrameworkUiDefaults()
 const submitLabel = computed(() => props.submitLabel ?? ui.submitLabel)
-const data = inject(frameworkAdaptersKey, null)?.data ?? defaultDataAdapter
+const data = inject(resourceRuntimeKey, undefined)?.adapters.data ?? defaultDataAdapter
 const session = shallowRef(0)
 const closing = shallowRef<symbol>()
 let submittedAt = 0
 watch(open, (value) => {
   if (value) session.value++
   closing.value = undefined
-  if (value) emit('open')
-  else emit('close')
+  value ? emit('open') : emit('close')
 }, { flush: 'sync' })
 onBeforeUnmount(() => { closing.value = undefined })
 const checkingClose = computed(() => closing.value !== undefined)
@@ -66,19 +61,13 @@ async function requestClose(reason: DialogFormCloseReason): Promise<boolean> {
     if (closing.value === attempt) closing.value = undefined
   }
 }
-function setOpen(value: boolean) {
-  if (value) open.value = true
-  else if (open.value) void requestClose('dismiss')
-}
+const setOpen = (value: boolean) => { if (value) open.value = true; else if (open.value) void requestClose('dismiss') }
 function onSubmitted(submission: FormSubmission<TOutput, TResult>) {
   if (!open.value) return
   emit('submitted', submission)
   if (props.closeOnSubmitted) open.value = false
 }
-function submit(options?: FormSubmitOptions<TInput, TOutput, TResult, TContext>) {
-  submittedAt++
-  return actions.submit(options)
-}
+const submit = (options?: FormSubmitOptions<TInput, TOutput, TResult, TContext>) => { submittedAt++; return actions.submit(options) }
 defineExpose({ ...state, ...actions, checkingClose, submit, requestClose })
 </script>
 
@@ -92,8 +81,8 @@ defineExpose({ ...state, ...actions, checkingClose, submit, requestClose })
       </DialogHeader>
       <div class="flex flex-col gap-5">
         <slot name="header" :request-close="requestClose" />
-        <Form :key="`${session}-${controlled}`" ref="instance" v-bind="{ ...$attrs, ...formProps } as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>" @submit.capture="submittedAt++"
-          @submitted="onSubmitted" @error="emit('error', $event)" @reset="emit('reset')">
+        <Form :key="`${session}-${controlled}`" ref="instance" v-bind="{ ...$attrs, ...formProps } as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>"
+          @submit.capture="submittedAt++" @submitted="onSubmitted" @error="emit('error', $event)" @reset="emit('reset')">
           <template v-for="name in slotNames()" :key="name" #[name]="scope"><slot :name="name" v-bind="scope" /></template>
           <template #actions="scope">
             <slot name="actions" v-bind="{ ...scope, submit, requestClose }">

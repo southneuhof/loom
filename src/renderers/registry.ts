@@ -23,32 +23,15 @@ interface TypedRendererRegistry<TComponents> extends Omit<RendererRegistry, 'reg
 
 export interface FormRendererRegistry extends TypedRendererRegistry<RegisteredComponents['form']> {}
 export interface DisplayRendererRegistry extends TypedRendererRegistry<RegisteredComponents['display']> {}
+export interface RendererRegistries { form: FormRendererRegistry; display: DisplayRendererRegistry }
+export type FormRendererRegistriesInput = Partial<RegisteredComponents['form']>
+export type DisplayRendererRegistriesInput = Partial<RegisteredComponents['display']>
+export interface RendererRegistriesInput { form?: FormRendererRegistriesInput; display?: DisplayRendererRegistriesInput }
 
-export interface RendererRegistries {
-  form: FormRendererRegistry
-  display: DisplayRendererRegistry
-}
-
-export function createRendererRegistry(
-  surface: 'form',
-  initial?: Record<string, unknown>,
-): FormRendererRegistry
-export function createRendererRegistry(
-  surface: 'display',
-  initial?: DisplayRendererRegistriesInput,
-): DisplayRendererRegistry
-export function createRendererRegistry(
-  surface: RendererSurface,
-  initial: Record<string, unknown> = {},
-): RendererRegistry {
-  const renderers = new Map<string, Component>()
-  for (const [key, renderer] of Object.entries(initial)) {
-    if (!isComponent(renderer)) {
-      throw new Error(`[loom][RENDERER_INVALID] Registered renderer "${key}" must be a component.`)
-    }
-    renderers.set(key, renderer)
-  }
-
+export function createRendererRegistry(surface: 'form', initial?: Record<string, unknown>): FormRendererRegistry
+export function createRendererRegistry(surface: 'display', initial?: DisplayRendererRegistriesInput): DisplayRendererRegistry
+export function createRendererRegistry(surface: RendererSurface, initial: Record<string, unknown> = {}): RendererRegistry {
+  const renderers = new Map<string, Component>(Object.entries(initial) as [string, Component][])
   return {
     register: (key, renderer) => void renderers.set(key, renderer),
     get: (key) => renderers.get(key),
@@ -56,33 +39,14 @@ export function createRendererRegistry(
     keys: () => [...renderers.keys()],
     require: (key) => {
       const renderer = renderers.get(key)
-      if (!renderer) {
-        throw new Error(
-          `[loom][RENDERER_NOT_REGISTERED] No ${surface} renderer registered for "${key}". Registered: ${[...renderers.keys()].join(', ') || 'none'}.`,
-        )
-      }
+      if (!renderer) throw new Error(`[loom][RENDERER_NOT_REGISTERED] No ${surface} renderer registered for "${key}". Registered: ${[...renderers.keys()].join(', ') || 'none'}.`)
       return renderer
     },
   }
 }
 
-export type FormRendererRegistriesInput = Partial<RegisteredComponents['form']>
-export type DisplayRendererRegistriesInput = Partial<RegisteredComponents['display']>
-
-export interface RendererRegistriesInput {
-  form?: FormRendererRegistriesInput
-  display?: DisplayRendererRegistriesInput
-}
-
 export function createRendererRegistries(input: RendererRegistriesInput = {}): RendererRegistries {
-  return {
-    form: createRendererRegistry('form', input.form),
-    display: createRendererRegistry('display', input.display),
-  }
-}
-
-function isComponent(value: unknown): value is Component {
-  return typeof value === 'function' || (typeof value === 'object' && value !== null)
+  return { form: createRendererRegistry('form', input.form), display: createRendererRegistry('display', input.display) }
 }
 
 export const rendererRegistriesKey: InjectionKey<RendererRegistries> = Symbol.for('loom-renderers')
@@ -99,15 +63,10 @@ export function useRendererRegistry(surface: RendererSurface): RendererRegistry 
   return useRendererRegistries()[surface]
 }
 
-export interface FormRendererCapabilities {
-  field?: boolean
-  context?: boolean
-}
+export interface FormRendererCapabilities { field?: boolean; context?: boolean }
 
 declare module 'vue' {
-  interface ComponentCustomOptions {
-    loomForm?: FormRendererCapabilities
-  }
+  interface ComponentCustomOptions { loomForm?: FormRendererCapabilities }
 }
 
 export const rendererCapabilities = (component: Component): FormRendererCapabilities | undefined =>

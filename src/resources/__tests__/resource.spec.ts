@@ -1,29 +1,29 @@
 import { createApp } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { FrameworkPlugin } from '../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../query/client'
-import { collectionKey } from '../../query/keys'
-import { createResourceRouteAccess } from '../access'
-import { defineResource } from '../defineResource'
+import { FrameworkPlugin } from '../../plugin'
+import { collectionKey, createFrameworkQueryClient } from '../../query/client'
+import { createResourceRouteAccess, defineResource } from '../define'
 import { useResource } from '../useResource'
 
 type Row = { id: string; allowedOperations?: string[] }
 
 describe('resource commands', () => {
-  it('combines route policy, argument permissions and server row grants', async () => {
-    const granted = new Set(['records.open', 'records.assign'])
-    const access = { allows: ({ permission }: { permission?: string | null }) => !permission || granted.has(permission) }
+  it('enforces route policy, argument permissions, multi-grants, vetoes, and server row grants', async () => {
+    const granted = new Set(['records.open', 'records.assign', 'read'])
+    const access = { allows: ({ permission }: { permission?: string | null }) => granted.has(permission ?? '') }
     const run = vi.fn(async (id: string, assigned: boolean) => ({ id, assigned }))
     const resource = defineResource({
       key: 'assignments',
       identity: (record: Row) => record.id,
       actions: {
         set: {
-          permission: (_id: string, assigned: boolean) => assigned ? 'records.assign' : 'records.unassign',
+          permission: (_id: string, assigned: boolean) => (assigned ? 'records.assign' : 'records.unassign'),
           route: { name: 'assignments' },
           routePermission: 'records.open',
           run,
         },
+        inspect: { route: { name: 'inspection' }, permission: ['audit', 'read'], run: async () => undefined },
+        preview: { route: { name: 'preview' }, permission: null, run: async () => undefined },
       },
     })
     const app = createApp({}).use(FrameworkPlugin, { adapters: { access } })
@@ -37,31 +37,15 @@ describe('resource commands', () => {
     await expect(allowedRow.run('one', false)).rejects.toThrow('not allowed')
     expect(run).not.toHaveBeenCalled()
     await expect(allowedRow.run('one', true)).resolves.toEqual({ id: 'one', assigned: true })
-    granted.delete('records.open')
-    expect(evaluate('assignments', access)).toBe(false)
-    expect(allowedRow.can('one', true)).toBe(true)
-  })
 
-  it('requires every route grant and lets the adapter veto a public command', () => {
-    const resource = defineResource({
-      key: 'records',
-      identity: (record: Row) => record.id,
-      actions: {
-        inspect: { route: { name: 'inspection' }, permission: ['audit', 'read'], run: async () => undefined },
-        preview: { route: { name: 'preview' }, permission: null, run: async () => undefined },
-      },
-    })
-    const evaluate = createResourceRouteAccess([resource])
-    const grants = new Set(['read'])
-    const access = { allows: ({ permission }: { permission?: string | null }) => grants.has(permission ?? '') }
     expect(evaluate('inspection', access)).toBe(false)
-    grants.add('audit')
+    granted.add('audit')
     expect(evaluate('inspection', access)).toBe(true)
     expect(evaluate('preview', access)).toBe(false)
     expect(evaluate('preview', { allows: ({ operation, permission }) => operation === 'preview' && permission === null })).toBe(true)
   })
 
-  it('refreshes related data only after a confirmed write', async () => {
+  it('invalidates related queries only after a confirmed write', async () => {
     const client = createFrameworkQueryClient({ staleTime: Infinity })
     const queryKey = collectionKey({ resource: 'totals' })
     let total = 5

@@ -1,8 +1,8 @@
 import { z } from 'zod/v4'
 import type { CollectionLoadContext, CollectionResult, Load, RecordIdentity, RecordLoadContext } from '../../../contracts'
 import { createFrameworkQueryClient } from '../../../query/client'
-import type { Source } from '../../../resources/source'
-import { defineTable } from '../../../tables/defineTable'
+import type { Source } from '../../../resources/define'
+import { defineTable } from '../../../tables'
 import { mountInput } from '../../inputs/__tests__/harness'
 import LookupInput from '../form-inputs/LookupInput.vue'
 
@@ -33,6 +33,6 @@ export function mountLookup({
     ...view, dialog,
     open: () => trigger.click(),
     display: () => trigger.textContent?.trim(),
-    save: () => [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Save'))!,
+    save: () => [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Save'))!,
   }
 }

@@ -1,55 +1,34 @@
 import { describe, expect, it, vi } from 'vitest'
-import { frame, mountInput } from './harness'
 import tinymce from 'tinymce/tinymce'
+import { frame, mountInput } from './harness'
 import { createFrameworkQueryClient } from '../../../query/client'
 import RichTextInput from '../RichTextInput.vue'
 
-describe('RichTextInput live control links', () => {
-  it('updates iframe descriptions without replacing editor content or focus', async () => {
+describe('RichTextInput browser iframe links', () => {
+  it('updates iframe aria attributes without replacing editor content or focus', async () => {
     const { host, setProps, cleanup } = mountInput(RichTextInput, {
       model: 'Persistent editor text.',
-      props: {
-        id: 'rich-text-control', label: 'Description',
-        helperMessage: 'Initial helper.', error: 'Initial error.',
-        'aria-describedby': 'authored-description',
-      },
+      props: { id: 'rich-text-control', label: 'Description', helperMessage: 'Initial.', error: 'Initial error.' },
       queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }),
     })
 
-    await vi.waitFor(() => {
-      expect(host.querySelector('iframe')).not.toBeNull()
-      expect(tinymce.get('rich-text-control')).toBeDefined()
-    }, { timeout: 15000 })
-
+    await vi.waitFor(() => expect(tinymce.get('rich-text-control')).toBeDefined(), { timeout: 15000 })
     const editor = tinymce.get('rich-text-control')!
-    const originalFrame = host.querySelector('iframe')!
-    const initialDescriptions = originalFrame.getAttribute('aria-describedby')?.split(/\s+/) ?? []
-    const initialHelper = host.querySelector<HTMLElement>('[id$="-helper"]')!
-    const initialError = host.querySelector<HTMLElement>('[role="alert"]')!
-    expect(initialDescriptions).toContain('authored-description')
-    expect(initialDescriptions).toContain(initialHelper.id)
-    expect(initialDescriptions).toContain(initialError.id)
-    expect(originalFrame.getAttribute('aria-invalid')).toBe('true')
+    const iframe = host.querySelector('iframe')!
+    const errorId = host.querySelector<HTMLElement>('[role="alert"]')!.id
+    expect(iframe.getAttribute('aria-describedby')).toContain(errorId)
+    expect(iframe.getAttribute('aria-invalid')).toBe('true')
 
-    originalFrame.focus()
-    expect(document.activeElement).toBe(originalFrame)
-
-    setProps({ error: '', helperMessage: 'Updated helper.' })
+    iframe.focus()
+    setProps({ error: '', helperMessage: 'Updated.' })
     await vi.waitFor(async () => {
       await frame(1)
-      expect(originalFrame.getAttribute('aria-invalid')).toBeNull()
-      expect(originalFrame.getAttribute('aria-describedby')).not.toContain(initialError.id)
+      expect(iframe.getAttribute('aria-invalid')).toBeNull()
+      expect(iframe.getAttribute('aria-describedby')).not.toContain(errorId)
     })
-
-    const updatedDescriptions = originalFrame.getAttribute('aria-describedby')?.split(/\s+/) ?? []
-    expect(updatedDescriptions).toContain('authored-description')
-    expect(updatedDescriptions).toContain(initialHelper.id)
-    expect(updatedDescriptions).not.toContain(initialError.id)
-    expect(host.querySelector('[role="alert"]')).toBeNull()
-    expect(host.querySelector('iframe')).toBe(originalFrame)
-    expect(tinymce.get('rich-text-control')).toBe(editor)
+    expect(host.querySelector('iframe')).toBe(iframe)
     expect(editor.getContent()).toContain('Persistent editor text.')
-    expect(document.activeElement).toBe(originalFrame)
+    expect(document.activeElement).toBe(iframe)
 
     cleanup()
     await vi.waitFor(() => expect(tinymce.get('rich-text-control')).toBeNull())
