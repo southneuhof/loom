@@ -214,4 +214,4 @@ PDF, XLSX, visible columns, report templates, and access.
 - [App resource and views](../../apps/web/src/routes/%28authenticated%29/settings/users/users.resource.ts).
 
 Run Loom and web type checks, web lint, and the selected
-[module checks](../../.agents/skills/verify-carta-module/SKILL.md).
+[module checks](../../.agents/skills/carta-verify/SKILL.md).
