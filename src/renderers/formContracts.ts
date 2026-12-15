@@ -47,19 +47,17 @@ type LookupFormProps<TContext extends object> = Omit<LookupInputBaseProps<object
   table: Omit<LookupTable<never, TContext>, 'schema'> & Pick<LookupTable<object, TContext>, 'schema'>
 }
 
-export type FormRendererPropBag<TRenderer extends FormRenderer, TContext extends object = Readonly<Record<string, unknown>>> = TRenderer extends 'table'
-  ? TableInputProps<object, object, TContext>
-  : TRenderer extends 'lookup'
-    ? LookupFormProps<TContext>
-    : TRenderer extends 'file'
-      ? FileInputProps<FileInputMode, boolean>
-      : TRenderer extends 'image'
-        ? ImageInputProps<FileInputMode, boolean>
-        : TRenderer extends 'canvas'
-          ? DrawingCanvasProps<FileInputMode>
-          : TRenderer extends FormRendererKey
-            ? PublicFormProps<FormRendererComponents[TRenderer]>
-            : PublicFormProps<TRenderer>
+interface FormPropOverrides<TContext extends object> {
+  table: TableInputProps<object, object, TContext>
+  lookup: LookupFormProps<TContext>
+  file: FileInputProps<FileInputMode, boolean>
+  image: ImageInputProps<FileInputMode, boolean>
+  canvas: DrawingCanvasProps<FileInputMode>
+}
+
+export type FormRendererPropBag<TRenderer extends FormRenderer, TContext extends object = Readonly<Record<string, unknown>>> =
+  TRenderer extends keyof FormPropOverrides<TContext> ? FormPropOverrides<TContext>[TRenderer]
+  : PublicFormProps<TRenderer extends FormRendererKey ? FormRendererComponents[TRenderer] : TRenderer>
 
 type WithoutFormOwnedProps<TProps> = TProps extends object ? Omit<TProps, FormOwnedProp> : never
 

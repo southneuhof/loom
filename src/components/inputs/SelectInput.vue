@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
-import type { OptionReadSource } from './useOptionSource'
-import type { OptionLoad } from '../../contracts/load'
-import type { QueryNamespace } from '../../query/contracts'
-import { hasOptionSelection, sameOptionKeys, sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
-import { commonProps } from './commonprops'
+import { hasOptionSelection, optionProps, useOptionSelection, useOptionSource } from './useOptionSource'
+import { commonProps, type TouchValidationEvents } from './commonprops'
 import type { SelectModelValue } from './selectInput.types'
 import BaseInput from './BaseInput.vue'
-import { useFieldAttrs } from './useFieldAttrs'
+import { fieldAttrs, nativeAttrs } from './fieldAttrs'
 import {
   Button, IconButton,
   Combobox, ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxTrigger,
@@ -23,33 +20,22 @@ defineOptions({ inheritAttrs: false })
 const SearchCombobox = Combobox<string, boolean>
 
 type Option = Record<string, unknown>
-type SelectionContext = ReturnType<typeof readContext>
 const props = defineProps({
   placeholder: String,
-  data: Array as PropType<readonly Option[]>,
-  load: Function as PropType<OptionLoad<Option>>,
-  source: Object as PropType<OptionReadSource<Option>>,
-  resource: String,
-  namespace: String as PropType<QueryNamespace>,
-  searchParameters: { type: Object as PropType<Record<string, unknown>>, default: () => ({}) },
   defaultToFirst: { type: Boolean, default: false },
-  pick: { type: String, default: 'id' },
-  view: { type: String, default: 'name' },
   multi: { type: Boolean, default: false },
   searchable: { type: Boolean, default: true },
   asWhole: { type: Boolean, default: false },
   transform: Object as PropType<Record<string, string>>,
   onSelect: Function as PropType<(selection: Option | Option[] | null) => void>,
   clearable: { type: Boolean, default: true },
+  ...optionProps,
   ...commonProps,
 })
 const modelValue = defineModel<SelectModelValue>()
-const emit = defineEmits<{ (event: 'validation:touch'): void }>()
-const { fieldProps, nativeAttrs } = useFieldAttrs(props)
+const emit = defineEmits<TouchValidationEvents>()
 const uiDefaults = useFrameworkUiDefaults()
 const resolvedPlaceholder = computed(() => props.placeholder ?? uiDefaults.selectPlaceholder)
-const source = useOptionSource(props, (options) => transform(options).map((item) => keyOf(item)))
-const { loading, error: sourceError } = source
 const query = ref<string | null>(null)
 const comboboxOpen = ref(false)
 let suppressDefault = false
@@ -73,16 +59,20 @@ function transform(values: readonly Option[]) {
   }) : values
 }
 
-const data = computed(() => transform(source.options.value))
+const staticData = computed(() => props.data && transform(props.data))
+const source = useOptionSource(props, () => staticData.value?.map(keyOf) ?? [])
+const { staticKeys, loading, error: sourceError } = source
+const data = computed(() => staticData.value ?? transform(source.options.value))
 const keyedOptions = computed(() => data.value.flatMap((item) => {
   const key = keyOf(item)
   return key === undefined ? [] : [{ key, item }]
 }))
 const selected = computed(() => {
   const value = modelValue.value
-  const keys = (Array.isArray(value) ? value : [value]).map(keyOf)
-  return keyedOptions.value.filter(({ key }) => keys.includes(key))
+  const keys = new Set((Array.isArray(value) ? value : [value]).map(keyOf))
+  return keyedOptions.value.filter(({ key }) => keys.has(key))
 })
+const byKey = computed(() => new Map(keyedOptions.value.map(({ key, item }) => [key, item])))
 const controlValue = computed(() => props.multi ? selected.value.map(({ key }) => key) : selected.value[0]?.key)
 const displayValue = computed(() => {
   const items = props.multi ? selected.value : selected.value.slice(0, 1)
@@ -98,25 +88,16 @@ const filteredData = computed(() => {
 const [DefineOptions, RenderOptions] = createReusableTemplate<{ searchable: boolean }>()
 const [DefineClear, RenderClear] = createReusableTemplate<{ overlay?: boolean }>()
 
-function readContext() {
-  const sourceContext = source.externalContext.value
-  return {
-    source: sourceContext, pick: props.pick,
-    keys: [props.pick, props.multi, props.asWhole, sourceContext.mode === 'load' && JSON.stringify(
-      Object.entries(props.transform ?? {}).filter(([from, to]) => from === props.pick || to === props.pick),
-    )],
-  }
-}
-const { setModelValue, watchSelection } = useOptionSelection({
-  model: modelValue, readContext,
-  sameContext: (left, right) => sameOptionSourceContext(left.source, right.source) && sameOptionKeys(left.keys, right.keys),
-  isStatic: (context) => context.source.mode === 'data',
-  identify(value, { pick }: SelectionContext) {
+const { setModelValue, watchSelection } = useOptionSelection(
+  modelValue,
+  () => source.context(props.multi, props.asWhole, !props.data && Boolean(props.source || props.load) && JSON.stringify(
+    Object.entries(props.transform ?? {}).filter(([from, to]) => from === props.pick || to === props.pick),
+  )),
+  (value, { pick }) => {
     const items = Array.isArray(value) ? value : hasOptionSelection(value) ? [value] : []
     return [Array.isArray(value), ...items.flatMap((item) => [isRecord(item), identity(item, pick)])]
   },
-  sameIdentity: sameOptionKeys,
-})
+)
 
 const singleValue = (item: Option) => props.asWhole ? item : item[props.pick] as string | number
 function commitSelection(selection: Option | Option[] | null) {
@@ -128,8 +109,8 @@ function commitSelection(selection: Option | Option[] | null) {
   emit('validation:touch')
 }
 function handleControlValueChange(value: string | string[] | null | undefined) {
-  const byKey = new Map(keyedOptions.value.map(({ key, item }) => [key, item]))
-  commitSelection(Array.isArray(value) ? value.map((key) => byKey.get(key)).filter((item) => item !== undefined) : byKey.get(value ?? '') ?? null)
+  const options = byKey.value
+  commitSelection(Array.isArray(value) ? value.map((key) => options.get(key)).filter((item) => item !== undefined) : options.get(value ?? '') ?? null)
 }
 function clearStale(value: SelectModelValue) {
   suppressDefault = true
@@ -139,7 +120,7 @@ watchSelection(({ change, model }) => {
   if (change === 'model') suppressDefault = false
   if (change === 'stale') clearStale(props.multi ? [] : null)
   if (change !== 'static' || !hasOptionSelection(model)) return
-  const keys = new Set(transform(props.data ?? []).map(keyOf))
+  const keys = new Set(staticKeys.value)
   if (props.multi && Array.isArray(model)) {
     const remaining = model.filter((item) => keys.has(keyOf(item)))
     if (remaining.length !== model.length) clearStale(remaining)
@@ -186,11 +167,11 @@ watch([data, loading], () => {
     </IconButton>
   </DefineClear>
 
-  <BaseInput v-bind="fieldProps()" class="w-full min-w-0 max-w-full" v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldAttrs(props, $attrs)" class="w-full min-w-0 max-w-full" v-slot="{ controlBindings }">
     <div v-if="!props.searchable" class="relative min-w-0">
       <Select :model-value="controlValue ?? ''" :multiple="props.multi" :disabled="props.disabled" @update:model-value="handleControlValueChange">
         <SelectTrigger
-          v-bind="{ ...nativeAttrs(), ...controlBindings }"
+          v-bind="nativeAttrs($attrs, controlBindings)"
           :error="Boolean(error)"
           :disabled="props.disabled"
           :placeholder="resolvedPlaceholder"
@@ -220,7 +201,7 @@ watch([data, loading], () => {
     >
       <ComboboxAnchor :error="Boolean(error)" :disabled="props.disabled" class="pe-2">
         <ComboboxInput
-          v-bind="{ ...nativeAttrs(), ...controlBindings, required: undefined, placeholder: (props.multi && displayValue) || resolvedPlaceholder }"
+          v-bind="{ ...nativeAttrs($attrs), ...controlBindings, required: undefined, placeholder: (props.multi && displayValue) || resolvedPlaceholder }"
           :model-value="inputValue"
           :display-value="() => displayValue"
           :class="['truncate', props.multi && displayValue && 'placeholder:text-on-surface']"

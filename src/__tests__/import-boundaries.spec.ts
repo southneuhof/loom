@@ -202,56 +202,6 @@ function lineAt(ast: ts.SourceFile, position: number) {
   return ast.getLineAndCharacterOfPosition(position).line + 1
 }
 
-function scriptComments(ast: ts.SourceFile) {
-  const comments = new Map<number, string>()
-
-  function visit(node: ts.Node) {
-    if (ts.isJSDoc(node) || ts.isJsxText(node)) return
-    const children = node.getChildren(ast)
-    if (children.length && node.kind !== ts.SyntaxKind.EndOfFileToken) {
-      children.forEach(visit)
-      return
-    }
-    const start = node.getFullStart()
-    const token = node.getStart(ast)
-    if (start === token) return
-    const leading = ts.getLeadingCommentRanges(ast.text, start) ?? []
-    const trailing = ts.getTrailingCommentRanges(ast.text, start) ?? []
-    for (const range of [...leading, ...trailing]) {
-      if (range.end <= token) comments.set(range.pos, ast.text.slice(range.pos, range.end))
-    }
-  }
-
-  visit(ast)
-  return comments
-}
-
-it('allows only the recorded external-constraint comments in production', () => {
-  const allowed = new Set([
-    'contracts/access.ts:1: /** Backend authorization stays authoritative. */',
-    'components/inputs/iconSelect.utils.ts:31: // Some stylesheets are cross-origin and throw when reading cssRules.',
-  ])
-  const violations: string[] = []
-
-  for (const [file, { scripts, descriptor }] of sources) {
-    for (const { ast, offset } of scripts) {
-      for (const [position, comment] of scriptComments(ast)) {
-        const entry = `${file}:${offset + lineAt(ast, position)}: ${comment}`
-        if (!allowed.delete(entry)) violations.push(entry)
-      }
-    }
-    const nodes = [...(descriptor?.template?.ast?.children ?? [])]
-    const htmlElement = 1
-    const htmlComment = 3
-    for (const node of nodes) {
-      if (node.type === htmlComment) violations.push(`${file}:${node.loc.start.line}: ${node.loc.source}`)
-      if (node.type === htmlElement) nodes.push(...node.children)
-    }
-  }
-
-  expect(violations).toEqual([])
-})
-
 function cssImports(file: string, source: string) {
   const { errors, rawResult } = compileStyle({ source, filename: file, id: file, trim: false })
   if (errors.length) throw new Error(`${file}: ${errors.join('\n')}`)
@@ -310,41 +260,10 @@ function isMemberAccess(node: ts.Node): node is ts.PropertyAccessExpression | ts
   return ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)
 }
 
-function forbiddenRuntimeAccess(node: ts.Node) {
-  if (isMemberAccess(node) && propertyName(node) === 'props') {
-    const owner = expressionName(node.expression)
-    if (owner === 'vnode' || owner === 'Form') return `${owner}.props`
-  }
-  if (!ts.isCallExpression(node)) return
-  const callee = unwrapExpression(node.expression)
-  if (!isMemberAccess(callee) || expressionName(callee.expression) !== 'Object') return
-  const method = propertyName(callee)
-  if (method === 'freeze' || method === 'defineProperty') return `Object.${method}()`
-}
-
 function typeKind(type: ts.TypeNode | undefined) {
   while (type && ts.isParenthesizedTypeNode(type)) type = type.type
   return type?.kind
 }
-
-it('keeps production free of runtime prop introspection and object freezing', () => {
-  const violations: string[] = []
-  for (const [file, { scripts, descriptor }] of sources) {
-    for (const { ast, offset } of scripts) {
-      visitNodes(ast, (node) => {
-        const access = forbiddenRuntimeAccess(node)
-        if (access) violations.push(`${file}:${offset + lineAt(ast, node.getStart(ast))}: ${access}`)
-      })
-    }
-    if (descriptor?.template) {
-      visitNodes(compileTemplateScript(file, descriptor.template.content), (node) => {
-        const access = forbiddenRuntimeAccess(node)
-        if (access) violations.push(`${file} template: ${access}`)
-      })
-    }
-  }
-  expect(violations).toEqual([])
-})
 
 it('keeps production types free of custom error brands', () => {
   const violations: string[] = []

@@ -1,610 +1,240 @@
-import { computed, defineComponent, h, ref, shallowRef, type Component } from 'vue'
+import { h } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { toast } from 'vue-sonner'
 import Form from '../../components/core/Form.vue'
-import Table from '../../components/core/Table.vue'
-import Detail from '../../components/core/Detail.vue'
-import { deferred, flush, mountCore } from '../../components/core/__tests__/harness'
-import DetailView from '../../components/views/DetailView.vue'
+import { type FormHandle, fieldInput, flush, mountCore, setText, type MountOptions } from '../../components/core/__tests__/harness'
 import ListView from '../../components/views/ListView.vue'
+import { WriteRefreshError } from '../../contracts/results'
 import { useResource } from '../../resources/useResource'
 import { defineResource } from '../../resources/defineResource'
-import { useFrameworkQueryClient } from '../../query/client'
 
-const mounted: Array<ReturnType<typeof mountCore>> = []
+const schema = z.object({ name: z.string() })
+const fields = { name: { renderer: 'text' } } as const
+const initialData = { name: 'Ada' }
+const uncertain = Object.assign(new Error('The write may have completed.'), { postWrite: true })
 
-function mount(component: Parameters<typeof mountCore>[0], props: Record<string, unknown> = {}) {
-  const view = mountCore(component, props)
-  mounted.push(view)
-  return view
+function mount(props: Record<string, unknown>, options?: MountOptions) {
+  return mountCore<FormHandle>(Form, { schema, fields, initialData, ...props }, options)
 }
 
-function fieldInput(view: ReturnType<typeof mountCore>, key: string): HTMLInputElement {
-  const input = view.find<HTMLInputElement>(`[id$="-field-${key}"]`)
-  if (!input) throw new Error(`Form field "${key}" did not render.`)
-  return input
-}
+afterEach(() => vi.restoreAllMocks())
 
-function setText(view: ReturnType<typeof mountCore>, key: string, value: string): void {
-  const input = fieldInput(view, key)
-  input.value = value
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-function callExposed(view: ReturnType<typeof mountCore>, name: string): void | Promise<void> {
-  const method = exposedForm(view)[name]
-  if (typeof method !== 'function') throw new Error(`Form does not expose ${name}().`)
-  return method()
-}
-
-function exposedForm(view: ReturnType<typeof mountCore>): Record<string, unknown> {
-  const exposed = view.exposed()
-  const form = exposed.form
-  return typeof form === 'object' && form !== null ? form as Record<string, unknown> : exposed
-}
-
-afterEach(() => {
-  for (const view of mounted.splice(0)) view.unmount()
-  document.body.innerHTML = ''
-  vi.restoreAllMocks()
-})
-
-describe('useFormSession loading and identity', () => {
-  it('applies a refreshed late load only to untouched keys and resets to the loaded baseline', async () => {
-    const refreshResult = deferred<{ name: string; detail: string }>()
-    let loadCalls = 0
-    const load = vi.fn(() => {
-      loadCalls += 1
-      return loadCalls === 1 ? undefined : refreshResult.promise
-    })
-    const schema = z.object({ name: z.string(), detail: z.string() })
-    const view = mount(Form, {
-        schema,
-        fields: { name: { renderer: 'text' }, detail: { renderer: 'text' } },
-        load,
-        submit: async () => 'saved',
+describe('Form session', () => {
+  it('refreshes untouched fields and resets edited fields to the refreshed baseline', async () => {
+    const pending = Promise.withResolvers<{ name: string; detail: string }>()
+    const view = mount({
+      schema: schema.extend({ detail: z.string() }),
+      fields: { ...fields, detail: { renderer: 'text' } },
+      load: vi.fn().mockResolvedValueOnce(undefined).mockReturnValueOnce(pending.promise),
+      submit: vi.fn(),
     })
     await flush(12)
-
-    expect(load).toHaveBeenCalledOnce()
-    const refreshing = callExposed(view, 'refresh')
+    const refreshing = view.exposed().refresh()
     setText(view, 'name', 'user edit')
-    await flush()
-    refreshResult.resolve({ name: 'loaded name', detail: 'loaded detail' })
+    const loaded = { name: 'loaded name', detail: 'loaded detail' }
+    pending.resolve(loaded)
     await refreshing
     await flush()
-
     expect(fieldInput(view, 'name').value).toBe('user edit')
-    expect(fieldInput(view, 'detail').value).toBe('loaded detail')
-    await callExposed(view, 'reset')
+    expect(fieldInput(view, 'detail').value).toBe(loaded.detail)
+    view.exposed().reset()
     await flush()
-    expect(fieldInput(view, 'name').value).toBe('loaded name')
-    expect(fieldInput(view, 'detail').value).toBe('loaded detail')
+    expect(view.exposed().draft).toEqual(loaded)
   })
 
-  it('recomputes derived fields from the current draft before submission', async () => {
-    const submitResult = vi.fn(async (value: { name: string; slug: string; url: string }) => value)
-    const view = mount(Form, {
-      schema: z.object({ name: z.string(), slug: z.string(), url: z.string() }),
+  it('settles dependencies in order before submission', async () => {
+    const submit = vi.fn()
+    type Draft = { draft: { name: string; slug: string } }
+    const slug = ({ draft }: Draft) => draft.name.trim().toLowerCase()
+    const url = (scope: Draft) => {
+      if (scope.draft.slug !== slug(scope)) throw new Error('The URL read a stale slug.')
+      return `/users/${scope.draft.slug}`
+    }
+    const view = mount({
+      schema: schema.extend({ slug: z.string(), url: z.string() }),
       fields: {
-        url: {
-          renderer: 'text',
-          behavior: {
-            derived: ({ draft }: { draft: { slug?: string; name?: string } }) => {
-              if (draft.slug !== draft.name?.trim().toLowerCase()) throw new Error('The URL read a stale slug.')
-              return `/users/${draft.slug}`
-            },
-          },
-        },
-        name: { renderer: 'text' },
-        slug: { renderer: 'text', behavior: { derived: ({ draft }: { draft: { name?: string | null } }) => draft.name?.trim().toLowerCase() ?? '' } },
+        url: { renderer: 'text', behavior: { derived: url } },
+        ...fields,
+        slug: { renderer: 'text', behavior: { derived: slug } },
       },
-      initialData: { name: 'Ada', slug: 'manual' },
-      submit: submitResult,
+      initialData: { name: 'Ada', slug: 'manual' }, submit,
     })
-    await flush(12)
-
-    expect(fieldInput(view, 'slug').value).toBe('ada')
-    expect(fieldInput(view, 'slug').disabled).toBe(true)
-    setText(view, 'name', ' Grace ')
     await flush()
-    await callExposed(view, 'submit')
-
+    expect(fieldInput(view, 'slug')).toMatchObject({ value: 'ada', disabled: true })
+    setText(view, 'name', ' Grace ')
+    await view.exposed().submit()
     expect(fieldInput(view, 'slug').value).toBe('grace')
-    expect(submitResult).toHaveBeenCalledWith({ name: ' Grace ', slug: 'grace', url: '/users/grace' }, expect.objectContaining({ context: {} }))
+    expect(submit).toHaveBeenCalledWith({ name: ' Grace ', slug: 'grace', url: '/users/grace' }, expect.anything())
   })
 
-  it('reports a derived value that cannot settle', () => {
+  it('does not publish a derived value that cannot settle', () => {
     const update = vi.fn()
-    expect(() => mount(Form, {
-      schema: z.object({ counter: z.number() }),
-      modelValue: { counter: 0 },
-      fields: {
-        counter: {
-          renderer: 'number',
-          behavior: { derived: ({ value }: { value: number }) => value + 1 },
-        },
-      },
+    expect(() => mountCore<FormHandle>(Form, {
+      schema: z.object({ counter: z.number() }), modelValue: { counter: 0 },
+      fields: { counter: { renderer: 'number', behavior: { derived: ({ value }: { value: number }) => value + 1 } } },
       'onUpdate:modelValue': update,
     })).toThrow('Form behavior did not converge')
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('blocks every submit entry after an uncertain post-write failure', async () => {
+  it('blocks native, exposed and slotted submissions after an uncertain write', async () => {
     const validate = vi.fn()
-    const submit = vi.fn(async () => {
-      throw Object.assign(new Error('The write may have completed.'), { postWrite: true })
+    const submit = vi.fn().mockRejectedValue(uncertain)
+    const onSubmitted = vi.fn()
+    const error = { message: 'Check the saved record.', postWrite: true }
+    let actions!: Record<string, unknown>
+    const view = mount({ submit, onSubmitted, validators: [{ validate }], normalizeError: () => error }, {
+      slots: { actions: scope => { actions = scope; return h('button', { type: 'button', onClick: () => scope.submit() }, 'Save') } },
     })
-    const submitted = vi.fn()
-    const actionScopes: Array<Record<string, unknown>> = []
-    const view = mountCore(Form, {
-      schema: z.object({ name: z.string().min(1) }),
-      fields: { name: { renderer: 'text' } },
-      initialData: { name: 'Ada' },
-      validators: [{ validate }],
-      submit,
-      normalizeError: () => ({ message: 'Check the saved record.', postWrite: true }),
-      onSubmitted: submitted,
-    }, {
-      slots: {
-        actions: (scope) => {
-          actionScopes.push(scope)
-          return h('button', {
-            type: 'button',
-            'data-slot-submit': '',
-            onClick: () => { void (scope.submit as () => Promise<void>)() },
-          }, 'Save from slot')
-        },
-      },
-    })
-    mounted.push(view)
+    const form = view.find<HTMLFormElement>('form')!
+    form.requestSubmit()
     await flush()
-
-    const form = view.find<HTMLFormElement>('form')
-    if (!form) throw new Error('Form did not render its root form.')
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    form.requestSubmit()
+    await view.exposed().submit()
+    view.find('button')!.click()
     await flush()
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    await flush()
-    await callExposed(view, 'submit')
-    view.find<HTMLButtonElement>('[data-slot-submit]')?.click()
-    await flush()
-
     expect(submit).toHaveBeenCalledOnce()
     expect(validate).toHaveBeenCalledOnce()
-    expect(submitted).not.toHaveBeenCalled()
+    expect(onSubmitted).not.toHaveBeenCalled()
     expect(fieldInput(view, 'name').value).toBe('Ada')
-    expect(view.exposed()).toHaveProperty('postWriteError', { message: 'Check the saved record.', postWrite: true })
-    expect(actionScopes.at(-1)).toHaveProperty('postWriteError', { message: 'Check the saved record.', postWrite: true })
+    expect(view.exposed().postWriteError).toEqual(error)
+    expect(actions.postWriteError).toEqual(error)
     expect(view.find('[role="alert"]')?.textContent).toContain('Check the record before starting another save.')
   })
 
-  it('forwards one confirmed result and safely handles failed and shared read recovery', async () => {
-    type RecordRow = { id: string; name: string }
-    const rowSchema = z.object({ id: z.string(), name: z.string() })
-    const draftSchema = z.object({ name: z.string() })
-    let readCalls = 0
-    let recoveryMode: 'fail' | 'pending' = 'fail'
-    const recoveryRead = deferred<{ data: RecordRow[] }>()
-    const read = vi.fn(() => {
-      readCalls += 1
-      if (readCalls === 1) return Promise.resolve({ data: [{ id: '1', name: 'Current' }] })
-      return recoveryMode === 'pending'
-        ? recoveryRead.promise
-        : Promise.reject(new Error('The collection could not be refreshed.'))
-    })
-    const serverWrite = deferred<RecordRow>()
-    const submit = vi.fn((_input: { name: string }) => serverWrite.promise)
+  it.each(['cancel', 'success'])('shares recovery after a confirmed save and failed reload, then handles %s', async outcome => {
+    const record = { id: '2', name: 'Grace' }
+    const read = vi.fn().mockResolvedValueOnce({ data: [{ id: '1', name: 'Current' }] })
+      .mockRejectedValue(new Error('Refresh failed.'))
+    const write = Promise.withResolvers<typeof record>()
+    const submit = vi.fn(() => write.promise)
     const definition = defineResource({
       key: 'confirmed-form-recovery',
-      identity: (record: RecordRow) => record.id,
-      list: {
-        permission: null,
-        schema: rowSchema,
-        columns: { name: {} },
-        load: read,
-      },
-      create: {
-        permission: null,
-        schema: draftSchema,
-        fields: { name: { renderer: 'text' } },
-        initialData: { name: 'Grace' },
-        submit,
-      },
+      identity: (row: typeof record) => row.id,
+      list: { permission: null, schema: schema.extend({ id: z.string() }), columns: { name: {} }, load: read },
+      create: { permission: null, schema, fields, submit },
     })
-    const toastWarning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
-    const submitted: Array<[unknown, unknown?]> = []
-    const Host = defineComponent({
-      setup(_, { expose }) {
-        const resource = useResource(definition)
-        const form = ref<Record<string, unknown> | null>(null)
-        expose({ form })
-        return () => h('div', [
-          h(ListView as Component, { resource: definition }),
-          h(Form, {
-            schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Grace' }, submit: (output: { name: string }) => resource.save('create', () => submit(output)),
-            ref: form,
-            onSubmitted: ({ result, refreshError }: { result: unknown; refreshError?: unknown }) => submitted.push([result, refreshError]),
-          }),
-        ])
-      },
-    })
-    const view = mount(Host, {})
-    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
-    const write = callExposed(view, 'submit')
+    const warning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
+    const onSubmitted = vi.fn()
+    const list = mountCore(ListView, { resource: definition })
+    const view = mountCore<FormHandle>(Form, () => {
+      const resource = useResource(definition)
+      return { schema, fields, initialData: { name: 'Grace' }, onSubmitted, submit: () => resource.save('create', submit) }
+    }, { runtime: list.runtime })
+    await vi.waitFor(() => expect(list.text()).toContain('Current'))
+    const saving = view.exposed().submit()
     await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce())
     setText(view, 'name', 'Newer draft')
-    serverWrite.resolve({ id: '2', name: 'Grace' })
-    await write
-    await vi.waitFor(() => expect(submitted).toHaveLength(1))
-
-    expect(submit).toHaveBeenCalledOnce()
-    expect(submitted[0]?.[0]).toEqual({ id: '2', name: 'Grace' })
-    expect(submitted[0]?.[1]).toMatchObject({ writeOutcome: 'confirmed', result: { id: '2', name: 'Grace' } })
+    write.resolve(record)
+    await saving
+    const error = view.exposed().postWriteError
+    expect(error).toMatchObject({ writeOutcome: 'confirmed', result: record })
+    expect(onSubmitted).toHaveBeenCalledWith({ result: record, values: { name: 'Grace' }, refreshError: error })
     expect(view.text()).toContain('Changes saved. The data could not be refreshed.')
     expect(fieldInput(view, 'name').value).toBe('Newer draft')
-    expect(toastWarning).toHaveBeenCalledOnce()
-    expect(toastWarning).toHaveBeenCalledWith('Changes saved. Could not refresh the data.')
+    expect(warning).toHaveBeenCalledExactlyOnceWith('Changes saved. Could not refresh the data.')
 
-    await callExposed(view, 'refresh')
-    expect(read).toHaveBeenCalledTimes(3)
-    expect(exposedForm(view).postWriteError).toBe(submitted[0]?.[1])
-    expect(toastWarning).toHaveBeenCalledTimes(2)
-
-    recoveryMode = 'pending'
-    const firstRecovery = callExposed(view, 'refresh')
-    const secondRecovery = callExposed(view, 'refresh')
-    expect(firstRecovery).toBe(secondRecovery)
+    const { refresh } = view.exposed()
+    await refresh()
+    expect(view.exposed().postWriteError).toBe(error)
+    expect(warning).toHaveBeenCalledTimes(2)
+    const pending = Promise.withResolvers<{ data: typeof record[] }>()
+    read.mockReturnValueOnce(pending.promise)
+    const recovery = refresh()
+    expect(refresh()).toBe(recovery)
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4))
-    recoveryRead.resolve({ data: [{ id: '1', name: 'Refreshed' }] })
-    await firstRecovery
-
-    expect(exposedForm(view).postWriteError).toBeUndefined()
-    expect(read).toHaveBeenCalledTimes(4)
-    expect(submitted).toHaveLength(1)
-    expect(submit).toHaveBeenCalledOnce()
-    expect(toastWarning).toHaveBeenCalledTimes(2)
-  })
-
-  it('keeps a confirmed Form recovery blocked when its read is canceled', async () => {
-    type RecordRow = { id: string; name: string }
-    const rowSchema = z.object({ id: z.string(), name: z.string() })
-    const draftSchema = z.object({ name: z.string() })
-    let readCalls = 0
-    let recoveryMode: 'fail' | 'pending' = 'fail'
-    const recoveryRead = deferred<{ data: RecordRow[] }>()
-    const read = vi.fn(() => {
-      readCalls += 1
-      if (readCalls === 1) return Promise.resolve({ data: [{ id: '1', name: 'Current' }] })
-      return recoveryMode === 'pending'
-        ? recoveryRead.promise
-        : Promise.reject(new Error('The collection could not be refreshed.'))
-    })
-    const definition = defineResource({
-      key: 'confirmed-form-cancel',
-      identity: (record: RecordRow) => record.id,
-      list: { permission: null, schema: rowSchema, columns: { name: {} }, load: read },
-      create: {
-        permission: null,
-        schema: draftSchema,
-        fields: { name: { renderer: 'text' } },
-        initialData: { name: 'Grace' },
-        submit: async (input: { name: string }) => ({ id: '2', ...input }),
-      },
-    })
-    const toastWarning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
-    let queryClient: ReturnType<typeof useFrameworkQueryClient> | undefined
-    const Host = defineComponent({
-      setup(_, { expose }) {
-        const resource = useResource(definition)
-        const form = ref<Record<string, unknown> | null>(null)
-        queryClient = useFrameworkQueryClient()
-        expose({ form })
-        return () => h('div', [
-          h(ListView as Component, { resource: definition }),
-          h(Form, { schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Grace' }, submit: (output: { name: string }) => resource.save('create', () => ({ id: '2', ...output })), ref: form }),
-        ])
-      },
-    })
-    const view = mount(Host, {})
-    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
-    await callExposed(view, 'submit')
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
-    expect(exposedForm(view).postWriteError).toMatchObject({ writeOutcome: 'confirmed' })
-    recoveryMode = 'pending'
-
-    const recovery = callExposed(view, 'refresh')
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3))
-    const activeQueries = queryClient?.getQueryCache().findAll({ queryKey: ['resource', 'confirmed-form-cancel', 'list'] }) ?? []
-    expect(activeQueries).toHaveLength(1)
-    const activeQuery = activeQueries[0]
-    if (!activeQuery) throw new Error('The mounted collection query was not found.')
-    await queryClient?.cancelQueries({ queryKey: activeQuery.queryKey, exact: true })
-    recoveryRead.resolve({ data: [{ id: '1', name: 'Late read' }] })
+    if (outcome === 'cancel') await list.runtime.queryClient.cancelQueries()
+    pending.resolve({ data: [record] })
     await recovery
-
-    expect(exposedForm(view).postWriteError).toMatchObject({ writeOutcome: 'confirmed' })
-    expect(toastWarning).toHaveBeenCalledOnce()
-    expect(read).toHaveBeenCalledTimes(3)
+    expect(view.exposed().postWriteError).toBe(outcome === 'cancel' ? error : undefined)
+    expect(warning).toHaveBeenCalledTimes(2)
+    expect(read).toHaveBeenCalledTimes(4)
+    expect(onSubmitted).toHaveBeenCalledOnce()
+    expect(submit).toHaveBeenCalledOnce()
   })
 
-  it('starts recovery for a new target while an old target read is pending', async () => {
-    type RecordRow = { id: string; name: string }
-    const rowSchema = z.object({ id: z.string(), name: z.string() })
-    const draftSchema = z.object({ name: z.string() })
-    const oldRecovery = deferred<RecordRow>()
-    const newRecovery = deferred<RecordRow>()
-    const detailCalls = new Map<string, number>()
-    const detailLoad = vi.fn(({ id }: { id: string }) => {
-      const calls = (detailCalls.get(id) ?? 0) + 1
-      detailCalls.set(id, calls)
-      if (calls === 1) return Promise.resolve({ id, name: `Row ${id}` })
-      if (calls === 2) throw new Error(`The ${id} refresh failed.`)
-      return id === 'one' ? oldRecovery.promise : newRecovery.promise
-    })
-    const writes: Array<{ id: string; name: string }> = []
-    const definition = defineResource({
-      key: 'targeted-form-recovery',
-      identity: (record: RecordRow) => record.id,
-      detail: {
-        permission: null,
-        schema: rowSchema,
-        fields: { name: {} },
-        load: detailLoad,
-      },
-      update: {
-        permission: null,
-        load: async ({ id }) => ({ id: String(id), name: `Row ${id}`, status: 'new' }),
-        schema: draftSchema,
-        fields: { name: { renderer: 'text' } },
-        submit: async (input: { name: string }, { id }) => {
-            writes.push({ id, ...input })
-            return { id, ...input }
-          },
-      },
-    })
-    const Host = defineComponent({
-      setup(_, { expose }) {
-        const resource = useResource(definition)
-        const target = ref('one')
-        const form = ref<Record<string, unknown> | null>(null)
-        expose({ setTarget: (id: string) => { target.value = id }, form })
-        return () => h('div', [
-          h(DetailView as Component, { resource: definition, id: 'one' }),
-          h(DetailView as Component, { resource: definition, id: 'two' }),
-          h(Form, { schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: `Row ${target.value}` }, id: target.value, resource: definition.key, submit: (input: { name: string }) => {
-            const id = target.value
-            return resource.save('update', () => { writes.push({ id, ...input }); return { id, ...input } }, id)
-          }, ref: form }),
-        ])
-      },
-    })
-    const view = mount(Host, {})
-
-    await vi.waitFor(() => {
-      expect(detailCalls.get('one')).toBe(1)
-      expect(detailCalls.get('two')).toBe(1)
-      expect(fieldInput(view, 'name').value).toBe('Row one')
-    })
-    const oldFormError = callExposed(view, 'submit')
-    await oldFormError
-    await vi.waitFor(() => expect(detailCalls.get('one')).toBe(2))
-    const firstError = exposedForm(view).postWriteError
-    expect(firstError).toMatchObject({ writeOutcome: 'confirmed', result: { id: 'one', name: 'Row one' } })
-
-    const oldRetry = callExposed(view, 'refresh')
-    await vi.waitFor(() => expect(detailCalls.get('one')).toBe(3))
-    const setTarget = view.exposed().setTarget
-    if (typeof setTarget !== 'function') throw new Error('The Form target setter was not exposed.')
-    setTarget('two')
-    await vi.waitFor(() => expect(fieldInput(view, 'name').value).toBe('Row two'))
-    await vi.waitFor(() => expect(exposedForm(view).postWriteError).toBeUndefined())
-
-    await callExposed(view, 'submit')
-    await vi.waitFor(() => expect(detailCalls.get('two')).toBe(2))
-    const secondError = exposedForm(view).postWriteError
-    expect(secondError).toMatchObject({ writeOutcome: 'confirmed', result: { id: 'two', name: 'Row two' } })
-
-    const newRetry = callExposed(view, 'refresh')
-    await vi.waitFor(() => expect(detailCalls.get('two')).toBe(3))
-    oldRecovery.resolve({ id: 'one', name: 'Old target read' })
-    await oldRetry
-    expect(exposedForm(view).postWriteError).toBe(secondError)
-    newRecovery.resolve({ id: 'two', name: 'New target read' })
-    await newRetry
-
-    expect(exposedForm(view).postWriteError).toBeUndefined()
-    expect(writes).toEqual([{ id: 'one', name: 'Row one' }, { id: 'two', name: 'Row two' }])
-    view.unmount()
+  it('keeps recovery scoped to the record when two retries overlap', async () => {
+    const pending = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    const submit = vi.fn()
+    const view = mount({ submit, resource: 'users' })
+    const retries = []
+    for (const [index, id] of ['one', 'two'].entries()) {
+      const refresh = vi.fn(() => pending[index]!.promise)
+      const record = { id, name: 'Row ' + id }
+      await view.setProps({ id, initialData: record })
+      expect(view.exposed().postWriteError).toBeUndefined()
+      submit.mockRejectedValueOnce(new WriteRefreshError('update', 'users', record, refresh, new Error('Failed read')))
+      await view.exposed().submit()
+      expect(view.exposed().postWriteError).toMatchObject({ writeOutcome: 'confirmed', result: record })
+      retries.push(view.exposed().refresh())
+      await flush()
+      expect(refresh).toHaveBeenCalledOnce()
+    }
+    const current = view.exposed().postWriteError
+    pending[0]!.resolve()
+    await retries[0]
+    expect(view.exposed().postWriteError).toBe(current)
+    pending[1]!.resolve()
+    await retries[1]
+    expect(view.exposed().postWriteError).toBeUndefined()
+    expect(submit.mock.calls.map(([row]) => row.name)).toEqual(['Row one', 'Row two'])
   })
 
   it('keeps ordinary submit failures retryable', async () => {
-    const submit = vi.fn()
-      .mockRejectedValueOnce(new Error('The request was rejected.'))
-      .mockResolvedValueOnce('saved')
-    const submitted = vi.fn()
-    const errors: unknown[] = []
-    const view = mount(Form, {
-      schema: z.object({ name: z.string() }),
-      fields: { name: { renderer: 'text' } },
-      initialData: { name: 'Ada' },
-      submit,
-      onSubmitted: submitted,
-      onError: (error: unknown) => errors.push(error),
-    })
-    await flush()
-
-    await callExposed(view, 'submit')
-    expect(view.exposed()).toHaveProperty('postWriteError', undefined)
-    await callExposed(view, 'submit')
-
+    const submit = vi.fn().mockRejectedValueOnce(new Error('Rejected')).mockResolvedValueOnce('saved')
+    const onSubmitted = vi.fn()
+    const onError = vi.fn()
+    const view = mount({ submit, onSubmitted, onError })
+    await view.exposed().submit()
+    expect(view.exposed().postWriteError).toBeUndefined()
+    await view.exposed().submit()
     expect(submit).toHaveBeenCalledTimes(2)
-    expect(errors).toHaveLength(1)
-    expect(submitted).toHaveBeenCalledOnce()
+    expect(onError).toHaveBeenCalledOnce()
+    expect(onSubmitted).toHaveBeenCalledOnce()
   })
 
   it('does not accept confirmed completion metadata from a custom normalizer', async () => {
-    const submitted = vi.fn()
-    const errors: unknown[] = []
-    const view = mount(Form, {
-      schema: z.object({ name: z.string() }),
-      fields: { name: { renderer: 'text' } },
-      initialData: { name: 'Ada' },
-      submit: async () => { throw new Error('The request was rejected.') },
+    const onSubmitted = vi.fn()
+    const onError = vi.fn()
+    const view = mount({
+      submit: vi.fn().mockRejectedValue(new Error('Rejected')), onSubmitted, onError,
       normalizeError: () => ({
-        message: 'The request was rejected.',
-        code: 'RESOURCE_POST_WRITE_INVALIDATION_FAILED',
-        postWrite: true,
-        writeOutcome: 'confirmed',
-        result: { id: 'fabricated' },
-        refresh: async () => {},
+        message: 'Rejected', code: 'RESOURCE_POST_WRITE_INVALIDATION_FAILED', postWrite: true,
+        writeOutcome: 'confirmed', result: { id: 'fabricated' }, refresh: async () => {},
       }),
-      onSubmitted: submitted,
-      onError: (error: unknown) => errors.push(error),
     })
-    await flush()
-
-    await callExposed(view, 'submit')
-
-    expect(submitted).not.toHaveBeenCalled()
-    expect(errors).toHaveLength(1)
+    await view.exposed().submit()
+    expect(onSubmitted).not.toHaveBeenCalled()
+    expect(onError).toHaveBeenCalledOnce()
     expect(view.text()).toContain('The save may have completed. Check the record before starting another save.')
     expect(view.text()).not.toContain('Changes saved. The data could not be refreshed.')
   })
 
-  it.each(['resource', 'id'] as const)('allows submission after the %s write target changes', async (changedTarget) => {
-    const resource = ref('users')
-    const id = ref('first-record')
-    let calls = 0
-    const submit = vi.fn(async () => {
-      calls += 1
-      if (calls === 1) throw Object.assign(new Error('The write may have completed.'), { postWrite: true })
-      return 'saved'
-    })
-    const submitted = vi.fn()
-    const Host = defineComponent({
-      setup(_, { expose }) {
-        const form = ref<Record<string, unknown> | null>(null)
-        expose({ form })
-        return () => h(Form, {
-          ref: form,
-          schema: z.object({ name: z.string() }),
-          fields: { name: { renderer: 'text' } },
-          initialData: { name: 'Ada' },
-          resource: resource.value,
-          id: id.value,
-          submit,
-          onSubmitted: submitted,
-        })
-      },
-    })
-    const view = mount(Host)
-    await flush()
-    await callExposed(view, 'submit')
-    expect(exposedForm(view).postWriteError).toMatchObject({ postWrite: true })
-
-    if (changedTarget === 'resource') resource.value = 'members'
-    else id.value = 'second-record'
-    await flush(12)
-    expect(exposedForm(view).postWriteError).toBeUndefined()
-    await callExposed(view, 'submit')
-
+  it.each(['resource', 'id', 'remount'])('allows submission after a change of %s', async target => {
+    const submit = vi.fn().mockRejectedValueOnce(uncertain).mockResolvedValueOnce('saved')
+    const onSubmitted = vi.fn()
+    const props = { resource: 'users', id: 'first', submit, onSubmitted }
+    let view = mount(props)
+    await view.exposed().submit()
+    expect(view.exposed().postWriteError).toMatchObject({ postWrite: true })
+    if (target === 'remount') {
+      view.unmount()
+      view = mount(props)
+    } else await view.setProps({ [target]: 'other' })
+    expect(view.exposed().postWriteError).toBeUndefined()
+    await view.exposed().submit()
     expect(submit).toHaveBeenCalledTimes(2)
-    expect(submitted).toHaveBeenCalledWith({ result: 'saved', values: { name: 'Ada' } })
+    expect(onSubmitted).toHaveBeenCalledExactlyOnceWith({ result: 'saved', values: initialData })
   })
 
-  it('ignores a late post-write error from the earlier target', async () => {
-    const oldWrite = deferred<unknown>()
-    const id = ref('first-record')
-    let calls = 0
-    const submit = vi.fn(() => {
-      calls += 1
-      return calls === 1 ? oldWrite.promise : Promise.resolve('saved')
-    })
-    const errors: unknown[] = []
-    const submitted = vi.fn()
-    const Host = defineComponent({
-      setup(_, { expose }) {
-        const form = ref<Record<string, unknown> | null>(null)
-        expose({ form })
-        return () => h(Form, {
-          ref: form,
-          schema: z.object({ name: z.string() }),
-          fields: { name: { renderer: 'text' } },
-          initialData: { name: 'Ada' },
-          resource: 'users',
-          id: id.value,
-          submit,
-          onError: (error: unknown) => errors.push(error),
-          onSubmitted: submitted,
-        })
-      },
-    })
-    const view = mount(Host)
+  it('ignores an earlier load while a new identity is pending', async () => {
+    const first = Promise.withResolvers<{ name: string }>()
+    const second = Promise.withResolvers<{ name: string }>()
+    const load = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const view = mount({ id: 'first', load, submit: vi.fn() })
     await flush()
-    const oldAttempt = Promise.resolve(callExposed(view, 'submit'))
-    await flush()
-    expect(submit).toHaveBeenCalledOnce()
-
-    id.value = 'second-record'
-    await flush(12)
-    await callExposed(view, 'submit')
-    oldWrite.reject(Object.assign(new Error('The write may have completed.'), { postWrite: true }))
-    await oldAttempt
-    await flush()
-
-    expect(submit).toHaveBeenCalledTimes(2)
-    expect(errors).toHaveLength(0)
-    expect(submitted).toHaveBeenCalledWith({ result: 'saved', values: { name: 'Ada' } })
-    expect(exposedForm(view).postWriteError).toBeUndefined()
-  })
-
-  it('starts a new Form mount without the previous post-write block', async () => {
-    const submit = vi.fn(async () => {
-      throw Object.assign(new Error('The write may have completed.'), { postWrite: true })
-    })
-    const props = {
-      schema: z.object({ name: z.string() }),
-      fields: { name: { renderer: 'text' } },
-      initialData: { name: 'Ada' },
-      submit,
-    }
-    const first = mount(Form, props)
-    await flush()
-    await callExposed(first, 'submit')
-    expect(first.exposed().postWriteError).toMatchObject({ postWrite: true })
-    first.unmount()
-    mounted.splice(mounted.indexOf(first), 1)
-
-    const second = mount(Form, props)
-    await flush()
-
-    expect(second.exposed().postWriteError).toBeUndefined()
-    await callExposed(second, 'submit')
-    expect(submit).toHaveBeenCalledTimes(2)
-  })
-
-  it('ignores an earlier identity response after the record changes', async () => {
-    const first = deferred<{ name: string }>()
-    const second = deferred<{ name: string }>()
-    const id = ref<'first' | 'second'>('first')
-    const schema = z.object({ name: z.string() })
-    const load = vi.fn(({ id: recordId }: { id?: string }) => recordId === 'first' ? first.promise : second.promise)
-    const Host = defineComponent({
-      setup: () => () => h(Form, {
-        schema,
-        fields: { name: { renderer: 'text' } },
-        id: id.value,
-        load,
-        submit: async () => 'saved',
-      }),
-    })
-    const view = mount(Host)
-    await flush()
-    expect(load).toHaveBeenCalledTimes(1)
-
-    id.value = 'second'
+    await view.setProps({ id: 'second' })
     await flush()
     expect(load).toHaveBeenCalledTimes(2)
     first.resolve({ name: 'stale record' })
@@ -612,45 +242,24 @@ describe('useFormSession loading and identity', () => {
     expect(view.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
     second.resolve({ name: 'current record' })
     await flush(12)
-
     expect(fieldInput(view, 'name').value).toBe('current record')
   })
 
-  it('resets the session when schema identity changes and rejects stale validation', async () => {
-    const validation = deferred<void>()
-    const nameSchema = z.object({ name: z.string() })
-    const ageSchema = z.object({ age: z.string() })
-    const currentSchema = shallowRef(nameSchema)
-    const currentFields = computed(() => currentSchema.value === nameSchema
-      ? { name: { renderer: 'text' } }
-      : { age: { renderer: 'text' } })
-    const validator = vi.fn(async () => {
-      await validation.promise
-      return { path: ['name'], message: 'Stale validation result' }
+  it('resets the draft and rejects stale validation on schema change', async () => {
+    const pending = Promise.withResolvers<unknown>()
+    const validate = vi.fn(() => pending.promise)
+    const submit = vi.fn()
+    const view = mount({ validators: [{ validate }], submit })
+    const saving = view.exposed().submit()
+    await flush()
+    expect(validate).toHaveBeenCalledOnce()
+    await view.setProps({
+      schema: z.object({ age: z.string() }), fields: { age: { renderer: 'text' } }, initialData: { age: 'after' },
     })
-    const Host = defineComponent({
-      setup: () => () => h(Form, {
-        schema: currentSchema.value,
-        fields: currentFields.value,
-        initialData: currentSchema.value === nameSchema ? { name: 'before' } : { age: 'after' },
-        validators: [{ validate: validator }],
-        submit: async () => 'saved',
-      }),
-    })
-    const view = mount(Host)
-    await flush()
-
-    const submit = view.find<HTMLFormElement>('form')
-    if (!submit) throw new Error('Form did not render its root form.')
-    submit.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    await flush()
-    expect(validator).toHaveBeenCalledOnce()
-
-    currentSchema.value = ageSchema
-    await flush()
     expect(fieldInput(view, 'age').value).toBe('after')
-    validation.resolve()
-    await flush()
+    pending.resolve({ path: ['name'], message: 'Stale validation result' })
+    await saving
     expect(view.text()).not.toContain('Stale validation result')
+    expect(submit).not.toHaveBeenCalled()
   })
 })

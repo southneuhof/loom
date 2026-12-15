@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="TMode extends FileInputMode = 'asset'">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { CameraInputProps, FileInputMode, FileInputModelValue } from './fileInput.types'
-import { canvasFile, useFileControl, useFileObjectUrls } from './useFileAcquisition'
+import { useFileInputController } from './useFileInputController'
+import { canvasFile, useFileObjectUrls } from './useFileAcquisition'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
 import Loader from '../base/Loader.vue'
@@ -10,10 +11,10 @@ import BaseInput from './BaseInput.vue'
 const props = defineProps<CameraInputProps<TMode>>()
 const modelValue = defineModel<FileInputModelValue<TMode, false>>()
 const emit = defineEmits<{ 'validation:touch': []; 'validation:error': [message: string | undefined] }>()
-const { controller, mode } = useFileControl<TMode, false>({
-  props, model: modelValue, imageOnly: true, emit, report: (message) => emit('validation:error', message),
+const controller = useFileInputController<TMode, false>({
+  props, model: modelValue, imageOnly: true, emit,
 })
-const { pending, pendingRows, inputError, invalidModel } = controller
+const { mode, pending, pendingRows, inputError, invalidModel } = controller
 const isCameraOpen = ref(false)
 const isPhotoTaken = ref(false)
 const cameraLoading = ref(false)

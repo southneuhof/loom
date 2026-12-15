@@ -4,13 +4,13 @@ import TableInput from '../form-inputs/TableInput.vue'
 import NumberInput from '../../inputs/NumberInput.vue'
 import TextInput from '../../inputs/TextInput.vue'
 import Form from '../../core/Form.vue'
-import { deferred, flush, mountCore } from '../../core/__tests__/harness'
+import { flush, mountCore } from '../../core/__tests__/harness'
 
 const mounted: Array<ReturnType<typeof mountCore>> = []
 afterEach(() => mounted.splice(0).forEach((view) => view.unmount()))
 
 function fixture() {
-  const response = deferred<object>()
+  const response = Promise.withResolvers<object>()
   const submit = vi.fn(() => response.promise)
   const view = mountCore(
     Form,

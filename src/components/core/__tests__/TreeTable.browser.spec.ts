@@ -1,16 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { createApp, h, nextTick, type App } from 'vue'
+import { h } from 'vue'
 import { z } from 'zod'
 import TreeTable from '../TreeTable.vue'
-import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query/client'
+import { frame } from '../../inputs/__tests__/harness'
+import { mountCore } from './harness'
 import type { TreeRowScope } from '../contracts'
 import './browser.css'
 
 type TreeRecord = { id: string; name: string; children: TreeRecord[] }
 
-const apps: App[] = []
 const columns = { name: { label: 'Name' } }
 const data: TreeRecord[] = [
   {
@@ -21,67 +20,46 @@ const data: TreeRecord[] = [
 ]
 
 function mount(withFooter = false) {
-  const host = document.createElement('div')
-  document.body.append(host)
   const rowClick = vi.fn()
-  const app = createApp({
-    render: () =>
-      h(
-        TreeTable,
-        {
-          schema: z.object({ id: z.string(), name: z.string(), children: z.array(z.unknown()) }),
-          columns,
-          data,
-          rowKey: 'id',
-          children: (record: TreeRecord) => record.children,
-          treeColumn: 'name',
-          pagination: false,
-          subtreeFooterRows: withFooter ? ({ record, tree }: TreeRowScope<TreeRecord>) => tree.expanded
-            ? [{
-                key: 'subtotal',
-                cells: { name: { render: () => h('table', [
-                  h('tbody', [h('tr', [h('td', [
-                    h('button', { type: 'button', onClick: tree.toggleExpanded }, `Close ${record.name} subtotal`),
-                  ])])]),
-                ]) } },
-              }]
-            : [] : undefined,
-          'onRow-click': rowClick,
-        },
-        {
-          'row-actions': ({ record }: { record: TreeRecord }) => h('button', { type: 'button', class: 'row-action' }, `Open ${record.name}`),
-        }
-      ),
+  const { host } = mountCore(TreeTable, {
+    schema: z.object({ id: z.string(), name: z.string(), children: z.array(z.unknown()) }),
+    columns,
+    data,
+    rowKey: 'id',
+    children: (record: TreeRecord) => record.children,
+    treeColumn: 'name',
+    pagination: false,
+    subtreeFooterRows: withFooter ? ({ record, tree }: TreeRowScope<TreeRecord>) => tree.expanded
+      ? [{
+          key: 'subtotal',
+          cells: { name: { render: () => h('table', [
+            h('tbody', [h('tr', [h('td', [
+              h('button', { type: 'button', onClick: tree.toggleExpanded }, `Close ${record.name} subtotal`),
+            ])])]),
+          ]) } },
+        }]
+      : [] : undefined,
+    'onRow-click': rowClick,
+  }, {
+    slots: {
+      'row-actions': ({ record }) => h('button', { type: 'button', class: 'row-action' }, `Open ${(record as TreeRecord).name}`),
+    },
   })
-  app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-  app.mount(host)
-  apps.push(app)
   return { host, rowClick }
 }
-
-async function frame() {
-  await nextTick()
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-  await nextTick()
-}
-
-afterEach(() => {
-  apps.splice(0).forEach((app) => app.unmount())
-  document.body.innerHTML = ''
-})
 
 describe('TreeTable browser interactions', () => {
   it('restores focus when a keyboard action removes a footer with a nested table', async () => {
     const { host, rowClick } = mount(true)
-    await frame()
+    await frame(1)
     const disclosure = host.querySelector<HTMLButtonElement>('button[aria-label="Expand Root"]')!
     disclosure.click()
-    await frame()
+    await frame(1)
 
     const subtotal = [...host.querySelectorAll<HTMLButtonElement>('tbody button')].find((button) => button.textContent === 'Close Root subtotal')!
     subtotal.focus()
     await userEvent.keyboard('{Enter}')
-    await frame()
+    await frame(1)
 
     expect(subtotal.isConnected).toBe(false)
     expect(document.activeElement).toBe(disclosure)
@@ -91,20 +69,20 @@ describe('TreeTable browser interactions', () => {
 
   it('uses native Enter and Space disclosures and keeps actions inert', async () => {
     const { host, rowClick } = mount()
-    await frame()
+    await frame(1)
 
     expect(host.querySelectorAll('tbody tr')).toHaveLength(1)
     const rootButton = host.querySelector<HTMLButtonElement>('button[aria-label="Expand Root"]')!
     rootButton.focus()
     await userEvent.keyboard('{Enter}')
-    await frame()
+    await frame(1)
     expect(host.querySelectorAll('tbody tr')).toHaveLength(2)
     expect(rootButton.getAttribute('aria-expanded')).toBe('true')
 
     const branchButton = host.querySelector<HTMLButtonElement>('button[aria-label="Expand Branch"]')!
     branchButton.focus()
     await userEvent.keyboard(' ')
-    await frame()
+    await frame(1)
     expect(host.querySelectorAll('tbody tr')).toHaveLength(3)
     expect(rowClick).not.toHaveBeenCalled()
 
@@ -117,7 +95,7 @@ describe('TreeTable browser interactions', () => {
 
     host.querySelector<HTMLButtonElement>('button[aria-label="Collapse Root"]')!.focus()
     await userEvent.keyboard('{Enter}')
-    await frame()
+    await frame(1)
     expect(host.querySelectorAll('tbody tr')).toHaveLength(1)
     expect(rowClick).toHaveBeenCalledTimes(1)
   })

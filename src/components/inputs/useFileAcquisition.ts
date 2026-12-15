@@ -1,45 +1,35 @@
-import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useDropZone } from '@vueuse/core'
 import type { UploadProgress } from '../../contracts/upload'
 import { useOptionalFileManager } from '../../file-manager/provider'
-import type { FileInputMode, FileInputModelValue, FileInputProps } from './fileInput.types'
-import { useFileInputController } from './useFileInputController'
-
-type FileControlOptions<TMode extends FileInputMode, TMulti extends boolean> = {
-  props: FileInputProps<TMode, TMulti>
-  model: Ref<FileInputModelValue<TMode, TMulti> | undefined>
-  imageOnly?: boolean
-  defaultAccept?: readonly string[]
-  emit: (event: 'validation:touch') => void
-  report: (message: string | undefined) => void
-}
-
-export function useFileControl<TMode extends FileInputMode, TMulti extends boolean>(options: FileControlOptions<TMode, TMulti>) {
-  const { props, model, imageOnly, defaultAccept = imageOnly ? ['image/*'] : [], emit, report } = options
-  const mode = computed<FileInputMode>(() => props.mode ?? 'asset')
-  const multi = computed(() => props.multi ?? false)
-  const acceptTypes = computed(() => props.accept ?? defaultAccept)
-  const maxFileSize = computed(() => props.maxSize ?? 10)
-  const controller = useFileInputController({
-    mode: () => mode.value, multi: () => multi.value, accept: () => acceptTypes.value, maxSize: () => maxFileSize.value,
-    limit: () => props.limit, disabled: () => Boolean(props.disabled), imageOnly,
-    destination: () => props.destination, transform: () => props.transform, upload: () => props.upload,
-    modelValue: () => model.value, setModelValue: (value) => { model.value = value as FileInputModelValue<TMode, TMulti> },
-    error: () => props.error, validationError: report, validationTouch: () => emit('validation:touch'),
-  })
-  return { controller, mode, multi, acceptTypes, maxFileSize }
-}
+import type { FileInputMode } from './fileInput.types'
+import { useFileInputController, type FileControlOptions } from './useFileInputController'
 
 export function useUploadInput<TMode extends FileInputMode, TMulti extends boolean>(options: FileControlOptions<TMode, TMulti>) {
   const { props } = options
   const fileManager = useOptionalFileManager()
-  const { controller, mode, multi, acceptTypes, maxFileSize } = useFileControl(options)
+  const controller = useFileInputController(options)
+  const { mode, multi, acceptTypes, maxFileSize } = controller
   const canChoose = computed(() => !props.disabled && controller.canAdd.value)
+  const showSource = computed(() => controller.canAdd.value && (multi.value || controller.rows.value.length === 0))
+  const displayRows = computed(() => controller.rows.value.map(row =>
+    row.kind === 'pending' ? { ...row, percent: progressPercentage(row.progress) } : row,
+  ))
+  const pendingRows = computed(() => displayRows.value.filter(row => row.kind === 'pending'))
   const fileInput = ref<HTMLInputElement>()
   const dropZone = ref<HTMLElement>()
   const { isOverDropZone } = useDropZone(dropZone, (files) => { if (files) controller.acceptFiles(files) })
   const canBrowse = computed(() => Boolean(fileManager) && mode.value === 'asset')
   const pickerOpen = ref(false)
+  const device = {
+    label: 'Upload from device', icon: 'upload-cloud',
+    select: () => { if (canChoose.value) fileInput.value?.click() },
+  }
+  const manager = {
+    label: 'Choose from file manager', icon: 'folder-2',
+    select: () => { if (canChoose.value && canBrowse.value) pickerOpen.value = true },
+  }
+  const sourceActions = computed(() => canBrowse.value ? [device, manager] : [device])
 
   function handleInputChange(event: Event) {
     const input = event.currentTarget as HTMLInputElement
@@ -49,17 +39,15 @@ export function useUploadInput<TMode extends FileInputMode, TMulti extends boole
 
   return {
     controller, fileInput, dropZone, isOverDropZone, handleInputChange, multi, acceptTypes, maxFileSize,
-    canAdd: controller.canAdd, canBrowse, pickerOpen,
+    showSource, displayRows, pendingRows, canChoose, canBrowse, pickerOpen, sourceActions,
     handleDrop(event: DragEvent) {
       event.preventDefault()
       if (event.dataTransfer) controller.acceptFiles(Array.from(event.dataTransfer.files))
     },
-    openDevicePicker: () => { if (canChoose.value) fileInput.value?.click() },
-    openFileManager: () => { if (canChoose.value && canBrowse.value) pickerOpen.value = true },
   }
 }
 
-export function progressPercentage(progress?: UploadProgress): number | undefined {
+function progressPercentage(progress?: UploadProgress): number | undefined {
   if (!progress?.total || progress.total <= 0) return undefined
   return Math.min(100, Math.max(0, Math.round((progress.loaded / progress.total) * 100)))
 }

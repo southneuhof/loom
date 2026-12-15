@@ -1,20 +1,16 @@
 import type { CollectionLoadContext, Load, RecordIdentity, RecordLoadContext } from '../../contracts/load'
-import type { RawSchema } from '../../schemas/contracts'
 import type { CollectionMeta, CollectionResult, RecordResult, SubmitError } from '../../contracts/results'
 import type { QueryNamespace, QueryValues } from '../../query/contracts'
 import type { DetailDefinition, DetailFieldEntry } from '../../details/contracts'
-import type { TableColumnEntry, TableDefinition, TableFooterRow } from '../../tables/contracts'
+import type { CollectionQueryOptions, TableColumnEntry, TableDefinition, TableFooterRow, TablePresentationOptions } from '../../tables/contracts'
 import type { Source } from '../../resources/source'
 export type { TableFooterCell, TableFooterRow } from '../../tables/contracts'
 import type { SourceGuard } from '../../resources/sourceGuard'
 
-interface CollectionQueryOptions<TQuery extends object> {
-  namespace?: QueryNamespace
-  querySchema?: RawSchema<object, TQuery>
-  pagination?: 'auto' | 'always' | false
-  pageSizeOptions?: readonly number[]
-  defaultPageSize?: number
-  reorderable?: boolean
+type ReadOptions<TRecord extends object, TLoadContext> = {
+  searchParameters?: Record<string, unknown>
+  resource?: string
+  sourceGuard?: SourceGuard<TRecord, TLoadContext>
 }
 
 type CollectionSource<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
@@ -22,42 +18,37 @@ type CollectionSource<TRecord extends object = Record<string, unknown>, TQuery e
   | { load: Load<CollectionLoadContext<TQuery>, CollectionResult<TRecord>>; data?: never; source?: never }
   | { source: Source<CollectionLoadContext<TQuery>, CollectionResult<TRecord>, TQuery>; data?: never; load?: never }
 
-export type CollectionSourceOptions<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
-  CollectionQueryOptions<TQuery> & CollectionSource<TRecord, TQuery> & {
-    meta?: CollectionMeta
-    searchParameters?: Record<string, unknown>
-    resource?: string
-    query?: TQuery
-    sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>>
-  }
+type CollectionData<TRecord extends object, TQuery extends object> = CollectionSource<TRecord, TQuery> & ReadOptions<TRecord, CollectionLoadContext<TQuery>> & {
+  meta?: CollectionMeta
+  query?: TQuery
+}
 
-export interface CollectionSlotProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> {
+export type CollectionSourceOptions<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>> =
+  CollectionQueryOptions<TQuery> & CollectionData<TRecord, TQuery>
+
+interface CollectionState<TRecord extends object, TQuery extends object> {
   records: TRecord[]
   meta?: CollectionMeta
-  context?: unknown
   loading: boolean
   error?: SubmitError
   empty: boolean
   query: TQuery
+}
+
+export interface CollectionSlotProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>>
+  extends CollectionState<TRecord, TQuery> {
+  context?: unknown
   refresh: () => Promise<void>
   updateQuery: (patch: QueryValues) => void
   setQuery?: (patch: QueryValues) => void
   replaceQuery?: (values: QueryValues) => void
 }
 
-interface TablePresentationOptions<TRecord extends object, TQuery extends object, TContext extends object>
-  extends CollectionQueryOptions<TQuery>, TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext> {
-  density?: 'comfortable' | 'compact'
-  minColumnWidth?: number
-  maxColumnWidth?: number
-  visibleColumns?: readonly string[]
-  columnSizing?: Readonly<Record<string, number>>
-  rowKey?: string | ((record: TRecord) => string | number)
-  footerRows?: readonly TableFooterRow[]
-}
+interface TablePresentation<TRecord extends object, TQuery extends object, TContext extends object>
+  extends TablePresentationOptions<TRecord, TQuery>, TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext> {}
 
 export type TableProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
-  TablePresentationOptions<TRecord, TQuery, TContext> & CollectionSourceOptions<TRecord, TQuery>
+  TablePresentation<TRecord, TQuery, TContext> & CollectionData<TRecord, TQuery>
 
 export interface TreeRowContext {
   key: string
@@ -69,7 +60,7 @@ export interface TreeRowContext {
 }
 
 export type TreePresentationOptions<TRecord extends object> = {
-  rowKey: NonNullable<TablePresentationOptions<TRecord, object, object>['rowKey']>
+  rowKey: NonNullable<TablePresentationOptions<TRecord, object>['rowKey']>
   children: (record: TRecord) => readonly TRecord[]
   treeColumn: string
   expandedKeys?: readonly string[]
@@ -86,25 +77,13 @@ export interface TreeRowScope<TRecord extends object> {
 export type SubtreeFooterRows<TRecord extends object> = (scope: TreeRowScope<TRecord>) => readonly TableFooterRow[] | undefined
 
 export type TreeTableProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
-  Omit<TablePresentationOptions<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> &
-  Omit<CollectionQueryOptions<TQuery>, 'reorderable'> &
-  CollectionSource<TRecord, TQuery> & {
-    meta?: CollectionMeta
-    searchParameters?: Record<string, unknown>
-    resource?: string
-    query?: TQuery
-    sourceGuard?: SourceGuard<TRecord, CollectionLoadContext<TQuery>>
-  } &
+  Omit<TablePresentation<TRecord, TQuery, TContext>, 'reorderable' | 'rowKey'> &
+  CollectionData<TRecord, TQuery> &
   TreePresentationOptions<TRecord>
 
-export interface TableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> extends TablePresentationOptions<TRecord, TQuery, TContext> {
-  records: TRecord[]
-  meta?: CollectionMeta
+export interface TableContentProps<TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>>
+  extends TablePresentation<TRecord, TQuery, TContext>, CollectionState<TRecord, TQuery> {
   resultContext?: unknown
-  loading: boolean
-  error?: SubmitError
-  empty: boolean
-  query: TQuery
   refresh?: () => Promise<void>
   updateQuery?: (patch: QueryValues) => void
 }
@@ -123,12 +102,9 @@ type DetailSource<TRecord extends object> =
   | { source: Source<RecordLoadContext, RecordResult<TRecord>>; data?: never; load?: never }
 
 export type DetailProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>> =
-  DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> & DetailSource<TRecord> & {
-    sourceGuard?: SourceGuard<TRecord, RecordLoadContext>
+  DetailDefinition<TRecord, Readonly<Record<string, DetailFieldEntry<TRecord, TContext>>>, TContext> & DetailSource<TRecord> & ReadOptions<TRecord, RecordLoadContext> & {
     recordIdentity?: (record: TRecord) => RecordIdentity
     id?: RecordIdentity
-    searchParameters?: Record<string, unknown>
-    resource?: string
     namespace?: QueryNamespace
   }
 

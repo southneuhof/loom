@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="TMode extends FileInputMode = 'asset'">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DrawingCanvasProps, FileInputMode, FileInputModelValue } from './fileInput.types'
-import { canvasFile, useFileControl } from './useFileAcquisition'
+import { useFileInputController } from './useFileInputController'
+import { canvasFile } from './useFileAcquisition'
 import BaseInput from './BaseInput.vue'
 import { IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
@@ -10,9 +11,9 @@ import Loader from '../base/Loader.vue'
 const props = defineProps<DrawingCanvasProps<TMode>>()
 const modelValue = defineModel<FileInputModelValue<TMode, false>>()
 const emit = defineEmits<{ 'validation:touch': []; 'validation:error': [message: string | undefined] }>()
-const { controller } = useFileControl<TMode, false>({
+const controller = useFileInputController<TMode, false>({
   props, model: modelValue, imageOnly: true, defaultAccept: ['image/png'],
-  emit, report: (message) => emit('validation:error', message),
+  emit,
 })
 const { values, pending, pendingRows, inputError, invalidModel } = controller
 const canvas = ref<HTMLCanvasElement>()

@@ -2,8 +2,8 @@
 import { ref, watch } from 'vue'
 import { Checkbox as M3Checkbox } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
-import { useFieldAttrs } from './useFieldAttrs'
-import { commonProps } from './commonprops'
+import { fieldAttrs, nativeAttrs } from './fieldAttrs'
+import { commonProps, type TouchValidationEvents } from './commonprops'
 
 defineOptions({ inheritAttrs: false })
 
@@ -17,17 +17,17 @@ const props = defineProps({
   ...commonProps,
 })
 
-const emit = defineEmits<{ (event: 'validation:touch'): void }>()
+const emit = defineEmits<TouchValidationEvents>()
 const modelValue = defineModel<boolean | 'Y' | 'N'>()
-if (modelValue.value === 'Y') modelValue.value = true
-else if (modelValue.value === 'N') modelValue.value = false
+const initialValue = modelValue.value
+if (initialValue === 'Y' || initialValue === 'N') modelValue.value = initialValue === 'Y'
 const inputValue = ref(modelValue.value === true)
 
 if (props.static)
   watch(
     () => props.checked,
-    () => {
-      inputValue.value = props.checked
+    (checked) => {
+      inputValue.value = checked
     },
     { immediate: true }
   )
@@ -41,23 +41,21 @@ function setChecked(value: boolean | 'indeterminate') {
   modelValue.value = inputValue.value
 }
 
-watch(
-  () => modelValue.value,
-  (value) => (inputValue.value = value === true || value === 'Y')
-)
-const { fieldProps, nativeAttrs } = useFieldAttrs(props)
+watch(modelValue, (value) => {
+  inputValue.value = value === true || value === 'Y'
+})
 
 </script>
 
 <template>
   <BaseInput
-    v-bind="fieldProps()"
+    v-bind="fieldAttrs(props, $attrs)"
     v-slot="{ controlBindings }"
     @validation:touch="emit('validation:touch')"
   >
     <div class="flex w-fit items-center gap-2" @click.stop>
       <M3Checkbox
-        v-bind="{ ...nativeAttrs(), ...controlBindings }"
+        v-bind="nativeAttrs($attrs, controlBindings)"
         :model-value="inputValue || checked"
         :label="props.label ? undefined : props.description"
         :error="Boolean(error)"

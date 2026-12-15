@@ -1,33 +1,22 @@
 <script setup lang="ts">
-import type { PropType } from 'vue'
-import type { OptionReadSource } from './useOptionSource'
-import type { OptionLoad } from '../../contracts/load'
-import type { QueryNamespace } from '../../query/contracts'
+import { computed } from 'vue'
 import LoadingState from '../base/LoadingState.vue'
 import { commonProps } from './commonprops'
 import BaseInput from './BaseInput.vue'
 import Checkbox from './CheckboxInput.vue'
-import { sameOptionKeys, sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
+import { optionProps, useOptionSelection, useOptionSource } from './useOptionSource'
 
 type Option = Record<string, unknown>
 type ModelValue = Array<string | number | Record<string, unknown>>
-type SelectionContext = ReturnType<typeof readContext>
 
 const props = defineProps({
-  pick: { type: String, default: 'id' },
-  view: { type: String, default: 'name' },
-  searchParameters: { type: Object as PropType<Record<string, unknown>>, default: () => ({}) },
-  data: Array as PropType<readonly Option[]>,
-  load: Function as PropType<OptionLoad<Option>>,
-  source: Object as PropType<OptionReadSource<Option>>,
-  resource: String as PropType<string>,
-  namespace: String as PropType<QueryNamespace>,
   uniqueIDAs: String,
+  ...optionProps,
   ...commonProps,
 })
 const modelValue = defineModel<ModelValue>({ default: () => [] })
-const source = useOptionSource(props, (options) => options.map((item) => item[props.pick]))
-const { options: data, loading, error, refresh } = source
+const source = useOptionSource(props)
+const { options: data, staticKeys, loading, error, refresh } = source
 
 function identity(value: unknown, pick = props.pick, uniqueIDAs = props.uniqueIDAs): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
@@ -35,34 +24,15 @@ function identity(value: unknown, pick = props.pick, uniqueIDAs = props.uniqueID
   return uniqueIDAs && item[pick] === undefined ? item[uniqueIDAs] : item[pick]
 }
 
-function readContext() {
-  return {
-    source: source.externalContext.value,
-    pick: props.pick,
-    uniqueIDAs: props.uniqueIDAs,
-  }
-}
+const { setModelValue, watchSelection } = useOptionSelection(
+  modelValue,
+  () => ({ ...source.context(props.uniqueIDAs), uniqueIDAs: props.uniqueIDAs }),
+  (value, { pick, uniqueIDAs }) => (value ?? []).flatMap((item) => [typeof item, identity(item, pick, uniqueIDAs)]),
+)
+const selectedIds = computed(() => modelValue.value.map((value) => identity(value)))
 
-const { setModelValue, watchSelection } = useOptionSelection({
-  model: modelValue,
-  readContext,
-  sameContext: (left, right) => left.pick === right.pick && left.uniqueIDAs === right.uniqueIDAs
-    && sameOptionSourceContext(left.source, right.source),
-  isStatic: (context) => context.source.mode === 'data',
-  identify: (value, { pick, uniqueIDAs }: SelectionContext) => (value ?? []).flatMap((item) => [typeof item, identity(item, pick, uniqueIDAs)]),
-  sameIdentity: sameOptionKeys,
-})
-
-function reconcileStaticValues(): void {
-  const current = modelValue.value ?? []
-  const surviving = current.filter((value) => (props.data ?? []).some((item) => (
-    Object.is(item[props.pick], identity(value))
-  )))
-  if (surviving.length !== current.length) setModelValue(surviving)
-}
-
-watchSelection(({ change }) => {
-  if (change === 'static') reconcileStaticValues()
+watchSelection(({ change, model }) => {
+  if (change === 'static') setModelValue((model ?? []).filter((value) => staticKeys.value?.some((key) => Object.is(key, identity(value)))))
   else if (change === 'stale') setModelValue([])
 })
 
@@ -70,14 +40,12 @@ function handleItemClick(item: Option): void {
   if (props.disabled) return
   const current = modelValue.value ?? []
   const itemIdentity = item[props.pick]
-  if (current.some((value) => Object.is(identity(value), itemIdentity))) {
-    setModelValue(current.filter((value) => !Object.is(identity(value), itemIdentity)))
-  } else {
-    const value = props.uniqueIDAs
-      ? Object.fromEntries(Object.entries(item).filter(([key]) => key !== props.pick).concat([[props.uniqueIDAs, itemIdentity]]))
-      : item
-    setModelValue([...current, value])
-  }
+  const remaining = current.filter((value) => !Object.is(identity(value), itemIdentity))
+  if (remaining.length !== current.length) return setModelValue(remaining)
+  const value = props.uniqueIDAs
+    ? Object.fromEntries(Object.entries(item).filter(([key]) => key !== props.pick).concat([[props.uniqueIDAs, itemIdentity]]))
+    : item
+  setModelValue([...current, value])
 }
 </script>
 
@@ -91,7 +59,7 @@ function handleItemClick(item: Option): void {
           v-bind="{ ...controlBindings, id: index === 0 ? controlBindings.id : undefined, required: false }"
           :description="String(item[view] ?? '')"
           :onToggle="() => handleItemClick(item)"
-          :model-value="modelValue.some((value) => Object.is(identity(value), item[pick]))"
+          :model-value="selectedIds.some((id) => Object.is(id, item[pick]))"
         />
       </template>
     </div>

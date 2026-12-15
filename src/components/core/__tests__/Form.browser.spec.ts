@@ -1,10 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { createApp, defineComponent, h, nextTick, ref, type App, type VNodeChild } from 'vue'
+import { h, ref, type VNodeChild } from 'vue'
 import { z } from 'zod/v4'
-import { useResourceRuntime } from '../../../adapters/resourceRuntime'
-import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query/client'
+import { mountCore, flush as settle } from './harness'
 import type { FormFieldContext, FormInputSlotProps } from '../../../forms/contracts'
 import type { RecordLoadContext } from '../../../contracts/load'
 import type { TableColumnContext } from '../../../tables/contracts'
@@ -16,31 +14,9 @@ import FormView from '../../views/FormView.vue'
 import TextInput from '../../inputs/TextInput.vue'
 import './browser.css'
 
-const apps: App[] = []
-
-async function settle() {
-  await nextTick()
-  await Promise.resolve()
-  await nextTick()
+function mountFormBrowser(render: () => VNodeChild) {
+  return mountCore({ render }, {}).host
 }
-
-function mountFormBrowser(render: (runtime: ReturnType<typeof useResourceRuntime>) => VNodeChild) {
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp(defineComponent({ setup() {
-    const runtime = useResourceRuntime()
-    return () => render(runtime)
-  } }))
-  app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-  app.mount(host)
-  apps.push(app)
-  return host
-}
-
-afterEach(() => {
-  apps.splice(0).forEach((app) => app.unmount())
-  document.body.innerHTML = ''
-})
 
 describe('Form control contracts in the browser', () => {
   it('replaces the complete field configuration while preserving the edited value', async () => {
@@ -134,6 +110,7 @@ describe('Form control contracts in the browser', () => {
     type Option = z.output<typeof optionSchema>
     type Draft = { note?: string | null; selectId?: string | null; radioId?: string | null; checked?: Option[] | null; lookupId?: string | null }
     const option = { id: 'one', name: 'One' }
+    const options = (namespace: string) => ({ namespace, load: async () => [option], pick: 'id', view: 'name' } as const)
     const table = defineTable({ schema: optionSchema, columns: { name: {} } })
     const form = defineForm({
       schema: z.object({ note: z.string(), selectId: z.string(), radioId: z.string(), checked: z.array(optionSchema), lookupId: z.string() }),
@@ -142,18 +119,18 @@ describe('Form control contracts in the browser', () => {
         selectId: ({ draft }) => ({
           renderer: 'select',
           span: draft.note ? 6 : 12,
-          props: { load: async () => [option], pick: 'id', view: 'name', namespace: 'resolver-select' },
+          props: options('resolver-select'),
         }),
         radioId: ({ draft }) => ({
           renderer: 'radio',
           label: draft.note ? 'Edited choice' : 'Choice',
           span: draft.note ? 6 : 12,
-          props: { load: async () => [option], pick: 'id', view: 'name', namespace: 'resolver-radio' },
+          props: options('resolver-radio'),
         }),
         checked: ({ draft }) => ({
           renderer: 'checkbox-group',
           span: draft.note ? 6 : 12,
-          props: { load: async () => [option], pick: 'id', view: 'name', namespace: 'resolver-checkbox' },
+          props: options('resolver-checkbox'),
         }),
         lookupId: ({ draft }) => ({
           renderer: 'lookup',
@@ -174,32 +151,20 @@ describe('Form control contracts in the browser', () => {
       modelValue: modelValue.value,
       'onUpdate:modelValue': (value) => { modelValue.value = value },
     }))
-    await vi.waitFor(async () => {
+    const checkSelection = (label: string) => vi.waitFor(async () => {
       await settle()
       expect(host.querySelector('[role="radio"]')?.getAttribute('aria-checked')).toBe('true')
       expect(host.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true')
-      expect(host.querySelector('[id$="-field-radioId-label"]')?.textContent).toContain('Choice')
+      expect(host.querySelector('[id$="-field-radioId-label"]')?.textContent).toContain(label)
       expect(host.querySelector('[role="radiogroup"]')?.textContent).toContain('One')
       expect(host.querySelector('[role="group"]')?.textContent).toContain('One')
       expect(host.querySelector<HTMLInputElement>('input[role="combobox"][id$="-field-selectId"]')?.value).toBe('One')
       expect(host.querySelector('[id$="-field-lookupId"]')?.textContent?.trim()).toBe('One')
     }, { timeout: 10_000 })
 
-    const note = host.querySelector<HTMLInputElement>('input[id$="-field-note"]')
-    if (!note) throw new Error('The remote Form controls did not render.')
-
-    await userEvent.fill(note, 'Changed')
-    await vi.waitFor(async () => {
-      await settle()
-      expect(host.querySelector('[id$="-field-radioId-label"]')?.textContent).toContain('Edited choice')
-      expect(host.querySelector('[role="radio"]')?.getAttribute('aria-checked')).toBe('true')
-      expect(host.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true')
-      expect(host.querySelector('[role="radiogroup"]')?.textContent).toContain('One')
-      expect(host.querySelector('[role="group"]')?.textContent).toContain('One')
-      expect(host.querySelector<HTMLInputElement>('input[role="combobox"][id$="-field-selectId"]')?.value).toBe('One')
-      expect(host.querySelector('[id$="-field-lookupId"]')?.textContent?.trim()).toBe('One')
-    })
-
+    await checkSelection('Choice')
+    await userEvent.fill(host.querySelector<HTMLInputElement>('input[id$="-field-note"]')!, 'Changed')
+    await checkSelection('Edited choice')
     expect.soft(modelValue.value).toMatchObject({ note: 'Changed', selectId: 'one', radioId: 'one', checked: [option], lookupId: 'one' })
   })
 
@@ -277,50 +242,32 @@ describe('Form control contracts in the browser', () => {
     })
     const schema = z.object({ ownerId: z.string(), scopeLabel: z.string() })
     const rows = [{ id: 'one', name: 'Option one' }]
-    const localContext = { workspaceId: 'Field local' }
-    const localForm = defineForm({
+    const form = (context?: WorkspaceContext) => defineForm({
       schema,
       fields: {
-        ownerId: { renderer: 'lookup', props: { table: workspaceTable, data: rows, pick: 'id', view: 'name', context: localContext } },
+        ownerId: { renderer: 'lookup', props: { table: workspaceTable, data: rows, pick: 'id', view: 'name', ...(context && { context }) } },
         scopeLabel: ({ context }: FormFieldContext<LookupInput, WorkspaceContext>) => ({ renderer: 'text', props: { placeholder: context.workspaceId } }),
       },
     })
-    const inheritedForm = defineForm({
-      schema,
-      fields: {
-        ownerId: { renderer: 'lookup', props: { table: workspaceTable, data: rows, pick: 'id', view: 'name' } },
-        scopeLabel: ({ context }: FormFieldContext<LookupInput, WorkspaceContext>) => ({ renderer: 'text', props: { placeholder: context.workspaceId } }),
-      },
-    })
-    const host = mountFormBrowser(() => h('div', [
-      h('section', { 'data-context-case': 'local-without-outer' }, [
-        h(Form, { ...localForm, modelValue: { ownerId: 'one', scopeLabel: '' } }),
-      ]),
-      h('section', { 'data-context-case': 'local-with-outer' }, [
-        h(Form, { ...localForm, modelValue: { ownerId: 'one', scopeLabel: '' }, context: { workspaceId: 'Outer replacement' } }),
-      ]),
-      h('section', { 'data-context-case': 'inherited' }, [
-        h(Form, { ...inheritedForm, modelValue: { ownerId: 'one', scopeLabel: '' }, context: { workspaceId: 'Outer inherited' } }),
-      ]),
-    ]))
+    const local = form({ workspaceId: 'Field local' })
+    const cases = [
+      { ...local, expected: 'Field local' },
+      { ...local, context: { workspaceId: 'Outer replacement' }, expected: 'Field local' },
+      { ...form(), context: { workspaceId: 'Outer inherited' }, expected: 'Outer inherited' },
+    ]
+    const host = mountFormBrowser(() => h('div', cases.map(({ expected, ...props }) =>
+      h(Form, { ...props, modelValue: { ownerId: 'one', scopeLabel: '' } }))))
     await settle()
-
-    const openAndCheck = async (testCase: string, expected: string) => {
-      const section = host.querySelector<HTMLElement>(`[data-context-case="${testCase}"]`)
-      const trigger = section?.querySelector<HTMLElement>('[data-slot="lookup-trigger"]')
-      if (!trigger) throw new Error(`Lookup field was not rendered for ${testCase}.`)
-      trigger.click()
+    const triggers = host.querySelectorAll<HTMLElement>('[data-slot="lookup-trigger"]')
+    expect(triggers).toHaveLength(cases.length)
+    for (const [index, { expected }] of cases.entries()) {
+      triggers[index]!.click()
       await settle()
-      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(expected)
-      const close = [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
-        .find((button) => button.getAttribute('aria-label') === 'Close')
-      close?.click()
+      const dialog = document.body.querySelector('[role="dialog"]')!
+      expect(dialog.textContent).toContain(expected)
+      dialog.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
       await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
     }
-
-    await openAndCheck('local-without-outer', 'Field local')
-    await openAndCheck('local-with-outer', 'Field local')
-    await openAndCheck('inherited', 'Outer inherited')
   })
 
   it('blocks Save when the real DateInput retains invalid pasted text', async () => {
@@ -374,129 +321,65 @@ describe('Form control contracts in the browser', () => {
       fields: { amount: { renderer: 'text', props: { constraint: ['number'] as const } } },
       submit: submitted,
     })
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp(defineComponent({
-      setup: () => () => h('div', [
-        h(TextInput, {
-          constraint: ['number'],
-          modelValue: directValue.value,
-          'onUpdate:modelValue': (value: string | number | undefined) => { directValue.value = value },
-          'onValidation:error': directValidationErrors,
-        }),
-        h(Form, {
-          ...form,
-          modelValue: managedValue.value,
-          'onUpdate:modelValue': (value) => { managedValue.value = value },
-        }),
-      ]),
-    }))
-    app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-    app.mount(host)
-    apps.push(app)
+    const host = mountFormBrowser(() => h('div', [
+      h(TextInput, {
+        constraint: ['number'],
+        modelValue: directValue.value,
+        'onUpdate:modelValue': value => { directValue.value = value },
+        'onValidation:error': directValidationErrors,
+      }),
+      h(Form, {
+        ...form,
+        modelValue: managedValue.value,
+        'onUpdate:modelValue': value => { managedValue.value = value },
+      }),
+    ]))
     await settle()
-
-    const inputs = host.querySelectorAll<HTMLInputElement>('input')
+    const inputs = [...host.querySelectorAll('input')]
+    const save = host.querySelector<HTMLButtonElement>('button[type="submit"]')!
     expect(inputs).toHaveLength(2)
-    const directInput = inputs[0]!
-    const managedInput = inputs[1]!
-    for (const input of inputs) {
-      input.value = '.'
-      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '.' }))
+    async function edit(text: string, inputType: string) {
+      for (const input of inputs) {
+        input.value = text
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType, data: text || null }))
+      }
+      await settle()
     }
-    await settle()
 
-    expect(directInput.value).toBe('.')
-    expect(managedInput.value).toBe('.')
-    expect(directValue.value).toBe(8)
-    expect(managedValue.value.amount).toBe(8)
-    expect(directValidationErrors).toHaveBeenLastCalledWith('Enter a valid number.')
-
-    for (const input of inputs) {
-      input.value = '12abc'
-      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: '12abc' }))
+    for (const text of ['.', '12abc', '9'.repeat(400)]) {
+      await edit(text, text === '.' ? 'insertText' : 'insertFromPaste')
+      expect(inputs.map(input => input.value)).toEqual([text, text])
+      expect(directValue.value).toBe(8)
+      expect(managedValue.value.amount).toBe(8)
+      expect(directValidationErrors).toHaveBeenLastCalledWith('Enter a valid number.')
     }
-    await settle()
-
-    expect(directInput.value).toBe('12abc')
-    expect(managedInput.value).toBe('12abc')
-    expect(directValue.value).toBe(8)
-    expect(managedValue.value.amount).toBe(8)
-    expect(directValidationErrors).toHaveBeenLastCalledWith('Enter a valid number.')
-
-    const overflow = '9'.repeat(400)
-    for (const input of inputs) {
-      input.value = overflow
-      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: overflow }))
-    }
-    await settle()
-
-    expect(directInput.value).toBe(overflow)
-    expect(managedInput.value).toBe(overflow)
-    expect(directValue.value).toBe(8)
-    expect(managedValue.value.amount).toBe(8)
-    expect(directValidationErrors).toHaveBeenLastCalledWith('Enter a valid number.')
-    host.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
+    save.click()
     await settle()
     expect(submitted).not.toHaveBeenCalled()
     expect(host.textContent).toContain('Enter a valid number.')
 
-    for (const input of inputs) {
-      input.value = '6'
-      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '6' }))
+    for (const [index, value] of [6, undefined, 4].entries()) {
+      await edit(String(value ?? ''), value === undefined ? 'deleteContentBackward' : 'insertText')
+      expect(directValue.value).toBe(value)
+      expect(managedValue.value.amount).toBe(value)
+      expect(directValidationErrors).toHaveBeenLastCalledWith(undefined)
+      expect(host.textContent).not.toContain('Enter a valid number.')
+      save.click()
+      await vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(index + 1))
+      expect(submitted.mock.calls[index]?.[0].amount).toBe(value)
     }
-    await settle()
-
-    expect(directValue.value).toBe(6)
-    expect(managedValue.value.amount).toBe(6)
-    expect(directValidationErrors).toHaveBeenLastCalledWith(undefined)
-    expect(host.textContent).not.toContain('Enter a valid number.')
-    host.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
-    await vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce())
-    expect(submitted.mock.calls[0]?.[0].amount).toBe(6)
-
-    for (const input of inputs) {
-      input.value = ''
-      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward', data: null }))
-    }
-    await settle()
-
-    expect(directValue.value).toBeUndefined()
-    expect(managedValue.value.amount).toBeUndefined()
-    host.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
-    await vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(2))
-    expect(submitted.mock.calls[1]?.[0].amount).toBeUndefined()
-
-    for (const input of inputs) {
-      input.value = '4'
-      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '4' }))
-    }
-    await settle()
-
-    expect(directValue.value).toBe(4)
-    expect(managedValue.value.amount).toBe(4)
-    host.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
-    await vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(3))
-    expect(submitted.mock.calls[2]?.[0].amount).toBe(4)
   })
 
   it('blocks Enter after a post-write failure and keeps the warning visible', async () => {
     const submit = vi.fn(async () => {
       throw Object.assign(new Error('The write may have completed.'), { postWrite: true })
     })
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp(defineComponent({
-      setup: () => () => h(Form, {
-        schema: z.object({ name: z.string() }),
-        fields: { name: { renderer: 'text' } },
-        initialData: { name: 'Ada' },
-        submit,
-      }),
+    const host = mountFormBrowser(() => h(Form, {
+      schema: z.object({ name: z.string() }),
+      fields: { name: { renderer: 'text' } },
+      initialData: { name: 'Ada' },
+      submit,
     }))
-    app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-    app.mount(host)
-    apps.push(app)
     await settle()
 
     const name = host.querySelector<HTMLInputElement>('input[id$="-field-name"]')

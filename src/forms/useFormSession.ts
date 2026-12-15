@@ -6,7 +6,7 @@ import { instanceIdentity, recordCacheKey } from '../components/core/useCoreData
 import { provideFormInputPending } from '../components/core/useFormInputState'
 import type { RecordLoadContext } from '../contracts/load'
 import { WriteRefreshError, type SubmitError } from '../contracts/results'
-import { normalizeQueryFilters, stableValue } from '../query/keys'
+import { normalizeQueryFilters, stableToken } from '../query/keys'
 import { useLoader } from '../query/loader'
 import type { FormDraft, FormDraftSnapshot, FormSubmission, FormSubmitOptions } from './contracts'
 import { copyValue, equalValue, fieldKeys, mergeInputValues } from './draft'
@@ -24,7 +24,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
   controlled: boolean,
 ) {
   const adapters = useFrameworkAdapters()
-  const inputPending = provideFormInputPending().pending
+  const inputPending = provideFormInputPending()
   const fallbackOwner = instanceIdentity('form')
   const readKey = computed(() => recordCacheKey(props.resource ?? props.namespace ?? fallbackOwner, props.id, 'form', props.namespace, props.searchParameters ?? {}))
   const loader = useLoader<RecordLoadContext, FormDraft<TInput> | undefined>({
@@ -120,7 +120,7 @@ export function useFormSession<TInput extends object, TOutput extends object, TR
     attempt.value = { promise, writing: false }
     return promise
   }
-  const writeTarget = computed(() => JSON.stringify(stableValue([props.resource, props.id])))
+  const writeTarget = computed(() => stableToken([props.resource, props.id]))
   let recovery: { error: WriteRefreshError; target: string; promise: Promise<void> } | undefined
   function refresh(): Promise<void> {
     const error = postWriteError.value

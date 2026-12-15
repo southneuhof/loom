@@ -1,4 +1,5 @@
 import type { Load, LoadSignalContext } from '../contracts/load'
+import type { QueryValues } from '../query/contracts'
 import { normalizeQueryFilters } from '../query/keys'
 import type { RawSchema } from '../schemas/contracts'
 
@@ -10,6 +11,10 @@ export interface Source<TContext extends LoadSignalContext, TResult, TQuery exte
   readonly load: Load<TContext, TResult>
 }
 
-export function sourceScope(source?: Pick<Source<LoadSignalContext, unknown>, 'scope'>, scope?: Readonly<Record<string, unknown>>) {
-  return normalizeQueryFilters({ ...source?.scope, ...scope })
+export function sourceScope(
+  source?: Pick<Source<LoadSignalContext, unknown>, 'scope'>,
+  scope?: Readonly<QueryValues>,
+  defaults?: Readonly<QueryValues>,
+) {
+  return normalizeQueryFilters({ ...defaults, ...source?.scope, ...scope })
 }

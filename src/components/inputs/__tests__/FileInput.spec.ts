@@ -1,480 +1,345 @@
-import { defineComponent, h, ref } from 'vue'
+import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import FileInput from '../FileInput.vue'
-import { deferred, mountInput } from './harness'
+import type { AssetAdapter, AssetValue } from '../../../assets/contracts'
+import type { UploadContext } from '../../../contracts/upload'
 import Form from '../../core/Form.vue'
 import { flush, mountCore } from '../../core/__tests__/harness'
-import type { AssetAdapter } from '../../../assets/contracts'
-import { testAssetAdapter } from './harness'
+import FileInput from '../FileInput.vue'
+import { asset, dropFile, mountInput, selectFiles, testAssetAdapter } from './harness'
 
-type Asset = {
-  kind: 'file'
-  id: string
-  url: string
-  name: string
+const pdf = (name = 'first.pdf') => new File(['receipt'], name, { type: 'application/pdf' })
+const text = (name = 'source.txt') => new File(['content'], name, { type: 'text/plain' })
+const first = asset('first.pdf')
+const second = asset('second.pdf')
+const cards = (host: HTMLElement) => [...host.querySelectorAll('[role="group"]')]
+const adapters = (upload: AssetAdapter['upload']) => ({ assets: { ...testAssetAdapter, upload } })
+
+function local(model: File | File[] | null, transform: (file: File) => File | Promise<File>) {
+  return mountInput(FileInput, {
+    model, props: { mode: 'file', multi: Array.isArray(model), accept: ['.txt'], limit: 3, transform },
+    framework: false,
+  })
 }
 
-const singleFileSchema = z.object({ file: z.custom<Asset | null>() })
-const multiFileSchema = z.object({ files: z.array(z.custom<Asset>()) })
-const fileAndToggleSchema = z.object({ toggle: z.string(), file: z.custom<Asset | null>().optional() })
-
-function asset(name: string): Asset {
-  return {
-    kind: 'file',
-    id: `/uploads/${name}`,
-    url: `https://files.test/${name}`,
-    name,
-  }
+function pendingUploads() {
+  const requests: Array<ReturnType<typeof Promise.withResolvers<AssetValue>> & UploadContext> = []
+  const upload = vi.fn((_file: Blob, context: UploadContext) => {
+    const request = { ...Promise.withResolvers<AssetValue>(), ...context }
+    requests.push(request)
+    return request.promise
+  })
+  return { requests, upload }
 }
 
-function selectFiles(input: HTMLInputElement, files: File[]) {
-  Object.defineProperty(input, 'files', { configurable: true, value: files })
-  input.dispatchEvent(new Event('change'))
+function multiUpload() {
+  const { requests, upload } = pendingUploads()
+  const view = mountInput<AssetValue[]>(FileInput, { model: [], props: { multi: true }, adapters: adapters(upload) })
+  return { view, requests }
 }
 
-function uploadCards(host: HTMLElement) {
-  return [...host.querySelectorAll<HTMLElement>('[data-testid="file-upload-progress"]')]
+async function uploadForm(...files: File[]) {
+  const { requests, upload } = pendingUploads()
+  const submit = vi.fn(async () => undefined)
+  const view = mountCore(Form, {
+    schema: z.object({ files: z.array(z.custom<AssetValue>()) }),
+    fields: { files: { label: 'Files', renderer: 'file', props: { multi: true } } },
+    initialData: { files: [] }, submit,
+  }, { adapters: adapters(upload) })
+  const form = view.exposed() as { inputPending: boolean; submit: () => Promise<void>; reset: () => void }
+  await flush()
+  selectFiles(view.host, ...files)
+  await flush()
+  expect(form.inputPending).toBe(true)
+  return { view, form, submit, requests }
 }
 
-async function removePendingUpload(host: HTMLElement) {
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+function removeButton(host: HTMLElement, label = 'Remove') {
+  return [...host.querySelectorAll('button')].find(button => button.textContent?.trim() === label)!
+}
+
+async function cancel(host: HTMLElement) {
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   host.querySelector<HTMLButtonElement>('[aria-label="Remove pending upload"]')!.click()
+  await flush()
 }
 
-function adaptersForUpload(upload: AssetAdapter['upload']) {
-  return { assets: { ...testAssetAdapter, upload } }
-}
-
-describe('FileInput upload surface', () => {
-  it('commits the transformed local File without registering asset or data adapters', async () => {
-    const source = new File(['source'], 'record.txt', { type: 'text/plain' })
-    const transformed = new File(['normalized'], 'record.txt', { type: 'text/plain' })
+describe('FileInput local mode', () => {
+  it('transforms the same file twice without an adapter and resets the native input', async () => {
+    const source = text()
+    const transformed = text('normalized.txt')
     const transform = vi.fn(async (file: File, { signal }: { signal: AbortSignal }) => {
       expect(signal.aborted).toBe(false)
       expect(file).toBe(source)
       return transformed
     })
-    const view = mountInput<File | null>(FileInput, {
-      model: null,
-      props: { mode: 'file', accept: ['.txt'], transform },
-      framework: false,
-    })
-    await view.flush()
-
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [source])
-    await view.flush()
-
-    expect(transform).toHaveBeenCalledOnce()
-    expect(view.model.value).toBe(transformed)
-    expect(view.model.value?.name).toBe('record.txt')
-    expect(view.host.textContent).toContain('record.txt')
-    view.cleanup()
+    const view = mountInput(FileInput, { model: null, framework: false, props: { mode: 'file', transform } })
+    const input = view.find<HTMLInputElement>('input[type=file]')
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      Object.defineProperty(input, 'value', { configurable: true, writable: true, value: source.name })
+      selectFiles(view.host, source)
+      expect(input.value).toBe('')
+      await view.flush()
+      expect(transform).toHaveBeenCalledTimes(attempt)
+      expect(view.model.value).toBe(transformed)
+      expect(view.host.textContent).toContain('normalized.txt')
+    }
   })
 
-  it('validates the source before transform and keeps the old File when transformed output is rejected', async () => {
-    const current = new File(['current'], 'current.txt', { type: 'text/plain' })
-    const transform = vi.fn(async () => new File(['wrong type'], 'wrong.csv', { type: 'text/csv' }))
-    const view = mountInput<File | null>(FileInput, {
-      model: current,
-      props: { mode: 'file', accept: ['.txt'], transform },
-      framework: false,
-    })
-    await view.flush()
-
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [new File(['source'], 'source.csv', { type: 'text/csv' })])
+  it('validates before and after transformation and keeps the previous value', async () => {
+    const current = text('current.txt')
+    const transform = vi.fn(async () => pdf())
+    const view = local(current, transform)
+    selectFiles(view.host, pdf())
     await view.flush()
     expect(transform).not.toHaveBeenCalled()
     expect(view.model.value).toBe(current)
-
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [new File(['source'], 'source.txt', { type: 'text/plain' })])
+    selectFiles(view.host, text())
     await view.flush()
     expect(transform).toHaveBeenCalledOnce()
     expect(view.model.value).toBe(current)
-    expect(view.host.textContent).toContain('current.txt')
+    expect(view.host.textContent).toContain(current.name)
     expect(view.host.textContent).toContain('not accepted')
-    view.cleanup()
-  })
-
-  it('transforms a File before the default asset upload and commits the canonical asset', async () => {
-    const transformed = new File(['watermarked'], 'photo.png', { type: 'image/png' })
-    const transform = vi.fn(async () => transformed)
-    const upload = vi.fn(async (file: Blob) => {
-      expect(file).toBe(transformed)
-      return asset('photo.png')
-    })
-    const view = mountInput<Asset | null>(FileInput, {
-      model: null,
-      props: { transform },
-      adapters: adaptersForUpload(upload),
-    })
-    await view.flush()
-
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [new File(['source'], 'photo.png', { type: 'image/png' })])
-    await view.flush()
-
-    expect(transform).toHaveBeenCalledOnce()
-    expect(upload).toHaveBeenCalledOnce()
-    expect(view.model.value).toEqual(asset('photo.png'))
-    view.cleanup()
-  })
-
-  it('uses an asset upload override for destination, progress, and canonical output', async () => {
-    const result = deferred<Asset>()
-    let reportProgress: ((value: { loaded: number; total?: number }) => void) | undefined
-    let signal: AbortSignal | undefined
-    const serviceUpload = vi.fn(async () => asset('unused.pdf'))
-    const upload = vi.fn((_file: Blob, context: { destination?: string; signal?: AbortSignal; onProgress?: (value: { loaded: number; total?: number }) => void }) => {
-      signal = context.signal
-      reportProgress = context.onProgress
-      return result.promise
-    })
-    const view = mountInput<Asset | null>(FileInput, {
-      model: null,
-      props: { destination: 'receipts', upload },
-      adapters: adaptersForUpload(serviceUpload),
-    })
-    await view.flush()
-
-    const source = new File(['receipt'], 'receipt.pdf', { type: 'application/pdf' })
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [source])
-    await view.flush()
-    expect(upload).toHaveBeenCalledOnce()
-    expect(upload.mock.calls[0]?.[0]).toBe(source)
-    expect(upload.mock.calls[0]?.[1].destination).toBe('receipts')
-    expect(signal?.aborted).toBe(false)
-    expect(serviceUpload).not.toHaveBeenCalled()
-
-    reportProgress?.({ loaded: 50, total: 100 })
-    await view.flush()
-    expect(view.host.querySelector('[role="status"]')?.textContent).toContain('50%')
-    result.resolve(asset('receipt.pdf'))
-    await view.flush()
-    expect(view.model.value).toEqual(asset('receipt.pdf'))
-    view.cleanup()
-  })
-
-  it('aborts an asset upload when its pending selection is removed', async () => {
-    const result = deferred<Asset>()
-    let signal: AbortSignal | undefined
-    const upload = vi.fn((_file: Blob, context: { signal?: AbortSignal }) => {
-      signal = context.signal
-      return result.promise
-    })
-    const view = mountInput<Asset | null>(FileInput, {
-      model: null,
-      props: { upload },
-      adapters: adaptersForUpload(vi.fn(async () => asset('unused.pdf'))),
-    })
-    await view.flush()
-
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [new File(['receipt'], 'receipt.pdf', { type: 'application/pdf' })])
-    await view.flush()
-    expect(signal?.aborted).toBe(false)
-    await removePendingUpload(view.host)
-    await view.flush()
-    expect(signal?.aborted).toBe(true)
-
-    result.resolve(asset('late.pdf'))
-    await view.flush()
-
-    expect(view.model.value).toBeNull()
-    expect(view.host.textContent).not.toContain('late.pdf')
-    view.cleanup()
-  })
-
-  it('accepts the same local File again after resetting the native input', async () => {
-    const source = new File(['source'], 'record.txt', { type: 'text/plain' })
-    const transform = vi.fn((file: File) => file)
-    const view = mountInput<File | null>(FileInput, {
-      model: null,
-      props: { mode: 'file', accept: ['.txt'], transform },
-      framework: false,
-    })
-    await view.flush()
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-
-    selectFiles(input, [source])
-    expect(input.value).toBe('')
-    await view.flush()
-    selectFiles(input, [source])
-    expect(input.value).toBe('')
-    await view.flush()
-
-    expect(transform).toHaveBeenCalledTimes(2)
-    expect(view.model.value).toBe(source)
-    view.cleanup()
-  })
-
-  it('rejects an invalid or over-capacity local batch without changing the model', async () => {
-    const current = new File(['current'], 'current.txt', { type: 'text/plain' })
-    const firstCandidate = new File(['first'], 'first.txt', { type: 'text/plain' })
-    const secondCandidate = new File(['second'], 'second.txt', { type: 'text/plain' })
-    const thirdCandidate = new File(['third'], 'third.txt', { type: 'text/plain' })
-    const transform = vi.fn((file: File) => file)
-    const view = mountInput<File[]>(FileInput, {
-      model: [current],
-      props: { mode: 'file', multi: true, limit: 3, accept: ['.txt'], transform },
-      framework: false,
-    })
-    await view.flush()
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-
-    selectFiles(input, [firstCandidate, new File(['invalid'], 'invalid.csv', { type: 'text/csv' })])
-    await view.flush()
-    expect(view.model.value).toEqual([current])
-    expect(transform).not.toHaveBeenCalled()
-    expect(view.host.textContent).toContain('not accepted')
-
-    selectFiles(input, [firstCandidate, secondCandidate, thirdCandidate])
-    await view.flush()
-    expect(view.model.value).toEqual([current])
-    expect(transform).not.toHaveBeenCalled()
-    expect(view.host.textContent).toContain('no more than 3 files')
-    view.cleanup()
-  })
-
-  it('rejects a custom upload result that the asset adapter cannot read', async () => {
-    const upload = vi.fn(async () => 'untyped response' as unknown as Asset)
-    const view = mountInput<Asset | null>(FileInput, {
-      model: null,
-      props: { upload },
-      adapters: adaptersForUpload(vi.fn(async () => asset('unused.pdf'))),
-    })
-    await view.flush()
-
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [new File(['receipt'], 'receipt.pdf', { type: 'application/pdf' })])
-    await view.flush()
-
-    expect(view.model.value).toBeNull()
-    expect(view.host.textContent).toContain('invalid asset')
-    view.cleanup()
-  })
-
-  it('aborts a local transform when its pending file is removed and ignores its late result', async () => {
-    const output = deferred<File>()
-    let signal: AbortSignal | undefined
-    const transform = vi.fn((_file: File, context: { signal: AbortSignal }) => {
-      signal = context.signal
-      return output.promise
-    })
-    const view = mountInput<File | null>(FileInput, {
-      model: null,
-      props: { mode: 'file', transform },
-      framework: false,
-    })
-    await view.flush()
-
-    selectFiles(view.host.querySelector<HTMLInputElement>('input[type="file"]')!, [new File(['source'], 'source.txt', { type: 'text/plain' })])
-    await view.flush()
-    expect(view.host.querySelector('[role="status"]')?.textContent).toContain('Processing')
-    expect(signal?.aborted).toBe(false)
-
-    await removePendingUpload(view.host)
-    await view.flush()
-    expect(signal?.aborted).toBe(true)
-    output.resolve(new File(['late'], 'late.txt', { type: 'text/plain' }))
-    await view.flush()
-
-    expect(view.model.value).toBeNull()
-    expect(view.host.textContent).not.toContain('late.txt')
-    view.cleanup()
-  })
-
-  it('renders its drop zone through the form renderer without an upload operation', async () => {
-    const view = mountCore(Form, {
-      schema: singleFileSchema,
-      fields: { file: { label: 'File', renderer: 'file' } },
-      initialData: {},
-      submit: async () => undefined,
-    })
-
-    await flush()
-
-    expect(view.text()).toContain('Drop files here')
-    expect(view.text()).toContain('Choose file source')
-    view.unmount()
-  })
-
-  it('refreshes optional asset metadata with the same storage identity', async () => {
-    const first = { ...asset('first.pdf'), size: 1 }
-    const refreshed = { ...asset('first.pdf'), size: 2, mimeType: 'application/pdf' }
-    const view = mountInput<Asset | null>(FileInput, { model: first, props: { multi: false } })
-    await view.flush()
-
-    view.setProps({ modelValue: refreshed } as unknown as Record<string, unknown>)
-    view.model.value = refreshed
-    await view.flush()
-
-    expect(view.model.value).toEqual(refreshed)
-    expect(view.host.textContent).toContain('first.pdf')
-    view.cleanup()
-  })
-
-  it('keeps reordered multi-file objects unchanged apart from array position', async () => {
-    const first = asset('first.pdf')
-    const second = asset('second.pdf')
-    const view = mountInput<Asset[]>(FileInput, { model: [first, second], props: { multi: true } })
-    await view.flush()
-
-    view.model.value = [second, first]
-    await view.flush()
-
-    expect(view.model.value).toEqual([second, first])
-    expect(view.host.textContent).toContain('first.pdf')
-    expect(view.host.textContent).toContain('second.pdf')
-    view.cleanup()
   })
 
   it.each([
-    ['single', false, asset('single.pdf'), null],
-    ['multi', true, [asset('multi.pdf')], []],
-  ] as const)('clears a selected %s file to its empty model value', async (_name, multi, model, emptyValue) => {
-    const view = mountInput<Asset | Asset[] | null>(FileInput, {
-      model,
-      props: { multi },
-    })
+    { batch: [text(), pdf()], error: 'not accepted' },
+    { batch: [text(), text('two.txt'), text('three.txt')], error: 'no more than 3 files' },
+  ])('rejects the entire batch for $error', async ({ batch, error }) => {
+    const current = [text('current.txt')]
+    const transform = vi.fn((file: File) => file)
+    const view = local(current, transform)
+    selectFiles(view.host, ...batch)
     await view.flush()
+    expect(view.model.value).toEqual(current)
+    expect(transform).not.toHaveBeenCalled()
+    expect(view.host.textContent).toContain(error)
+  })
+})
 
-    expect(view.host.textContent?.includes('Choose file source')).toBe(multi)
-
-    const remove = [...view.host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === 'Remove')
-    expect(remove).toBeDefined()
-    remove?.click()
+describe('FileInput uploads', () => {
+  it('sends transformed content to the default upload and commits the canonical result', async () => {
+    const transformed = pdf('normalized.pdf')
+    const upload = vi.fn(async (_file: Blob) => first)
+    const view = mountInput(FileInput, { model: null, props: { transform: () => transformed }, adapters: adapters(upload) })
+    selectFiles(view.host, pdf())
     await view.flush()
-
-    expect(view.model.value).toEqual(emptyValue)
-    expect(view.host.textContent).toContain('Choose file source')
-    view.cleanup()
+    expect(upload).toHaveBeenCalledOnce()
+    expect(upload.mock.calls[0][0]).toBe(transformed)
+    expect(view.model.value).toEqual(first)
   })
 
-  it('registers concurrent uploads as one pending interval and releases each operation separately', async () => {
-    const first = deferred<Asset>()
-    const second = deferred<Asset>()
-    let call = 0
-    const upload = vi.fn(() => (call++ === 0 ? first.promise : second.promise))
-    const submit = vi.fn(async () => undefined)
-    const view = mountCore(Form, {
-      schema: multiFileSchema,
-      fields: { files: { label: 'Files', renderer: 'file', props: { multi: true } } },
-      initialData: { files: [] },
-      submit,
-    }, { adapters: adaptersForUpload(upload) })
-    await flush()
+  it('displays progress for an override and blocks another single-file selection', async () => {
+    const { requests, upload } = pendingUploads()
+    const fallback = vi.fn(async () => second)
+    const view = mountInput(FileInput, {
+      model: null, props: { upload, destination: 'receipts' }, adapters: adapters(fallback),
+    })
+    const input = view.find<HTMLInputElement>('input[type=file]')
+    const source = pdf()
+    selectFiles(view.host, source)
+    selectFiles(view.host, pdf(second.name))
+    await view.flush()
+    expect(upload).toHaveBeenCalledOnce()
+    expect(upload.mock.calls[0][0]).toBe(source)
+    expect(requests[0].destination).toBe('receipts')
+    expect(requests[0].signal?.aborted).toBe(false)
+    expect(fallback).not.toHaveBeenCalled()
+    expect(input.disabled).toBe(true)
+    expect(view.model.value).toBeNull()
+    expect(cards(view.host)).toHaveLength(1)
+    expect(cards(view.host)[0].textContent).toContain(first.name)
+    expect(view.find('[role=status]').textContent).toContain('Uploading')
+    requests[0].onProgress!({ loaded: 25, total: 100 })
+    await view.flush()
+    expect(view.find('[role=status]').textContent).toContain('25%')
+    requests[0].resolve(first)
+    await view.flush()
+    expect(cards(view.host)).toHaveLength(0)
+    expect(view.host.textContent).toContain('Download')
+    expect(view.model.value).toEqual(first)
+    expect(view.find('input[type=file]')).toBe(input)
+  })
 
-    const exposed = view.exposed() as { inputPending: boolean; submit: () => Promise<void> }
-    const input = view.find<HTMLInputElement>('input[type="file"]')!
-    selectFiles(input, [new File(['first'], 'first.pdf', { type: 'application/pdf' }), new File(['second'], 'second.pdf', { type: 'application/pdf' })])
-    await flush()
+  it.each(['upload', 'transform'])('aborts a pending %s on removal and ignores its late result', async stage => {
+    const work = Promise.withResolvers<AssetValue | File>()
+    const run = vi.fn((_file: File, { signal }: { signal: AbortSignal }) => work.promise)
+    const props = stage === 'transform' ? { mode: 'file', transform: run } : { upload: run }
+    const view = mountInput(FileInput, { model: null, props, framework: stage === 'upload' })
+    selectFiles(view.host, pdf())
+    await view.flush()
+    if (stage === 'transform') expect(view.find('[role=status]').textContent).toContain('Processing')
+    const { signal } = run.mock.calls[0][1]
+    expect(signal.aborted).toBe(false)
+    await cancel(view.host)
+    expect(signal.aborted).toBe(true)
+    work.resolve(stage === 'transform' ? pdf('late.pdf') : asset('late.pdf'))
+    await view.flush()
+    expect(view.model.value).toBeNull()
+    expect(view.host.textContent).not.toContain('late.pdf')
+  })
 
-    expect(exposed.inputPending).toBe(true)
-    expect(view.find<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
-    await exposed.submit()
-    await flush()
+  it('rejects an unreadable custom upload result', async () => {
+    const view = mountInput(FileInput, { model: null, props: { upload: async () => 'untyped response' } })
+    selectFiles(view.host, pdf())
+    await view.flush()
+    expect(view.model.value).toBeNull()
+    expect(view.host.textContent).toContain('invalid asset')
+  })
+
+  it('uses refreshed metadata after an external reorder', async () => {
+    const view = mountInput(FileInput, { model: [first, second], props: { multi: true } })
+    const links = () => [...view.host.querySelectorAll('a')].map(link => link.href)
+    view.model.value = [second, first]
+    await view.flush()
+    expect(links()).toEqual([second.url, first.url])
+    const refreshed = { ...first, size: 2, mimeType: 'application/pdf' }
+    view.model.value = [second, refreshed]
+    await view.flush()
+    removeButton(view.host).click()
+    await view.flush()
+    expect(view.model.value).toEqual([refreshed])
+    expect(links()).toEqual([first.url])
+  })
+
+  it.each([false, true])('clears a selected file (multi=%s)', async multi => {
+    const view = mountInput(FileInput, { model: multi ? [first] : first, props: { multi } })
+    expect(view.host.textContent?.includes('Choose file source')).toBe(multi)
+    removeButton(view.host).click()
+    await view.flush()
+    expect(view.model.value).toEqual(multi ? [] : null)
+    expect(view.host.textContent).toContain('Choose file source')
+  })
+
+  it('keeps progress and model ordering independent of completion order', async () => {
+    const { view, requests } = multiUpload()
+    selectFiles(view.host, pdf(), pdf(second.name))
+    await view.flush()
+    requests[0].onProgress!({ loaded: 10, total: 100 })
+    requests[1].onProgress!({ loaded: 80, total: 100 })
+    await view.flush()
+    expect(cards(view.host).map(card => card.textContent)).toEqual([
+      expect.stringMatching(/first\.pdf.*10%/), expect.stringMatching(/second\.pdf.*80%/),
+    ])
+    requests[1].resolve(second)
+    await view.flush()
+    expect(view.host.textContent).toContain(first.name)
+    expect(view.host.textContent).toContain(second.name)
+    expect(view.model.value).toEqual([second])
+    requests[0].resolve(first)
+    await view.flush()
+    expect(view.model.value).toEqual([first, second])
+  })
+
+  it('blocks disabled picker and drop handlers', async () => {
+    const { upload } = pendingUploads()
+    const view = mountInput(FileInput, { model: null, props: { disabled: true }, adapters: adapters(upload) })
+    selectFiles(view.host, pdf())
+    dropFile(view.find('.outline-dashed'), pdf())
+    await view.flush()
+    expect(upload).not.toHaveBeenCalled()
+    expect(view.model.value).toBeNull()
+    expect(cards(view.host)).toHaveLength(0)
+  })
+
+  it('completes a prior upload after disable and ignores a removed pending row', async () => {
+    const { view, requests } = multiUpload()
+    selectFiles(view.host, pdf())
+    await view.flush()
+    view.setProps({ disabled: true })
+    await view.flush()
+    requests[0].resolve(first)
+    await view.flush()
+    expect(view.model.value).toEqual([first])
+    view.setProps({ disabled: false })
+    await view.flush()
+    selectFiles(view.host, pdf(second.name))
+    await view.flush()
+    await cancel(view.host)
+    requests[1].resolve(second)
+    await view.flush()
+    expect(view.model.value).toEqual([first])
+    expect(view.host.textContent).not.toContain(second.name)
+  })
+
+  it.each(['reject', 'replace'])('discards the pending row on %s', async change => {
+    const { view, requests } = multiUpload()
+    selectFiles(view.host, pdf())
+    await view.flush()
+    if (change === 'replace') {
+      view.model.value = [second]
+      await view.flush()
+      requests[0].resolve(first)
+    } else requests[0].reject(new Error('upload failed'))
+    await view.flush()
+    expect(cards(view.host)).toHaveLength(0)
+    expect(view.model.value).toEqual(change === 'replace' ? [second] : [])
+    expect(view.host.textContent).not.toContain(first.name)
+    if (change === 'replace') expect(view.host.textContent).toContain(second.name)
+  })
+
+  it('drops a rejected multi-value only after explicit removal', async () => {
+    const invalid = [first, 'old-key']
+    const view = mountInput(FileInput, { model: invalid, props: { multi: true } })
+    expect(view.host.textContent).toContain('Invalid asset value.')
+    expect(view.model.value).toEqual(invalid)
+    removeButton(view.host, 'Remove invalid value').click()
+    await view.flush()
+    expect(view.model.value).toEqual([first])
+    expect(view.host.textContent).not.toContain('Invalid asset value.')
+  })
+})
+
+describe('FileInput form submission', () => {
+  it('blocks submission until every concurrent upload finishes', async () => {
+    const { view, form, requests, submit } = await uploadForm(pdf(), pdf(second.name))
+    const button = view.find<HTMLButtonElement>('button[type=submit]')!
+    expect(button.disabled).toBe(true)
+    await form.submit()
     expect(submit).not.toHaveBeenCalled()
-
-    second.resolve(asset('second.pdf'))
+    requests[1].resolve(second)
     await flush()
-    expect(exposed.inputPending).toBe(true)
-    await exposed.submit()
-    await flush()
+    expect(form.inputPending).toBe(true)
+    await form.submit()
     expect(submit).not.toHaveBeenCalled()
-
-    first.resolve(asset('first.pdf'))
+    requests[0].resolve(first)
     await flush()
-    expect(exposed.inputPending).toBe(false)
-    expect(view.find<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false)
+    expect(form.inputPending).toBe(false)
+    expect(button.disabled).toBe(false)
     view.find('form')!.dispatchEvent(new Event('submit'))
     await flush()
-    expect(submit).toHaveBeenCalledWith({ files: [asset('first.pdf'), asset('second.pdf')] }, expect.objectContaining({ context: {} }))
-    view.unmount()
+    expect(submit).toHaveBeenCalledWith({ files: [first, second] }, expect.objectContaining({ context: {} }))
   })
 
-  it('keeps a failed upload error after a sibling succeeds until a new selection', async () => {
-    const failed = deferred<Asset>()
-    const sibling = deferred<Asset>()
-    const recovery = deferred<Asset>()
-    const results = [failed, sibling, recovery]
-    const upload = vi.fn(() => results.shift()!.promise)
-    const submit = vi.fn(async () => undefined)
-    const view = mountCore(Form, {
-      schema: multiFileSchema,
-      fields: { files: { label: 'Files', renderer: 'file', props: { multi: true } } },
-      initialData: { files: [] },
-      submit,
-    }, { adapters: adaptersForUpload(upload) })
-    await flush()
-
-    const exposed = view.exposed() as { inputPending: boolean; submit: () => Promise<void> }
-    const input = view.find<HTMLInputElement>('input[type="file"]')!
-    selectFiles(input, [
-      new File(['failed'], 'failed.pdf', { type: 'application/pdf' }),
-      new File(['sibling'], 'sibling.pdf', { type: 'application/pdf' }),
-    ])
-    await flush()
-    expect(upload).toHaveBeenCalledTimes(2)
-
-    failed.reject(new Error('first upload failed'))
+  it('retains a failed upload error after a sibling succeeds until a new selection', async () => {
+    const { view, form, requests, submit } = await uploadForm(pdf(), pdf(second.name))
+    await form.submit()
+    requests[0].reject(new Error('first upload failed'))
     await flush()
     expect(view.text()).toContain('first upload failed')
-    expect(exposed.inputPending).toBe(true)
-    await exposed.submit()
-    await flush()
+    expect(form.inputPending).toBe(true)
+    await form.submit()
     expect(submit).not.toHaveBeenCalled()
-
-    sibling.resolve(asset('sibling.pdf'))
+    requests[1].resolve(second)
     await flush()
-    expect(exposed.inputPending).toBe(false)
+    expect(form.inputPending).toBe(false)
     expect(view.text()).toContain('first upload failed')
-    await exposed.submit()
-    await flush()
     expect(submit).not.toHaveBeenCalled()
-
-    selectFiles(input, [new File(['recovery'], 'recovery.pdf', { type: 'application/pdf' })])
+    await form.submit()
+    expect(submit).not.toHaveBeenCalled()
+    selectFiles(view.host, pdf('recovery.pdf'))
     await flush()
     expect(view.text()).not.toContain('first upload failed')
-    expect(exposed.inputPending).toBe(true)
-    recovery.resolve(asset('recovery.pdf'))
+    expect(form.inputPending).toBe(true)
+    const recovery = asset('recovery.pdf')
+    requests[2].resolve(recovery)
     await flush()
-    view.find('form')!.dispatchEvent(new Event('submit'))
-    await flush()
-
-    expect(submit).toHaveBeenCalledWith({ files: [asset('sibling.pdf'), asset('recovery.pdf')] }, expect.objectContaining({ context: {} }))
-    view.unmount()
+    await form.submit()
+    expect(submit).toHaveBeenCalledWith({ files: [second, recovery] }, expect.objectContaining({ context: {} }))
   })
 
-  it('keeps an attempted submit from queueing after a failed upload releases its operation', async () => {
-    const result = deferred<Asset>()
-    const upload = vi.fn(() => result.promise)
-    const submit = vi.fn(async () => undefined)
-    const view = mountCore(Form, {
-      schema: multiFileSchema,
-      fields: { files: { label: 'Files', renderer: 'file', props: { multi: true } } },
-      initialData: { files: [] },
-      submit,
-    }, { adapters: adaptersForUpload(upload) })
-    await flush()
-
-    const exposed = view.exposed() as { inputPending: boolean; submit: () => Promise<void> }
-    selectFiles(view.find<HTMLInputElement>('input[type="file"]')!, [new File(['bad'], 'bad.pdf', { type: 'application/pdf' })])
-    await flush()
-    expect(exposed.inputPending).toBe(true)
-
-    await exposed.submit()
-    await flush()
-    expect(submit).not.toHaveBeenCalled()
-
-    result.reject(new Error('upload failed'))
-    await flush()
-    expect(exposed.inputPending).toBe(false)
-    expect(submit).not.toHaveBeenCalled()
-    view.unmount()
-  })
-
-  it('releases pending work when its owning input is hidden and ignores the late result', async () => {
-    const uploaded = deferred<Asset>()
-    const upload = vi.fn(() => uploaded.promise)
+  it('releases a hidden field and ignores its late result', async () => {
+    const { requests, upload } = pendingUploads()
     const submit = vi.fn(async () => undefined)
     const show = ref(true)
     const view = mountCore(Form, {
@@ -482,278 +347,45 @@ describe('FileInput upload surface', () => {
         toggle: { label: 'Toggle', renderer: 'text' },
         file: () => ({ label: 'File', renderer: 'file', visible: show.value }),
       },
-      schema: fileAndToggleSchema,
-      initialData: { toggle: '', file: null },
-      submit,
-    }, { adapters: adaptersForUpload(upload) })
+      schema: z.object({ toggle: z.string(), file: z.custom<AssetValue | null>().optional() }),
+      initialData: { toggle: '', file: null }, submit,
+    }, { adapters: adapters(upload) })
     await flush()
-
-    selectFiles(view.find<HTMLInputElement>('input[type="file"]')!, [new File(['first'], 'first.pdf', { type: 'application/pdf' })])
+    selectFiles(view.host, pdf())
     await flush()
-    const exposed = view.exposed() as { inputPending: boolean; submit: () => Promise<void> }
-    expect(exposed.inputPending).toBe(true)
-
+    const form = view.exposed() as { inputPending: boolean }
+    expect(form.inputPending).toBe(true)
     show.value = false
     await flush()
-    expect(view.find('input[type="file"]')).toBeNull()
-    expect(exposed.inputPending).toBe(false)
-
-    uploaded.resolve(asset('first.pdf'))
+    expect(view.find('input[type=file]')).toBeNull()
+    expect(form.inputPending).toBe(false)
+    requests[0].resolve(first)
     await flush()
-    expect(exposed.inputPending).toBe(false)
+    expect(form.inputPending).toBe(false)
     view.find('form')!.dispatchEvent(new Event('submit'))
     await flush()
     expect(submit).toHaveBeenCalledWith({ toggle: '' }, expect.objectContaining({ context: {} }))
-    view.unmount()
   })
 
-  it('keeps concurrent operations independent when one input is disposed', async () => {
-    const first = deferred<Asset>()
-    const second = deferred<Asset>()
-    let call = 0
-    const upload = vi.fn(() => (call++ === 0 ? first.promise : second.promise))
-    const submit = vi.fn(async () => undefined)
-    const view = mountCore(Form, {
-      schema: multiFileSchema,
-      fields: { files: { label: 'Files', renderer: 'file', props: { multi: true } } },
-      initialData: { files: [] },
-      submit,
-    }, { adapters: adaptersForUpload(upload) })
-    await flush()
-
-    const exposed = view.exposed() as { inputPending: boolean; submit: () => Promise<void> }
-    selectFiles(view.find<HTMLInputElement>('input[type="file"]')!, [
-      new File(['first'], 'first.pdf', { type: 'application/pdf' }),
-      new File(['second'], 'second.pdf', { type: 'application/pdf' }),
-    ])
-    await flush()
-    expect(exposed.inputPending).toBe(true)
-
+  it('releases all concurrent work on unmount', async () => {
+    const { view, form, requests, submit } = await uploadForm(pdf(), pdf(second.name))
     view.unmount()
-    first.resolve(asset('first.pdf'))
-    second.resolve(asset('second.pdf'))
+    requests[0].resolve(first)
+    requests[1].resolve(second)
     await flush()
-    expect(exposed.inputPending).toBe(false)
+    expect(form.inputPending).toBe(false)
     expect(submit).not.toHaveBeenCalled()
   })
 
-  it('allows submit after form reset during pending work once operations settle', async () => {
-    const result = deferred<Asset>()
-    const upload = vi.fn(() => result.promise)
-    const submit = vi.fn(async () => undefined)
-    const view = mountCore(Form, {
-      schema: multiFileSchema,
-      fields: { files: { label: 'Files', renderer: 'file', props: { multi: true } } },
-      initialData: { files: [] },
-      submit,
-    }, { adapters: adaptersForUpload(upload) })
+  it('permits submission after reset when pending work settles', async () => {
+    const { form, requests, submit } = await uploadForm(pdf())
+    form.reset()
     await flush()
-
-    const exposed = view.exposed() as { inputPending: boolean; submit: () => Promise<void>; reset: () => void }
-    selectFiles(view.find<HTMLInputElement>('input[type="file"]')!, [new File(['first'], 'first.pdf', { type: 'application/pdf' })])
+    expect(form.inputPending).toBe(true)
+    requests[0].resolve(first)
     await flush()
-    expect(exposed.inputPending).toBe(true)
-
-    exposed.reset()
-    await flush()
-    expect(exposed.inputPending).toBe(true)
-
-    result.resolve(asset('first.pdf'))
-    await flush()
-    expect(exposed.inputPending).toBe(false)
-    view.find('form')!.dispatchEvent(new Event('submit'))
-    await flush()
-    expect(submit).toHaveBeenCalledWith({ files: [asset('first.pdf')] }, expect.objectContaining({ context: {} }))
-    view.unmount()
-  })
-
-  it('shows the selected file and its progress until the upload completes', async () => {
-    const result = deferred<Asset>()
-    let reportProgress: ((value: { loaded: number; total?: number }) => void) | undefined
-    const upload = vi.fn((_file: Blob, context: { onProgress?: (value: { loaded: number; total?: number }) => void }) => {
-      reportProgress = context.onProgress
-      return result.promise
-    })
-    const view = mountInput<Asset | null>(FileInput, { model: null, adapters: adaptersForUpload(upload) })
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-
-    selectFiles(input, [new File(['first'], 'first.pdf', { type: 'application/pdf' })])
-    selectFiles(input, [new File(['second'], 'second.pdf', { type: 'application/pdf' })])
-    await view.flush()
-
-    expect(upload).toHaveBeenCalledTimes(1)
-    expect(uploadCards(view.host)).toHaveLength(1)
-    expect(uploadCards(view.host)[0].textContent).toContain('first.pdf')
-    expect(uploadCards(view.host)[0].querySelector('[role="status"]')?.textContent).toContain('Uploading')
-    expect(view.model.value).toBeNull()
-    expect(view.host.querySelector('input[type="file"]')).toBe(input)
-    expect(input.disabled).toBe(true)
-
-    reportProgress?.({ loaded: 25, total: 100 })
-    await view.flush()
-    expect(uploadCards(view.host)[0].textContent).toContain('25%')
-
-    result.resolve(asset('first.pdf'))
-    await view.flush()
-
-    expect(uploadCards(view.host)).toHaveLength(0)
-    expect(view.host.textContent).toContain('first.pdf')
-    expect(view.host.textContent).toContain('Download')
-    expect(view.model.value).toEqual(asset('first.pdf'))
-    expect(view.host.querySelector('input[type="file"]')).toBe(input)
-    view.cleanup()
-  })
-
-  it('keeps multi-file progress and visual order isolated when uploads finish out of order', async () => {
-    const first = deferred<Asset>()
-    const second = deferred<Asset>()
-    const progress: Array<(value: { loaded: number; total?: number }) => void> = []
-    let call = 0
-    const upload = vi.fn((_file: Blob, context: { onProgress?: (value: { loaded: number; total?: number }) => void }) => {
-      progress.push(context.onProgress!)
-      return call++ === 0 ? first.promise : second.promise
-    })
-    const view = mountInput<Asset[]>(FileInput, { model: [], props: { multi: true }, adapters: adaptersForUpload(upload) })
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-
-    selectFiles(input, [
-      new File(['first'], 'first.pdf', { type: 'application/pdf' }),
-      new File(['second'], 'second.pdf', { type: 'application/pdf' }),
-    ])
-    await view.flush()
-    progress[0]({ loaded: 10, total: 100 })
-    progress[1]({ loaded: 80, total: 100 })
-    await view.flush()
-
-    expect(uploadCards(view.host).map((card) => card.textContent)).toEqual([
-      expect.stringContaining('first.pdf'),
-      expect.stringContaining('second.pdf'),
-    ])
-
-    second.resolve(asset('second.pdf'))
-    await view.flush()
-    expect(view.host.textContent).toContain('first.pdf')
-    expect(view.host.textContent).toContain('second.pdf')
-    expect(view.model.value).toEqual([asset('second.pdf')])
-
-    first.resolve(asset('first.pdf'))
-    await view.flush()
-    expect(view.model.value).toEqual([asset('first.pdf'), asset('second.pdf')])
-    view.cleanup()
-  })
-
-  it('removes only a failed pending row without updating the controlled model', async () => {
-    const result = deferred<Asset>()
-    const upload = vi.fn(() => result.promise)
-    const view = mountInput<Asset[]>(FileInput, { model: [], props: { multi: true }, adapters: adaptersForUpload(upload) })
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-
-    selectFiles(input, [new File(['bad'], 'bad.pdf', { type: 'application/pdf' })])
-    await view.flush()
-    result.reject(new Error('upload failed'))
-    await view.flush()
-
-    expect(uploadCards(view.host)).toHaveLength(0)
-    expect(view.model.value).toEqual([])
-    view.cleanup()
-  })
-
-  it('blocks disabled picker and drop handlers without starting an upload', async () => {
-    const upload = vi.fn(async () => asset('ignored.pdf'))
-    const view = mountInput<Asset | null>(FileInput, {
-      model: null,
-      props: { disabled: true },
-      adapters: adaptersForUpload(upload),
-    })
-    const file = new File(['ignored'], 'ignored.pdf', { type: 'application/pdf' })
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-    selectFiles(input, [file])
-    const drop = new Event('drop') as DragEvent
-    Object.defineProperty(drop, 'dataTransfer', { value: { files: [file] } })
-    view.host.querySelector<HTMLElement>('.outline-dashed')!.dispatchEvent(drop)
-    await view.flush()
-
-    expect(upload).not.toHaveBeenCalled()
-    expect(view.model.value).toBeNull()
-    expect(uploadCards(view.host)).toHaveLength(0)
-    view.cleanup()
-  })
-
-  it('completes an accepted upload after disable and ignores a removed pending row', async () => {
-    const first = deferred<Asset>()
-    const second = deferred<Asset>()
-    let call = 0
-    const upload = vi.fn(() => (call++ === 0 ? first.promise : second.promise))
-    const view = mountInput<Asset[]>(FileInput, {
-      model: [],
-      props: { multi: true },
-      adapters: adaptersForUpload(upload),
-    })
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-    selectFiles(input, [new File(['first'], 'first.pdf', { type: 'application/pdf' })])
-    await view.flush()
-    view.setProps({ disabled: true })
-    await view.flush()
-    first.resolve(asset('first.pdf'))
-    await view.flush()
-
-    expect(view.model.value).toEqual([asset('first.pdf')])
-
-    view.setProps({ disabled: false })
-    await view.flush()
-    selectFiles(input, [new File(['second'], 'second.pdf', { type: 'application/pdf' })])
-    await view.flush()
-    await removePendingUpload(view.host)
-    await view.flush()
-    second.resolve(asset('second.pdf'))
-    await view.flush()
-
-    expect(view.model.value).toEqual([asset('first.pdf')])
-    expect(view.host.textContent).not.toContain('second.pdf')
-    view.cleanup()
-  })
-
-  it('discards pending uploads after an external model replacement', async () => {
-    const result = deferred<Asset>()
-    const upload = vi.fn(() => result.promise)
-    const replacement = asset('replacement.pdf')
-    const view = mountInput<Asset[]>(FileInput, {
-      model: [],
-      props: { multi: true },
-      adapters: adaptersForUpload(upload),
-    })
-    const input = view.host.querySelector<HTMLInputElement>('input[type="file"]')!
-    selectFiles(input, [new File(['stale'], 'stale.pdf', { type: 'application/pdf' })])
-    await view.flush()
-    view.model.value = [replacement]
-    await view.flush()
-    result.resolve(asset('stale.pdf'))
-    await view.flush()
-
-    expect(view.model.value).toEqual([replacement])
-    expect(view.host.textContent).toContain('replacement.pdf')
-    expect(view.host.textContent).not.toContain('stale.pdf')
-    view.cleanup()
-  })
-
-  it('shows a rejected multi-value and only drops it after explicit removal', async () => {
-    const current = asset('current.pdf')
-    const invalid = [current, 'old-key']
-    const view = mountInput<unknown[]>(FileInput, {
-      model: invalid,
-      props: { multi: true },
-    })
-    await view.flush()
-
-    expect(view.host.textContent).toContain('Invalid asset value.')
-    expect(view.model.value).toEqual(invalid)
-    const removeInvalid = [...view.host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('Remove invalid value'))
-    removeInvalid?.click()
-    await view.flush()
-
-    expect(view.model.value).toEqual([current])
-    expect(view.host.textContent).not.toContain('Invalid asset value.')
-    view.cleanup()
+    expect(form.inputPending).toBe(false)
+    await form.submit()
+    expect(submit).toHaveBeenCalledWith({ files: [first] }, expect.objectContaining({ context: {} }))
   })
 })

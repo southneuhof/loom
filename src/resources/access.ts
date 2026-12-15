@@ -1,4 +1,4 @@
-import type { ResourceCustomCommand, ResourceVisibility } from './operations'
+import type { ResourceCustomCommand } from './operations'
 import type { RecordIdentity } from '../contracts/load'
 import type { AccessAdapter } from '../contracts/access'
 
@@ -25,25 +25,8 @@ export function createResourceRouteAccess(resources: readonly { readonly routeAc
   return (name: string, access: AccessAdapter): boolean | undefined => {
     const requirement = routes.get(name)
     if (!requirement) return undefined
-    const decisions = requirement.permissions.map(permission => access.allows({ operation: requirement.operation, permission }))
-    return decisions.length > 0 && decisions.every(Boolean)
-  }
-}
-
-export function standardAllowed<TRecord extends object>(
-  access: AccessAdapter, operation: string, permission: string | null,
-  visible?: ResourceVisibility<TRecord>['visible'], record?: TRecord,
-): boolean {
-  return access.allows({ operation, permission, ...(record && { record }) })
-    && (visible?.({ record, access }) ?? true)
-}
-
-export function assertAllowed<TRecord extends object>(
-  resource: string, access: AccessAdapter, operation: string, permission: string | null,
-  visible?: ResourceVisibility<TRecord>['visible'], record?: TRecord,
-): void {
-  if (!standardAllowed(access, operation, permission, visible, record)) {
-    throw new Error(`[loom] Resource "${resource}" action "${operation}" is not allowed.`)
+    const { operation, permissions } = requirement
+    return permissions.length > 0 && permissions.every(permission => access.allows({ operation, permission }))
   }
 }
 
@@ -53,7 +36,7 @@ export function customAllowed<TRun extends (...args: never[]) => unknown, TIdent
   const { permission } = action
   const policy = typeof permission === 'function' ? permission(...args) : permission
   const required = policy === null || typeof policy === 'string' ? [policy] : policy
-  if (!required.length || !required.every(code => code !== '' && standardAllowed(access, name, code, undefined, record))) return false
+  if (!required.length || !required.every(permission => permission !== '' && access.allows({ operation: name, permission, ...(record && { record }) }))) return false
   if (record && Object.hasOwn(record, 'allowedOperations')) {
     const operations = Reflect.get(record, 'allowedOperations')
     if (!Array.isArray(operations) || !operations.every(code => typeof code === 'string' && code.length > 0) || !operations.includes(name)) return false

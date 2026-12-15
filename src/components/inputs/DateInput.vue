@@ -5,7 +5,7 @@ import BaseInput from './BaseInput.vue'
 import { parseLocalDate, serializeLocalDate } from './dateInput.utils'
 import TimeInput from './TimeInput.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
-import { commonProps } from './commonprops'
+import { commonProps, type ValidationEvents } from './commonprops'
 import { datepickerTeleportProp } from './datepickerPopup'
 
 const props = defineProps({
@@ -19,10 +19,7 @@ const props = defineProps({
   ...commonProps,
 })
 
-const emit = defineEmits<{
-  'validation:touch': []
-  'validation:error': [message: string | undefined]
-}>()
+const emit = defineEmits<ValidationEvents>()
 const modelValue = defineModel<string | null | undefined>()
 const uiDefaults = useFrameworkUiDefaults()
 const locale = computed(() => props.locale ?? uiDefaults.locale)

@@ -64,7 +64,8 @@ export function useConstrainedInput(
 }
 
 export function localizedNumber(locale: string) {
-  const parts = new Intl.NumberFormat(locale).formatToParts(1234567890123.5)
+  const formatter = new Intl.NumberFormat(locale)
+  const parts = formatter.formatToParts(1234567890123.5)
   const group = parts.find((part) => part.type === 'group')?.value
   const decimal = parts.find((part) => part.type === 'decimal')?.value ?? '.'
   const groups = parts.filter((part) => part.type === 'integer')
@@ -79,6 +80,9 @@ export function localizedNumber(locale: string) {
   const localized = new RegExp(`^-?(?:${integer}(?:${separator}\\d*)?|${separator}\\d+)$`)
 
   return {
+    format(value: number | null | undefined) {
+      return value == null || Number.isNaN(value) ? '' : formatter.format(value)
+    },
     guard: (event: Event) => guardInput(event, (text) =>
       [...text].every((char) => /[\d.\-]/.test(char) || char === decimal || char === group)),
     parse(value: string) {

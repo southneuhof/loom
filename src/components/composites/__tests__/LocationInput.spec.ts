@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
+import { onTestFinished, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 import type { Coordinate, LocationOperations, LocationPrediction } from '../../../contracts'
 import LocationInput from '../form-inputs/LocationInput.vue'
-import { FrameworkPlugin } from '../../../adapters/plugin'
+import { mountInput } from '../../inputs/__tests__/harness'
+import { flush, mountCore } from '../../core/__tests__/harness'
 import { createFrameworkQueryClient } from '../../../query/client'
 
 vi.mock('vue3-google-map', async () => {
@@ -46,128 +47,97 @@ vi.mock('../../base/Icon.vue', async () => {
   return { default: defineComponent({ render: () => h('span') }) }
 })
 
-const apps: App[] = []
-
-function mountLocation(operations: LocationOperations, initialValue?: Coordinate | null) {
-  const model = ref(initialValue)
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp(defineComponent({
-    setup: () => () => h(LocationInput, {
-      operations,
-      modelValue: model.value,
-      'onUpdate:modelValue': (value: Coordinate | null | undefined) => { model.value = value },
-    }),
-  }))
-  app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-  app.mount(host)
-  apps.push(app)
-  return { app, host: document.body, model }
+const harbor = { lat: -6, lng: 111 }
+const operations: LocationOperations = {
+  mapConfig: async () => ({ apiKey: 'map-key' }),
+  autocomplete: async () => [{ id: 'harbor', primaryText: 'Harbor' }],
+  detail: async () => harbor,
 }
 
-async function flush() {
-  await Promise.resolve()
-  await nextTick()
-  await Promise.resolve()
-  await nextTick()
-}
-
-function searchInput(host: HTMLElement) {
-  return host.querySelector<HTMLInputElement>('input[role="combobox"]')!
-}
-
-function enter(inputElement: HTMLInputElement, value: string) {
-  inputElement.value = value
-  inputElement.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-function elementNamed(host: HTMLElement, value: string) {
-  return [...host.querySelectorAll<HTMLElement>('*')].find((element) => element.textContent?.trim() === value)
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((complete) => { resolve = complete })
-  return { promise, resolve }
-}
-
-let restoreGeolocation: () => void = () => undefined
-
-function installGeolocation(getCurrentPosition: (success: PositionCallback, error?: PositionErrorCallback, options?: PositionOptions) => void) {
-  const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
-  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
-  restoreGeolocation = () => {
-    if (original) Object.defineProperty(navigator, 'geolocation', original)
-    else Reflect.deleteProperty(navigator, 'geolocation')
+async function mountLocation(overrides: Partial<LocationOperations> = {}) {
+  const view = mountInput<Coordinate | null | undefined>(LocationInput, {
+    model: undefined,
+    props: { operations: { ...operations, ...overrides } },
+    queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }),
+  })
+  await flush()
+  const input = view.find<HTMLInputElement>('input[role="combobox"]')
+  return {
+    ...view, input,
+    async search(value: string) {
+      input.value = value
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await flush()
+    },
+    async selectHarbor() {
+      await this.search('harbor')
+      const suggestion = document.querySelector<HTMLElement>('[role="option"]')!
+      expect(suggestion.textContent?.trim()).toBe('Harbor')
+      suggestion.click()
+      await flush()
+    },
   }
 }
 
-afterEach(() => {
-  restoreGeolocation()
-  restoreGeolocation = () => undefined
-  apps.splice(0).forEach((app) => app.unmount())
-  document.body.innerHTML = ''
-})
+function mockPosition() {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
+  let complete!: PositionCallback
+  const getCurrentPosition = (success: PositionCallback) => { complete = success }
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+  onTestFinished(() => {
+    if (original) Object.defineProperty(navigator, 'geolocation', original)
+    else Reflect.deleteProperty(navigator, 'geolocation')
+  })
+  const latitude = vi.fn(() => -5)
+  const longitude = vi.fn(() => 110)
+  return {
+    latitude, longitude,
+    resolve: () => complete({
+      coords: {
+        get latitude() { return latitude() },
+        get longitude() { return longitude() },
+        accuracy: 1, altitude: null, altitudeAccuracy: null, heading: null, speed: null,
+      },
+      timestamp: 1,
+    }),
+  }
+}
 
 describe('LocationInput model form', () => {
   it('shows an empty state only after search completes and closes on Escape', async () => {
-    const pending = deferred<readonly LocationPrediction[]>()
-    const view = mountLocation({
-      mapConfig: async () => ({ apiKey: 'map-key' }),
-      autocomplete: () => pending.promise,
-      detail: async () => ({ lat: 0, lng: 0 }),
-    })
-    await flush()
-    enter(searchInput(view.host), 'missing')
-    await flush()
-    expect(view.host.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Searching…')
-    expect(view.host.textContent).not.toContain('No results')
+    const pending = Promise.withResolvers<readonly LocationPrediction[]>()
+    const view = await mountLocation({ autocomplete: () => pending.promise })
+    await view.search('missing')
+    expect(document.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Searching…')
+    expect(document.body.textContent).not.toContain('No results')
     pending.resolve([])
     await flush()
-    expect(view.host.textContent).toContain('No results')
-    searchInput(view.host).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.body.textContent).toContain('No results')
+    view.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flush()
-    expect(view.host.textContent).not.toContain('No results')
+    expect(document.body.textContent).not.toContain('No results')
   })
 
   it('selects a search result with ArrowDown and Enter', async () => {
-    const view = mountLocation({
-      mapConfig: async () => ({ apiKey: 'map-key' }),
-      autocomplete: async () => [{ id: 'harbor', primaryText: 'Harbor' }],
-      detail: async () => ({ lat: -6, lng: 111 }),
-    })
+    const view = await mountLocation()
+    await view.search('harbor')
+    for (const key of ['ArrowDown', 'Enter']) view.input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
     await flush()
-    enter(searchInput(view.host), 'harbor')
-    await flush()
-    searchInput(view.host).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-    searchInput(view.host).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    await flush()
-    expect(view.model.value).toEqual({ lat: -6, lng: 111 })
-    expect(view.host.querySelector('[role="option"]')).toBeNull()
-    expect(searchInput(view.host).placeholder).toBe('Harbor')
+    expect(view.model.value).toEqual(harbor)
+    expect(document.querySelector('[role="option"]')).toBeNull()
+    expect(view.input.placeholder).toBe('Harbor')
   })
 
   it('uses a unique generated input id and keeps explicit ids', async () => {
-    const operations: LocationOperations = {
-      mapConfig: async () => ({ apiKey: 'map-key' }),
-      autocomplete: async () => [],
-      detail: async () => ({ lat: 0, lng: 0 }),
-    }
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp(defineComponent({
-      setup: () => () => h('div', [
+    const { host } = mountCore({
+      render: () => h('div', [
         h(LocationInput, { operations }),
         h(LocationInput, { operations }),
         h(LocationInput, { operations, id: 'explicit-location' }),
       ]),
-    }))
-    app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-    app.mount(host)
-    apps.push(app)
+    }, {})
     await flush()
-
-    const inputs = host.querySelectorAll<HTMLInputElement>('input')
+    const inputs = host.querySelectorAll('input')
     expect(inputs).toHaveLength(3)
     expect(inputs[0]!.id).not.toBe('')
     expect(inputs[1]!.id).not.toBe('')
@@ -176,181 +146,81 @@ describe('LocationInput model form', () => {
   })
 
   it('shows a map configuration failure', async () => {
-    const operations: LocationOperations = {
-      mapConfig: vi.fn(async () => { throw new Error('Map configuration failed.') }),
-      autocomplete: async () => [],
-      detail: async () => ({ lat: 0, lng: 0 }),
-    }
-    const view = mountLocation(operations)
-
-    await flush()
-
+    const view = await mountLocation({ mapConfig: async () => { throw new Error('Map configuration failed.') } })
     expect(view.host.textContent).toContain('Unable to load map.')
   })
 
   it('selects coordinates without exposing provider metadata and clears the position', async () => {
-    const predictions: LocationPrediction[] = [{ id: 'harbor', primaryText: 'Harbor' }]
-    const selected = { lat: -6, lng: 111, name: 'Harbor', formatted_address: 'Harbor road' }
-    const operations: LocationOperations = {
-      mapConfig: vi.fn(async () => ({ apiKey: 'map-key' })),
-      autocomplete: vi.fn(async () => predictions),
-      detail: vi.fn(async () => selected),
-    }
-    const view = mountLocation(operations)
-    await flush()
-
+    const mapConfig = vi.fn(operations.mapConfig)
+    const autocomplete = vi.fn(operations.autocomplete)
+    const detail = vi.fn(async () => ({ ...harbor, name: 'Harbor', formatted_address: 'Harbor road' }))
+    const view = await mountLocation({ mapConfig, autocomplete, detail })
     await vi.dynamicImportSettled()
-    expect(operations.mapConfig).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) })
-    expect(view.host.querySelector('.location-map')?.getAttribute('data-api-key')).toBe('map-key')
-
-    view.host.querySelector<HTMLElement>('.location-map')!.click()
+    expect(mapConfig).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) })
+    const map = view.find('.location-map')
+    expect(map.getAttribute('data-api-key')).toBe('map-key')
+    map.click()
     await flush()
     expect(view.model.value).toEqual({ lat: -5, lng: 110 })
     expect(view.host.querySelectorAll('input')).toHaveLength(1)
 
-    enter(searchInput(view.host), 'harbor')
-    await flush()
-    expect(operations.autocomplete).toHaveBeenCalledWith({ input: 'harbor', signal: expect.any(AbortSignal) })
-    const suggestion = [...view.host.querySelectorAll<HTMLElement>('[role="option"]')]
-      .find((element) => element.textContent?.trim() === 'Harbor')
-    expect(suggestion).not.toBeUndefined()
-    if (!suggestion) throw new Error('Expected a location suggestion.')
-    suggestion.click()
-    await flush()
-    expect(operations.detail).toHaveBeenCalledWith({ id: 'harbor', signal: expect.any(AbortSignal) })
-    expect(view.model.value).toEqual({ lat: -6, lng: 111 })
-
+    await view.selectHarbor()
+    expect(autocomplete).toHaveBeenCalledWith({ input: 'harbor', signal: expect.any(AbortSignal) })
+    expect(detail).toHaveBeenCalledWith({ id: 'harbor', signal: expect.any(AbortSignal) })
+    expect(view.model.value).toEqual(harbor)
     expect(view.host.querySelectorAll('input')).toHaveLength(1)
-    const clear = view.host.querySelector<HTMLButtonElement>('button[aria-label="Clear location"]')
-    if (!clear) throw new Error('Clear location did not render.')
-    clear.click()
+    view.click('Clear location')
     await flush()
     expect(view.model.value).toBeNull()
-
   })
 
-  it('aborts an older autocomplete request and keeps the latest prediction', async () => {
-    let resolveFirst!: (value: readonly LocationPrediction[]) => void
+  it.each(['success', 'failure'])('ignores a stale autocomplete %s after a new search', async (outcome) => {
+    const first = Promise.withResolvers<readonly LocationPrediction[]>()
     let firstSignal: AbortSignal | undefined
-    const first = new Promise<readonly LocationPrediction[]>((resolve) => { resolveFirst = resolve })
-    const operations: LocationOperations = {
-      mapConfig: async () => ({ apiKey: 'map-key' }),
-      autocomplete: vi.fn(({ input: query, signal }) => {
-        if (query === 'first') {
-          firstSignal = signal
-          return first
-        }
-        return [{ id: 'latest', primaryText: 'Latest' }]
-      }),
-      detail: async () => ({ lat: 0, lng: 0 }),
-    }
-    const view = mountLocation(operations)
-    await flush()
-
-    enter(searchInput(view.host), 'first')
-    await flush()
-    enter(searchInput(view.host), 'latest')
-    await flush()
-    resolveFirst([{ id: 'first', primaryText: 'First' }])
+    const view = await mountLocation({
+      autocomplete({ input, signal }) {
+        if (input !== 'first') return [{ id: 'latest', primaryText: 'Latest' }]
+        firstSignal = signal
+        return first.promise
+      },
+    })
+    await view.search('first')
+    await view.search('latest')
+    if (outcome === 'success') first.resolve([{ id: 'first', primaryText: 'First' }])
+    else first.reject(new Error('Stale location failure.'))
     await flush()
 
     expect(firstSignal?.aborted).toBe(true)
-    expect(view.host.textContent).toContain('Latest')
-    expect(view.host.textContent).not.toContain('First')
-  })
-
-  it('ignores an autocomplete error after a newer search replaces it', async () => {
-    let rejectFirst!: (reason: Error) => void
-    const first = new Promise<readonly LocationPrediction[]>((_resolve, reject) => { rejectFirst = reject })
-    const operations: LocationOperations = {
-      mapConfig: async () => ({ apiKey: 'map-key' }),
-      autocomplete: ({ input: query }) => query === 'first'
-        ? first
-        : [{ id: 'latest', primaryText: 'Latest' }],
-      detail: async () => ({ lat: 0, lng: 0 }),
-    }
-    const view = mountLocation(operations)
-    await flush()
-
-    enter(searchInput(view.host), 'first')
-    await flush()
-    enter(searchInput(view.host), 'latest')
-    await flush()
-    rejectFirst(new Error('Stale location failure.'))
-    await flush()
-
-    expect(view.host.textContent).toContain('Latest')
-    expect(view.host.textContent).not.toContain('Stale location failure.')
+    expect(document.body.textContent).toContain('Latest')
+    expect(document.body.textContent).not.toContain('First')
+    expect(document.body.textContent).not.toContain('Stale location failure.')
   })
 
   it('ignores a geolocation result after the user selects a prediction', async () => {
-    let completeLocation: PositionCallback | undefined
-    installGeolocation((success) => { completeLocation = success })
-    const selected = { lat: -6, lng: 111, name: 'Harbor' }
-    const detail = deferred<Coordinate>()
-    const operations: LocationOperations = {
-      mapConfig: async () => ({ apiKey: 'map-key' }),
-      autocomplete: async () => [{ id: 'harbor', primaryText: 'Harbor' }],
-      detail: vi.fn(() => detail.promise),
-    }
-    const view = mountLocation(operations)
-    await flush()
-
-    view.host.querySelector<HTMLButtonElement>('button[aria-label="Use current location"]')!.click()
-    enter(searchInput(view.host), 'harbor')
-    await flush()
-    const suggestion = [...view.host.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-      .find((button) => button.textContent?.trim() === 'Harbor')
-    if (!suggestion) throw new Error('Location prediction did not render.')
-    suggestion.click()
-    await flush()
-    expect(operations.detail).toHaveBeenCalledWith({ id: 'harbor', signal: expect.any(AbortSignal) })
-
-    if (!completeLocation) throw new Error('Geolocation did not start.')
-    completeLocation({
-      coords: { latitude: -5, longitude: 110, accuracy: 1, altitude: null, altitudeAccuracy: null, heading: null, speed: null },
-      timestamp: 1,
-    })
+    const position = mockPosition()
+    const pending = Promise.withResolvers<Coordinate>()
+    const detail = vi.fn(() => pending.promise)
+    const view = await mountLocation({ detail })
+    view.click('Use current location')
+    await view.selectHarbor()
+    expect(detail).toHaveBeenCalledWith({ id: 'harbor', signal: expect.any(AbortSignal) })
+    position.resolve()
     await flush()
     expect(view.model.value).toBeUndefined()
-
-    detail.resolve(selected)
+    pending.resolve(harbor)
     await flush()
-    expect(view.model.value).toEqual({ lat: -6, lng: 111 })
+    expect(view.model.value).toEqual(harbor)
   })
 
   it('ignores a geolocation result after unmount', async () => {
-    let completeLocation: PositionCallback | undefined
-    const latitude = vi.fn(() => -5)
-    const longitude = vi.fn(() => 110)
-    installGeolocation((success) => { completeLocation = success })
-    const operations: LocationOperations = {
-      mapConfig: async () => ({ apiKey: 'map-key' }),
-      autocomplete: async () => [],
-      detail: async () => ({ lat: 0, lng: 0 }),
-    }
-    const view = mountLocation(operations)
+    const position = mockPosition()
+    const view = await mountLocation()
+    view.click('Use current location')
+    view.cleanup()
+    position.resolve()
     await flush()
-    view.host.querySelector<HTMLButtonElement>('button[aria-label="Use current location"]')!.click()
-    view.app.unmount()
-
-    if (!completeLocation) throw new Error('Geolocation did not start.')
-    completeLocation({
-      coords: {
-        get latitude() { return latitude() },
-        get longitude() { return longitude() },
-        accuracy: 1,
-        altitude: null,
-        altitudeAccuracy: null,
-        heading: null,
-        speed: null,
-      },
-      timestamp: 1,
-    })
-    await flush()
-
-    expect(latitude).not.toHaveBeenCalled()
-    expect(longitude).not.toHaveBeenCalled()
+    expect(position.latitude).not.toHaveBeenCalled()
+    expect(position.longitude).not.toHaveBeenCalled()
     expect(view.model.value).toBeUndefined()
   })
 })

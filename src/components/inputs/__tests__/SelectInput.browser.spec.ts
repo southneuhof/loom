@@ -1,31 +1,21 @@
-import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { FrameworkPlugin } from '../../../adapters/plugin'
+import { mountCore } from '../../core/__tests__/harness'
 import SearchBox from '../SearchBox.vue'
 import SelectInput from '../SelectInput.vue'
 import type { SelectModelValue } from '../selectInput.types'
 import '../../../test/tailwind.browser.css'
 
-const apps: App[] = []
-
-afterEach(() => {
-  vi.useRealTimers()
-  apps.splice(0).forEach((app) => app.unmount())
-  document.body.innerHTML = ''
-})
+afterEach(() => vi.useRealTimers())
 
 it('sets the search input name with either label spelling', async () => {
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp({
+  mountCore({
     render: () => [
       h(SearchBox, { 'aria-label': 'Search by name' }),
       h(SearchBox, { ariaLabel: 'Search by code' }),
     ],
-  })
-  app.mount(host)
-  apps.push(app)
+  }, {})
 
   await expect.element(page.getByRole('searchbox', { name: 'Search by name' })).toBeVisible()
   await expect.element(page.getByRole('searchbox', { name: 'Search by code' })).toBeVisible()
@@ -33,17 +23,13 @@ it('sets the search input name with either label spelling', async () => {
 
 it('clears the search model immediately and cancels a pending update', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  const host = document.createElement('div')
-  document.body.append(host)
   const query = ref('Original')
-  const app = createApp({
+  const { host } = mountCore({
     render: () => h(SearchBox, {
       modelValue: query.value,
       'onUpdate:modelValue': (value: string) => { query.value = value },
     }),
-  })
-  app.mount(host)
-  apps.push(app)
+  }, {})
 
   const input = host.querySelector('input')
   if (!input) throw new Error('The search input is missing.')
@@ -67,15 +53,11 @@ it('clears the search model immediately and cancels a pending update', async () 
 })
 
 function mountSelect(props: { searchable: boolean; multi: boolean; modelValue: SelectModelValue }) {
-  const host = document.createElement('div')
-  host.style.cssText = 'position: absolute; left: 100px; top: 120px; width: 300px;'
-  document.body.append(host)
-
   const model = ref(props.modelValue)
   const touch = vi.fn()
   const submitted = vi.fn()
-  const app = createApp(defineComponent({
-    setup: () => () => h('form', {
+  const { host } = mountCore({
+    render: () => h('form', {
       onSubmit: (event: SubmitEvent) => {
         event.preventDefault()
         submitted()
@@ -93,10 +75,8 @@ function mountSelect(props: { searchable: boolean; multi: boolean; modelValue: S
         'onValidation:touch': touch,
       }),
     ]),
-  }))
-  app.use(FrameworkPlugin)
-  app.mount(host)
-  apps.push(app)
+  }, {})
+  host.style.cssText = 'position: absolute; left: 100px; top: 120px; width: 300px;'
   return { model, touch, submitted }
 }
 

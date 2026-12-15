@@ -19,7 +19,3 @@ export type CallbackScopeContext<TEntry> = TEntry extends (...args: infer TArgs)
     ? TActual extends { readonly context: infer TContext } ? TContext : never
     : never
   : never
-
-export type ContextWithDefault<TContext> = [TContext] extends [never]
-  ? Readonly<Record<string, unknown>>
-  : Extract<TContext, object>

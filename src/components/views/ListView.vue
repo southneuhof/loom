@@ -1,27 +1,22 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TFilterInput extends object = Partial<TQuery>, TContext extends object = Readonly<Record<string, unknown>>, TId extends RecordIdentity = RecordIdentity, TFilterOutput extends Partial<TQuery> = Partial<TQuery>">
-import { computed, h, nextTick, ref, watch, type FunctionalComponent } from "vue"
+import { computed, h, watch, type FunctionalComponent } from "vue"
 import { createReusableTemplate } from "@vueuse/core"
 import type { CollectionSlotProps, RowReorderPayload, TableContentProps, TableProps } from "../core/contracts"
-import type { FormDraft, FormDraftSnapshot } from "../../forms/contracts"
 import type { QueryValues } from "../../query/contracts"
-import type { SchemaParseResult } from "../../schemas/contracts"
-import type { SchemaIssue } from "../../contracts/results"
-import type { ListFilterField, ListFilterFieldOption, ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "./contracts"
+import type { ListViewActions, ListViewDeleteState, ListViewProps, ListViewSlotActions, RouteTarget } from "./contracts"
 import { useRouter } from "vue-router"
 import { resolveDisplayFields } from "../../display/resolveDisplay"
-import { coerceQueryValues } from "../../query/namespace"
-import { stableValue } from "../../query/keys"
-import { checkIdentityValue } from "../../resources/identity"
+import { stableToken } from "../../query/keys"
+import { resolveIdentity } from "../../resources/identity"
 import type { RecordIdentity } from "../../contracts/load"
 import { resourceFields } from "../../resources/fields"
 import { sourceScope } from "../../resources/source"
 import { routeTarget, useResource } from "../../resources/useResource"
 import TableContent from "../core/TableContent.vue"
-import { collectionContent, useCollection } from "../core/useCollection"
+import { collectionContent, collectionSlot, useCollection } from "../core/useCollection"
 import { useFrameworkAdapters } from "../../adapters/projectAdapters"
 import { useDisplayFormatters } from "../../display/formatters"
-import { useFormDraft } from "../../forms/useFormDraft"
-import { equalValue, snapshotDraft } from "../../forms/draft"
+import { useListFilters, type FilterSlotProps } from "./useListFilters"
 import { Button, Card, IconButton, Menu, MenuContent, MenuItem, MenuTrigger } from '@southneuhof/loom-m3-vue'
 import Icon from "../base/Icon.vue"
 import SearchBox from "../inputs/SearchBox.vue"
@@ -64,28 +59,15 @@ const slots = defineSlots<{
   "column-dialog"?: (props: { columns: typeof columnFields.value; reset: () => void }) => unknown
   header?: (props: { exportControls: ExportControls }) => unknown
   empty?: () => unknown
-  "inline-filters"?: (props: FilterSlotProps) => unknown
+  "inline-filters"?: (props: FilterSlotProps<TFilterInput, TFilterOutput>) => unknown
   context?: (props: ListViewContextSlotProps) => unknown
-  toolbar?: (props: { exportControls: ExportControls } & FilterSlotProps) => unknown
+  toolbar?: (props: { exportControls: ExportControls } & FilterSlotProps<TFilterInput, TFilterOutput>) => unknown
   body?: (props: CollectionSlotProps<TRecord, TQuery> & { setQuery: (patch: QueryValues) => void; replaceQuery: (values: QueryValues) => void; table: TableContentProps<TRecord, TQuery, TContext>; exportControls: ExportControls }) => unknown
   footer?: (props: { exportControls: ExportControls }) => unknown
   "row-actions"?: (props: { record: TRecord }) => unknown
 }>()
 
-type FilterSlotProps = {
-  draft: FormDraftSnapshot<TFilterInput>
-  issues: readonly SchemaIssue[]
-  validating: boolean
-  setValue: <K extends Extract<keyof TFilterInput, string>>(key: K, value: TFilterInput[K]) => void
-  validate: () => Promise<SchemaParseResult<TFilterOutput> | undefined>
-  reset: () => Promise<void>
-  setError: (key: Extract<keyof TFilterInput, string>, message: string | undefined) => void
-  errorFor: (key: Extract<keyof TFilterInput, string>) => string | undefined
-  touched: (key: Extract<keyof TFilterInput, string>) => boolean
-  touch: (key: Extract<keyof TFilterInput, string>) => void
-  field: <K extends Extract<keyof TFilterInput, string>>(key: K) => ListFilterField<TFilterInput[K]>
-}
-type ListViewContextSlotProps = FilterSlotProps & CollectionStatus & { query: QueryValues }
+type ListViewContextSlotProps = FilterSlotProps<TFilterInput, TFilterOutput> & Pick<CollectionSlotProps<TRecord, TQuery>, 'context' | 'loading' | 'error'> & { query: QueryValues }
 const list = computed(() => props.resource?.list)
 const table = computed<TableProps<TRecord, TQuery, TContext>>(() => {
   const resource = props.resource
@@ -106,15 +88,21 @@ const table = computed<TableProps<TRecord, TQuery, TContext>>(() => {
     },
   }
 })
-const collection = useCollection<TRecord, TQuery>(() => table.value, { onUpdateQuery: onTableQuery })
-const { records, meta, context, loading, error, empty, refresh, updateQuery: setQuery, replaceQuery } = collection
+const collection = useCollection<TRecord, TQuery>(() => table.value, {
+  onUpdateQuery(values) {
+    filterState.cancelValidation()
+    emit("update:query", values)
+  },
+})
+const { records, meta, context, loading, error, updateQuery: setQuery, replaceQuery } = collection
 const currentQuery = computed<QueryValues>(() => collection.query.value as QueryValues)
 const treeSearch = computed(() => props.tree?.expandOnSearch ? String(currentQuery.value.search ?? '') : '')
 const treeOptions = computed(() => props.tree && treeSearch.value
   ? { ...props.tree, defaultExpandedKeys: 'all' as const }
   : props.tree)
 const readReady = computed(() => !loading.value && !error.value)
-const content = computed(() => collectionContent(table.value, collection))
+const collectionScope = computed(() => collectionSlot(collection))
+const content = computed(() => collectionContent(table.value, collectionScope.value))
 const preserveQuery = (target?: RouteTarget) => target === undefined ? undefined : withCurrentQuery(target, router)
 const routes = computed(() => {
   const resource = props.resource
@@ -132,145 +120,11 @@ const deleteRecord = computed(() => props.deleteRecord ?? (props.resource?.delet
 const recordIdentity = computed(() => props.recordIdentity ?? props.resource?.identity)
 const exportConfig = computed(() => props.export ?? props.resource?.exports?.list)
 const hasRowActions = () => Boolean(slots['row-actions'] || routes.value.detailRoute || routes.value.updateRoute || deleteRecord.value)
-type CollectionStatus = Pick<CollectionSlotProps<TRecord, TQuery>, 'context' | 'loading' | 'error'>
-const defaults = () => ({ page: 1, pageSize: table.value.defaultPageSize ?? 10 })
-declaredFilterQueryKeys()
-const initialFilters = props.filters
-const filterSession = initialFilters ? useFormDraft({
-  definition: () => props.filters ?? initialFilters,
-  initial: () => [filterDraftFromQuery(currentQuery.value)],
-  context: () => table.value.context ?? {} as TContext,
-  disabled: () => false,
-}) : undefined
-
-function normalizeFilterOptions(data: unknown): readonly ListFilterFieldOption[] {
-  if (!Array.isArray(data)) return []
-  const items: ListFilterFieldOption[] = []
-  for (const item of data) {
-    if (typeof item === "string" || typeof item === "number") {
-      const value = String(item)
-      items.push({ id: value, label: value })
-      continue
-    }
-    if (typeof item !== "object" || item === null) continue
-    const rawId = Reflect.get(item, "id") ?? Reflect.get(item, "value")
-    if (rawId === undefined || rawId === null) continue
-    const rawLabel = Reflect.get(item, "label") ?? Reflect.get(item, "name") ?? Reflect.get(item, "title") ?? rawId
-    items.push({ id: String(rawId), label: String(rawLabel) })
-  }
-  return items
-}
-
-function filterField<K extends Extract<keyof TFilterInput, string>>(key: K): ListFilterField<TFilterInput[K]> {
-  const field = filterSession?.fieldFor(key)
-  const label = field?.label ?? key
-  const props = field?.props ?? {}
-  const placeholder = typeof props.placeholder === "string" && props.placeholder ? props.placeholder : label
-  const value = filterSession?.controlValue(key) as TFilterInput[K] | undefined
-  const setValue = (next: TFilterInput[K] | undefined) => filterSession?.setValue(key, next)
-  const error = filterSession?.issueFor(key)
-  return {
-    key, label, value, setValue, error, props, touched: filterSession?.touchedField(key) ?? false,
-    input: { ...props, placeholder, 'aria-label': label, modelValue: value, 'onUpdate:modelValue': setValue, error },
-    options: normalizeFilterOptions(props.data),
-  }
-}
-
-const inlineKeySet = computed(() => new Set<string>(props.filters?.inlineKeys ?? []))
-const popoverFieldKeys = computed(() => Object.keys(props.filters?.fields ?? {}).filter((key) => !inlineKeySet.value.has(key)))
-const showFilterPopover = computed(() => Boolean(props.filters && props.filterControls !== "slot" && popoverFieldKeys.value.length > 0))
-const popoverActiveCount = computed(() => [...declaredFilterQueryKeys()].filter((key) => !inlineKeySet.value.has(key) && currentQuery.value[key] !== undefined).length)
 const createTarget = computed(() => routes.value.createRoute && can.value?.("create") !== false ? routes.value.createRoute : undefined)
 
-const emptyDraft = snapshotDraft<TFilterInput>({})
-const filterSlotProps = computed<FilterSlotProps>(() => ({
-  draft: filterSession?.draft.value ?? emptyDraft,
-  issues: filterSession?.issues.value ?? [],
-  validating: filterSession?.validating.value ?? false,
-  setValue: (key, value) => filterSession?.setValue(key, value),
-  validate: async () => filterSession?.validate(),
-  reset: resetFilters,
-  setError: (key, message) => filterSession?.setControlError(key, message),
-  errorFor: (key) => filterSession?.issueFor(key),
-  touched: (key) => filterSession?.touchedField(key) ?? false,
-  touch: (key) => filterSession?.touch(key),
-  field: filterField,
-}))
-let filterValidation = 0
-let pendingFilterQuery: QueryValues | undefined
-
-function onTableQuery(values: QueryValues) {
-  filterValidation += 1
-  emit("update:query", values)
-}
-
-watch(currentQuery, (values) => {
-  filterValidation += 1
-  const echo = pendingFilterQuery && equalValue(values, pendingFilterQuery)
-  pendingFilterQuery = undefined
-  if (!echo) filterSession?.replaceBaseline([filterDraftFromQuery(values)])
-}, { deep: true })
-
-watch(() => props.filters, (definition) => {
-  filterValidation += 1
-  if (definition) {
-    declaredFilterQueryKeys()
-    filterSession?.replaceBaseline([filterDraftFromQuery(currentQuery.value)], "initialize")
-  }
-})
-
-function filterDraftFromQuery(query: Readonly<QueryValues>): FormDraft<TFilterInput> {
-  return { ...(props.filters?.defaults ?? {}), ...(props.filters?.toDraft(query) ?? {}) }
-}
-
-function declaredFilterQueryKeys(): Set<string> {
-  const keys = new Set<string>(props.filters?.queryKeys ?? [])
-  if (keys.has('page')) throw new Error('[loom][SURFACE_OPTION_INVALID] filters.queryKeys cannot include the reserved ListView query key "page".')
-  return keys
-}
-
-async function validateAndCommitFilters(skipUnchanged = false) {
-  if (!props.filters) return false
-  const validation = ++filterValidation
-  await nextTick()
-  if (validation !== filterValidation) return false
-  filterSession?.settle()
-  const result = await filterSession?.validate()
-  if (!result?.success || validation !== filterValidation) return false
-
-  const queryKeys = declaredFilterQueryKeys()
-  const undeclaredKey = Object.keys(result.data).find((key) => !queryKeys.has(key))
-  if (undeclaredKey) throw new Error(`[loom][SURFACE_OPTION_INVALID] ListView filter output key "${undeclaredKey}" is not declared in filters.queryKeys.`)
-
-  const query = { ...currentQuery.value }
-  for (const key of queryKeys) delete query[key]
-  for (const [key, value] of Object.entries(result.data)) if (value !== undefined) query[key] = value
-  if (skipUnchanged && equalValue(query, currentQuery.value)) return true
-  query.page = 1
-  pendingFilterQuery = coerceQueryValues(query, defaults())
-  replaceQuery(query)
-  return true
-}
-
-async function resetFilters() {
-  if (!filterSession) return
-  filterSession.reset()
-  filterSession.settle()
-  await validateAndCommitFilters()
-}
-
-async function resetPopoverFilters() {
-  if (!filterSession) return
-  if (!inlineKeySet.value.size) return resetFilters()
-  const defaults: Readonly<Record<string, unknown>> = props.filters?.defaults ?? {}
-  for (const key of popoverFieldKeys.value) filterSession.setValue(key, defaults[key])
-  await validateAndCommitFilters()
-}
-
-if (filterSession) {
-  watch(filterSession.editVersion, () => validateAndCommitFilters(), { flush: "sync" })
-  filterSession.start()
-}
+const filterState = useListFilters<TQuery, TFilterInput, TContext, TFilterOutput>(() => props.filters, table, currentQuery, replaceQuery)
+const { session: filterSession, slotProps: filterSlotProps, activeCount: popoverActiveCount, popoverKeys } = filterState
+const showFilterPopover = computed(() => props.filterControls !== "slot" && popoverKeys.value.length > 0)
 
 const viewSlots = new Set([
   'header', 'inline-filters', 'body', 'collection', 'create-action', 'resource-action', 'export-action', 'column-dialog',
@@ -286,14 +140,11 @@ function setVisibleColumns(next: string[]) {
   if (hasRowActions() || !columnKeys.value.length || columnKeys.value.some(key => next.includes(key))) columnPreferences.setVisible(next)
 }
 
-const resetColumns = columnPreferences.resetColumns
-
 function deleteKey(record: TRecord) {
   const identify = recordIdentity.value
   if (!identify || !deleteRecord.value) return undefined
-  const value = identify(record)
-  checkIdentityValue(table.value.resource ?? "ListView", "delete", value)
-  return JSON.stringify([table.value.resource, stableValue(value)])
+  const id = resolveIdentity(table.value.resource ?? "ListView", identify, record, "delete")
+  return stableToken([table.value.resource, id])
 }
 
 const deleteAction = useDeleteAction({
@@ -337,19 +188,18 @@ const exportState = useExport({
     const patch = report.table
     const configuration = mergeReportConfiguration(source, patch)
     if (patch?.load && patch.load !== source.load && !source.sourceGuard) throw new Error('[loom] Export loader must be installed on the effective view source so its access and scope guards are preserved.')
-    const changesQuery = patch?.query && Object.entries(patch.query).some(([key, value]) => JSON.stringify(stableValue(value)) !== JSON.stringify(stableValue(Reflect.get(currentQuery.value, key))))
+    const changesQuery = patch?.query && Object.entries(patch.query).some(([key, value]) => stableToken(value) !== stableToken(currentQuery.value[key]))
     const changesData = patch?.data !== undefined && patch.data !== source.data
     if ((changesQuery || changesData) && !source.sourceGuard) throw new Error('[loom] Export source overrides require the effective sourceGuard.')
-    const sourceGuard = source.sourceGuard && patch?.sourceGuard ? composeSourceGuards(source.sourceGuard, patch.sourceGuard) : source.sourceGuard ?? patch?.sourceGuard
-    const query = { ...currentQuery.value, ...patch?.query } as TQuery
-    const searchParameters = sourceScope(undefined, { ...patch?.searchParameters, ...source.source?.scope, ...source.searchParameters })
+    const sourceGuard = composeSourceGuards(source.sourceGuard, patch?.sourceGuard)
+    const query = { ...currentQuery.value, ...patch?.query } as TQuery & QueryValues
+    const searchParameters = sourceScope(source.source, source.searchParameters, patch?.searchParameters)
     let data = patch?.load ? undefined : patch?.data ?? source.data
     const firstPage = !report.load && !patch?.load && !patch?.query && !patch?.searchParameters && !patch?.querySchema && !source.reorderable
       && readReady.value && Number(currentQuery.value.page) === 1 ? { data: records.value, meta: meta.value } : undefined
     if (report.load) {
       if (!source.sourceGuard) throw new Error('[loom] An alternate export loader requires the effective sourceGuard.')
-      const activeQuery = Object.fromEntries(Object.entries(query).filter(([key]) => key !== 'page' && key !== 'pageSize'))
-      const loadContext = { query: activeQuery as TQuery, searchParameters, signal }
+      const loadContext = { query: activeExportQuery(query), searchParameters, signal }
       sourceGuard?.beforeLoad(loadContext)
       const loaded = await report.load(loadContext)
       signal.throwIfAborted()
@@ -358,9 +208,8 @@ const exportState = useExport({
     const rowKey = source.rowKey
     const identify = report.recordIdentity ?? recordIdentity.value ?? (typeof rowKey === 'function' ? rowKey : undefined)
     const read = source.source
-    const load = patch?.load ?? (read ? (context: Parameters<typeof read.load>[0]) => read.load(context) : source.load)
     const rows = await collectExportRows({
-      data, firstPage, load, sourceGuard, query, searchParameters, signal,
+      data, firstPage, load: patch?.load ?? read?.load.bind(read) ?? source.load, sourceGuard, query, searchParameters, signal,
       pageSize: report.pageSize ?? patch?.defaultPageSize,
       querySchema: patch?.querySchema ?? read?.querySchema ?? configuration.querySchema,
       recordIdentity: identify,
@@ -374,8 +223,8 @@ const exportState = useExport({
 })
 const exportControls = exportState.controls
 watch(() => exportControls.value.error, error => { if (error) emit("export-error", error) })
-function activeExportQuery(): TQuery {
-  const { page: _page, pageSize: _limit, ...query } = currentQuery.value
+function activeExportQuery(values: QueryValues = currentQuery.value): TQuery {
+  const { page: _page, pageSize: _limit, ...query } = values
   return query as TQuery
 }
 const exportMenuItems = computed(() => [
@@ -386,9 +235,7 @@ const exportMenuItems = computed(() => [
     action: () => exportControls.value.runDownload((signal) => option.run({ query: activeExportQuery(), signal })),
   })),
 ])
-const singleDownloadOption = computed(() =>
-  exportControls.value.formats.length === 0 && downloadOptions.value.length === 1 ? downloadOptions.value[0] : undefined,
-)
+const singleDownloadOption = computed(() => !exportControls.value.formats.length && exportMenuItems.value.length === 1 ? exportMenuItems.value[0] : undefined)
 
 const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
   ...routes.value,
@@ -431,16 +278,16 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
           @update:model-value="search => setQuery({ search: search || undefined, page: 1 })" />
         <ListFilterPopover v-if="showFilterPopover" :session="filterSession" :sections="filters?.sections" :context="table.context"
           :exclude-keys="filters?.inlineKeys" :active-count="popoverActiveCount" :label="filters?.label" :reset-label="filters?.resetLabel"
-          :apply="() => validateAndCommitFilters(true)" @reset="resetPopoverFilters" />
+          :apply="() => filterState.apply(true)" @reset="filterState.reset(true)" />
         <ListColumnsDialog v-if="columnControls" :columns="columnFields.filter(field => field.key !== tree?.treeColumn)" :visible-columns="columnPreferences.visibleKeys.value"
-          @update:visible-columns="setVisibleColumns" @reset="resetColumns">
+          @update:visible-columns="setVisibleColumns" @reset="columnPreferences.resetColumns">
           <template v-if="$slots['column-dialog']" #default>
-            <slot name="column-dialog" :columns="columnFields" :reset="resetColumns" />
+            <slot name="column-dialog" :columns="columnFields" :reset="columnPreferences.resetColumns" />
           </template>
         </ListColumnsDialog>
         <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
-          <IconButton v-if="singleDownloadOption" variant="standard" :ariaLabel="singleDownloadOption.label" :disabled="exportControls.disabled"
-            @click="exportControls.runDownload(signal => singleDownloadOption!.run({ query: activeExportQuery(), signal }))">
+          <IconButton v-if="singleDownloadOption" variant="standard" :ariaLabel="singleDownloadOption.name" :disabled="exportControls.disabled"
+            @click="singleDownloadOption.action">
             <Icon name="download" size="base" />
           </IconButton>
           <Menu v-else>
@@ -480,10 +327,10 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
 
     <component :is="props.bodyVariant === 'plain' ? 'div' : Card"
       v-bind="props.bodyVariant === 'plain' ? { class: 'is-list-view-body flex flex-col gap-2' } : { variant: 'outlined', class: 'bg-surface-container gap-0 p-0' }">
-      <slot name="body" v-bind="{ table: content, records, meta, context, loading, error, empty, query: collection.query.value, refresh, updateQuery: setQuery, setQuery, replaceQuery, exportControls }">
+      <slot name="body" v-bind="{ ...collectionScope, table: content, setQuery, replaceQuery, exportControls }">
         <div :class="props.bodyVariant === 'plain' ? '' : 'p-3 sm:p-4'">
           <TableContent :key="treeSearch" v-bind="content" :tree="treeOptions" :visible-columns="columnPreferences.visibleKeys.value" :column-sizing="columnPreferences.sizes.value"
-            @update:query="setQuery" @update:visible-columns="setVisibleColumns" @update:column-sizing="columnPreferences.setSizes"
+            @update:query="setQuery" @update:column-sizing="columnPreferences.setSizes"
             @update:expanded-keys="emit('update:expandedKeys', $event)"
             @row-reorder="emit('row-reorder', $event)">
             <template v-if="$slots.collection" #collection="collection">

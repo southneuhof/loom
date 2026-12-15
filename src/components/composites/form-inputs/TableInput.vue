@@ -4,7 +4,7 @@ import { Button, IconButton } from '@southneuhof/loom-m3-vue'
 import { formArrayContextKey } from '../../../forms/draft'
 import { useRendererRegistry } from '../../../renderers/registry'
 import { useFrameworkUiDefaults } from '../../../defaults/uiDefaults'
-import { useFieldAttrs } from '../../inputs/useFieldAttrs'
+import { fieldAttrs } from '../../inputs/fieldAttrs'
 import type { InlineArrayDisplayField, InlineArrayField, TableInputCoreProps } from './tableInput.types'
 import BaseInput from '../../inputs/BaseInput.vue'
 import Table from '../../core/Table.vue'
@@ -16,7 +16,6 @@ defineOptions({ inheritAttrs: false, loomForm: { field: true, context: true } })
 const props = defineProps<TableInputCoreProps<TInput, TRow, TContext>>()
 const modelValue = defineModel<TRow[]>()
 const emit = defineEmits<{ 'validation:touch': [] }>()
-const { fieldProps } = useFieldAttrs(props)
 const arrayForm = inject(formArrayContextKey, undefined)
 const renderers = useRendererRegistry('form')
 const uiDefaults = useFrameworkUiDefaults()
@@ -110,7 +109,7 @@ function moveInline(index: number, direction: number) {
 </script>
 
 <template>
-  <BaseInput :id="inline ? arrayId : undefined" v-bind="{ ...$attrs, ...fieldProps() }" group-label :disabled="locked" :error="rootError" v-slot="{ controlBindings }">
+  <BaseInput :id="inline ? arrayId : undefined" v-bind="{ ...$attrs, ...fieldAttrs(props, $attrs) }" group-label :disabled="locked" :error="rootError" v-slot="{ controlBindings }">
     <div v-if="inline" v-bind="controlBindings" role="group" :aria-labelledby="label ? `${controlBindings.id}-label` : undefined" :aria-label="label ? undefined : field" :aria-disabled="locked ? 'true' : undefined" tabindex="-1" class="flex flex-col gap-3" @focus.self="focusRow(0)">
       <article v-for="(row, index) in rows" :key="rowKey ? (typeof rowKey === 'function' ? rowKey(row) : String(read(row, rowKey))) : rowKeys[index]" :aria-label="`${label ?? field ?? 'Row'} ${index + 1}`" role="group" class="grid grid-cols-12 items-start gap-3 rounded-lg border border-outline-variant p-3">
         <div v-for="[key, cell] in inlineFields(row, index)" :key="key" class="col-span-12 min-w-0 md:col-span-4" :style="cell.span ? { gridColumn: `span ${cell.span} / span ${cell.span}` } : undefined">

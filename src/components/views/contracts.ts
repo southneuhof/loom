@@ -2,12 +2,11 @@ import type { QueryNamespace, QueryValues } from '../../query/contracts'
 import type { RouteLocationAsPathGeneric, RouteLocationAsRelativeGeneric } from 'vue-router'
 import type { FormProps } from '../../forms/props'
 import type { ListExportConfiguration, DetailExportConfiguration, ExportControls } from '../../exports/contracts'
-import type { DetailProps, TableProps } from '../core/contracts'
+import type { DetailProps, TableProps, TreePresentationOptions } from '../core/contracts'
 import type { FormDefinition, FormDraft, FormDraftSnapshot, FormSlots } from '../../forms/contracts'
 import type { MaybePromise, RecordIdentity, RecordLoadContext } from '../../contracts/load'
 import type { ResourceOperation } from '../../contracts/access'
 import type { Resource } from '../../resources/operations'
-import type { TreePresentationOptions } from '../core/contracts'
 import type { SubmitError } from '../../contracts/results'
 
 export type RouteTarget = string | RouteLocationAsRelativeGeneric | RouteLocationAsPathGeneric
@@ -115,6 +114,14 @@ export interface ListFilterField<TValue = unknown> {
 export type ListViewFilterControls = 'auto' | 'slot'
 export type ListViewBodyVariant = 'card' | 'plain'
 
+interface ReadViewProps<TRecord extends object, TContext extends object> {
+  title?: string
+  description?: string
+  scope?: Record<string, unknown>
+  context?: TContext
+  exportAccess?: (record?: TRecord) => boolean
+}
+
 export type ListViewProps<
   TRecord extends object = Record<string, unknown>,
   TQuery extends object = Record<string, unknown>,
@@ -122,20 +129,15 @@ export type ListViewProps<
   TContext extends object = Readonly<Record<string, unknown>>,
   TId extends RecordIdentity = RecordIdentity,
   TFilterOutput extends Partial<TQuery> = Partial<TQuery>,
-> = {
-  title?: string
-  description?: string
+> = ReadViewProps<TRecord, TContext> & {
   actionLabels?: Partial<Record<'create' | 'view' | 'edit' | 'delete', string>>
   filters?: ListFilters<TQuery, TFilterInput, TContext, TFilterOutput>
   filterControls?: ListViewFilterControls
   bodyVariant?: ListViewBodyVariant
-  exportAccess?: (record?: TRecord) => boolean
   export?: ListExportConfiguration<TRecord, TQuery, TContext> | boolean
   table?: TableProps<TRecord, TQuery, TContext>
   resource?: Resource<TRecord, TId, TQuery, TContext>
-  scope?: Record<string, unknown>
   namespace?: QueryNamespace
-  context?: TContext
   query?: TQuery
   columnControls?: boolean
   tree?: TreePresentationOptions<TRecord> & { expandOnSearch?: boolean }
@@ -165,16 +167,11 @@ export type DetailViewControls<TRecord extends object = Record<string, unknown>>
   deleteState?: ListViewDeleteState
 }
 
-export type DetailViewProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>, TId extends RecordIdentity = RecordIdentity> = {
+export type DetailViewProps<TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>, TId extends RecordIdentity = RecordIdentity> = ReadViewProps<TRecord, TContext> & {
   detail?: DetailProps<TRecord, TContext>
   resource?: Resource<TRecord, TId, any, TContext>
   id?: TId
-  scope?: Record<string, unknown>
-  context?: TContext
-  exportAccess?: (record?: TRecord) => boolean
   export?: DetailExportConfiguration<TRecord, TContext> | boolean
-  title?: string
-  description?: string
   actionLabels?: Partial<Record<'edit' | 'delete', string>>
   backTo?: RouteTarget | false
 } & DetailViewActions<TRecord>

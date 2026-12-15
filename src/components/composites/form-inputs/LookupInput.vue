@@ -2,17 +2,13 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, Chip, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
 import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
-import type { CollectionLoadContext } from '../../../contracts/load'
+import type { CollectionQuery } from '../../../contracts/load'
 import type { QueryValues } from '../../../query/contracts'
 import type { BaseInputControlBindings } from '../../../forms/contracts'
 import type { CollectionResult } from '../../../contracts/results'
-import { resourceOptionsKey } from '../../../query/keys'
-import { useLoader } from '../../../query/loader'
-import { sourceScope } from '../../../resources/source'
-import { useCollectionQuery } from '../../../query/collectionRequest'
 import type { LookupInputProps, LookupModelValue } from './lookupInput.types'
-import { hasOptionSelection, optionParametersKey, sameOptionKeys, useOptionSelection } from '../../inputs/useOptionSource'
-import { useFieldAttrs } from '../../inputs/useFieldAttrs'
+import { hasOptionSelection, optionParametersKey, useOptionRequest, useOptionSelection } from '../../inputs/useOptionSource'
+import { fieldAttrs, nativeAttrs } from '../../inputs/fieldAttrs'
 import { useFrameworkUiDefaults } from '../../../defaults/uiDefaults'
 import BaseInput from '../../inputs/BaseInput.vue'
 import ConfirmationDialog from '../ConfirmationDialog.vue'
@@ -30,7 +26,6 @@ defineSlots<{ trigger?(props: { controlBindings: BaseInputControlBindings }): un
 const model = defineModel<LookupModelValue<TRecord>>()
 const emit = defineEmits<{ 'validation:touch': [] }>()
 const uiDefaults = useFrameworkUiDefaults()
-const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 
 type Identity = string | number
 type Selection = readonly (TRecord | Identity)[]
@@ -49,54 +44,41 @@ const identityOf = (value: TRecord | Identity, pick = props.pick): unknown => is
 const viewKey = computed(() => props.view ?? Object.keys(props.table.columns)[0] ?? props.pick)
 const viewValue = (record: TRecord) => Reflect.get(record, viewKey.value)
 const tableContext = computed(() => Object.hasOwn(props.table, 'context') ? props.table.context : props.context)
-const parameters = computed(() => sourceScope(props.source, props.searchParameters))
-const request = useCollectionQuery(query, () => props.source?.querySchema, dialogOpen)
-const source = useLoader<CollectionLoadContext, CollectionResult<TRecord>>({
-  key: computed(() => resourceOptionsKey({
-    resource: props.source?.key ?? owner, operation: props.source?.operation ?? String(sourceRevision.value),
-    namespace: props.source ? undefined : props.namespace, searchParameters: parameters.value, query: request.query.value,
-  })),
-  context: computed(() => ({ query: request.query.value ?? {}, searchParameters: parameters.value })),
-  load: computed(() => {
-    const read = props.source
-    return read ? context => read.load(context) : props.load
-  }),
-  enabled: () => dialogOpen.value && request.query.value !== undefined,
+const source = useOptionRequest<CollectionQuery, CollectionResult<TRecord>>(props, {
+  resource: () => owner,
+  operation: () => String(sourceRevision.value),
+  query,
+  enabled: dialogOpen,
 })
+const { loading: loadPending, parameters } = source
+const parametersKey = computed(() => optionParametersKey(parameters.value))
+const staticIds = computed(() => props.data?.map(pickValue))
 const rows = computed(() => props.data ? [...props.data] : source.data.value?.data ?? [])
 const loadedMeta = computed(() => props.data ? undefined : source.data.value?.meta)
-const loadPending = computed(() => request.pending.value || source.loading.value)
-const loadError = computed(() => (request.error.value ?? source.error.value)?.message)
+const loadError = computed(() => source.error.value?.message)
 const retry = () => source.refresh().catch(() => undefined)
 watch([() => props.load, () => props.data !== undefined], () => { sourceRevision.value++ })
-watch(() => optionParametersKey(parameters.value), () => { query.value = { ...query.value, page: 1 } })
+watch(parametersKey, () => { query.value = { ...query.value, page: 1 } })
 
 function readContext() {
-  const data = props.data
+  const ids = staticIds.value
   return {
-    static: data !== undefined, pick: props.pick, multi: props.multi,
-    keys: data ? data.map(pickValue) : [props.source?.key, props.source?.operation, props.load, props.namespace, props.loadDetail, optionParametersKey(parameters.value)],
+    static: ids !== undefined, pick: props.pick,
+    keys: [props.multi, ...(ids ?? [props.source?.key, props.source?.operation, props.load, props.namespace, props.loadDetail, parametersKey.value])],
   }
 }
-function selection(value = model.value): Selection {
-  if (props.multi) return Array.isArray(value) ? value.filter(isRecord).map((record) => ({ ...record })) : []
+const copyRecords = (items: Selection) => items.filter(isRecord).map((record) => ({ ...record }))
+function selection(value: LookupModelValue<TRecord> | undefined): Selection {
+  if (props.multi) return Array.isArray(value) ? copyRecords(value) : []
   if (value == null || value === '' || Array.isArray(value)) return []
   return [isRecord(value) ? { ...value } : value]
 }
-const { setModelValue, watchSelection } = useOptionSelection({
-  model, readContext,
-  sameContext: (left, right) => left.static === right.static && left.pick === right.pick && left.multi === right.multi && sameOptionKeys(left.keys, right.keys),
-  isStatic: (context) => context.static,
-  identify(value, { pick }) {
-    if (Array.isArray(value)) return ['array', ...value.map((item) => identityOf(item, pick))]
-    return hasOptionSelection(value) && value != null ? [typeof value === 'object' ? 'record' : 'scalar', identityOf(value, pick)] : []
-  },
-  sameIdentity: sameOptionKeys,
+const { setModelValue, watchSelection } = useOptionSelection(model, readContext, (value, { pick }) => {
+  if (Array.isArray(value)) return ['array', ...value.map((item) => identityOf(item, pick))]
+  return hasOptionSelection(value) && value != null ? [typeof value === 'object' ? 'record' : 'scalar', identityOf(value, pick)] : []
 })
 
-function cancelDetail() {
-  detailController?.abort()
-}
+const cancelDetail = () => detailController?.abort()
 function replace(next: Selection) {
   committed.value = staged.value = next
 }
@@ -105,11 +87,11 @@ function currentId(next: Selection): Identity | undefined {
   return typeof id === 'string' || typeof id === 'number' ? id : undefined
 }
 function write(next: Selection) {
-  setModelValue(props.multi ? next.filter(isRecord).map((record) => ({ ...record })) : currentId(next) ?? null)
+  setModelValue(props.multi ? copyRecords(next) : currentId(next) ?? null)
 }
 function reconcileStatic(next: Selection, value: LookupModelValue<TRecord> | undefined): Selection {
   if (!hasOptionSelection(value)) return next
-  const ids = new Set(props.data?.map(pickValue))
+  const ids = new Set(staticIds.value)
   const surviving = next.filter((item) => ids.has(identityOf(item)))
   if (surviving.length !== (Array.isArray(value) ? value.length : 1) || props.multi !== Array.isArray(value)) write(surviving)
   return surviving
@@ -119,13 +101,11 @@ async function hydrate(validate = false) {
   cancelDetail()
   hydrationError.value = undefined
   const { loadDetail } = props
-  const current = committed.value[0]
-  if (props.multi || !loadDetail || current === undefined || !validate && isRecord(current)) return
-  const id = currentId(committed.value)
-  if (id === undefined) return
-  const controller = detailController = new AbortController()
-  const { signal } = controller
   const original = committed.value
+  if (props.multi || !loadDetail || !validate && typeof original[0] === 'object') return
+  const id = currentId(original)
+  if (id === undefined) return
+  const { signal } = detailController = new AbortController()
   try {
     const detail = await loadDetail({ id, searchParameters: { ...props.searchParameters }, signal })
     if (signal.aborted) return
@@ -185,12 +165,13 @@ function commit(next = staged.value) {
   emit('validation:touch')
 }
 function remove(record: TRecord) {
-  commit(committed.value.filter((item) => !Object.is(identityOf(item), pickValue(record))))
+  const id = pickValue(record)
+  commit(committed.value.filter((item) => !Object.is(identityOf(item), id)))
 }
 
 const stagedRecords = computed(() => staged.value.filter(isRecord))
 const committedRecords = computed(() => committed.value.filter(isRecord))
-const selectedIds = computed(() => staged.value.map((item) => identityOf(item)))
+const selectedIds = computed(() => new Set(staged.value.map((item) => identityOf(item))))
 const displayValue = computed(() => {
   const labels = committedRecords.value.map(viewValue).filter((value) => value != null && value !== '').map(String)
   if (!labels.length) return committed.value.length ? `${committed.value.length} Selected` : props.placeholder
@@ -199,12 +180,12 @@ const displayValue = computed(() => {
 </script>
 
 <template>
-  <BaseInput v-bind="fieldProps()" v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldAttrs(props, $attrs)" v-slot="{ controlBindings }">
     <div class="flex flex-row items-center gap-2">
       <Dialog v-model:open="dialogOpen" v-slot="{ close }">
         <DialogTrigger v-bind="controlBindings" data-slot="lookup-trigger" as-child>
           <slot v-if="$slots.trigger" name="trigger" :control-bindings="controlBindings" />
-          <button v-else v-bind="{ ...nativeAttrs(), ...controlBindings }" type="button" data-slot="lookup-trigger" class="m3-state-layer flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
+          <button v-else v-bind="nativeAttrs($attrs, controlBindings)" type="button" data-slot="lookup-trigger" class="m3-state-layer flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
             <span class="min-w-max">{{ displayValue }}</span>
             <Icon name="arrow-right-up" />
           </button>
@@ -237,16 +218,18 @@ const displayValue = computed(() => {
                   type="button"
                   class="flex size-8 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-primary"
                   :aria-label="String(viewValue(record) ?? pickValue(record))"
-                  :aria-pressed="selectedIds.includes(pickValue(record))"
+                  :aria-pressed="selectedIds.has(pickValue(record))"
                   @click.stop="toggle(record)"
                 >
                   <span
                     aria-hidden="true"
                     class="flex size-4 items-center justify-center border"
-                    :class="[multi ? 'rounded-sm' : 'rounded-full', selectedIds.includes(pickValue(record)) ? 'border-primary text-primary' : 'border-outline']"
+                    :class="[multi ? 'rounded-sm' : 'rounded-full', selectedIds.has(pickValue(record)) ? 'border-primary text-primary' : 'border-outline']"
                   >
-                    <Icon v-if="multi && selectedIds.includes(pickValue(record))" name="check" size="xs" />
-                    <span v-else-if="selectedIds.includes(pickValue(record))" class="size-2 rounded-full bg-primary" />
+                    <template v-if="selectedIds.has(pickValue(record))">
+                      <Icon v-if="multi" name="check" size="xs" />
+                      <span v-else class="size-2 rounded-full bg-primary" />
+                    </template>
                   </span>
                 </button>
               </template>

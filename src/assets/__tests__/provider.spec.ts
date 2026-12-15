@@ -1,6 +1,6 @@
-import { createApp, defineComponent, h, type App } from 'vue'
+import { defineComponent } from 'vue'
 import { describe, expect, it } from 'vitest'
-import { FrameworkPlugin } from '../../adapters/plugin'
+import { mountCore } from '../../components/core/__tests__/harness'
 import ImagePreview from '../../components/base/ImagePreview.vue'
 import { useAssetAdapter } from '../provider'
 import type { AssetAdapter, AssetValue } from '../contracts'
@@ -26,34 +26,25 @@ function assetAdapter(prefix: string): AssetAdapter {
 }
 
 function mountImage(adapter: AssetAdapter | undefined, props: Record<string, unknown>) {
-  const host = document.createElement('div')
-  const errors: unknown[] = []
-  const app: App = createApp(defineComponent({
-    setup: () => () => h(ImagePreview, props),
-  }))
-  app.config.errorHandler = (error) => errors.push(error)
-  app.use(FrameworkPlugin, {
-    adapters: adapter ? { assets: adapter } : {},
-  })
-  app.mount(host)
-  return { app, host, errors }
+  return mountCore(ImagePreview, props, { adapters: { assets: adapter } })
+}
+
+function mountAdapter(adapter: AssetAdapter) {
+  let service!: AssetAdapter
+  mountCore(defineComponent({
+    setup() {
+      service = useAssetAdapter()
+      return () => null
+    },
+  }), {}, { adapters: { assets: adapter } })
+  return service
 }
 
 describe('application asset adapter', () => {
   it('keeps canonical reads unchanged and preserves null', () => {
-    let read!: AssetAdapter['read']
-    const app = createApp(defineComponent({
-      setup() {
-        read = useAssetAdapter().read
-        return () => h('div')
-      },
-    }))
-    app.use(FrameworkPlugin, { adapters: { assets: assetAdapter('') } })
-    app.mount(document.createElement('div'))
-
+    const { read } = mountAdapter(assetAdapter(''))
     expect(read(value)).toBe(value)
     expect(read(null)).toBeNull()
-    app.unmount()
   })
 
   it('isolates image previews between applications', () => {
@@ -62,59 +53,28 @@ describe('application asset adapter', () => {
 
     expect(first.host.querySelector('img')?.getAttribute('src')).toBe('/first/photo.png')
     expect(second.host.querySelector('img')?.getAttribute('src')).toBe('/second/photo.png')
-    first.app.unmount()
-    second.app.unmount()
   })
 
   it('requires the service for asset previews while keeping URL previews independent', () => {
-    const missing = mountImage(undefined, { asset: value })
-    const missingNull = mountImage(undefined, { asset: null })
-    const urlOnly = mountImage(undefined, { imageURL: '/url-only.png' })
-
-    expect(missing.errors).toHaveLength(1)
-    expect(String(missing.errors[0])).toContain('ASSET_ADAPTER_REQUIRED')
-    expect(missingNull.errors).toHaveLength(1)
-    expect(String(missingNull.errors[0])).toContain('ASSET_ADAPTER_REQUIRED')
-    expect(urlOnly.host.querySelector('img')?.getAttribute('src')).toBe('/url-only.png')
-    missing.app.unmount()
-    missingNull.app.unmount()
-    urlOnly.app.unmount()
+    for (const asset of [value, null]) {
+      expect(() => mountImage(undefined, { asset })).toThrow('ASSET_ADAPTER_REQUIRED')
+    }
+    expect(mountImage(undefined, { imageURL: '/url-only.png' }).find('img')?.getAttribute('src')).toBe('/url-only.png')
   })
 
   it('rejects malformed service results and mixed preview sources', () => {
-    const malformed = mountImage({
-      ...assetAdapter(''),
-      read: () => ({ kind: 'file', id: 1, url: '/photo.png', name: 'photo.png' }) as unknown as AssetValue,
-    }, { asset: value })
-    const mixed = mountImage(assetAdapter(''), { asset: value, imageURL: '/photo.png' })
-
-    expect(String(malformed.errors[0])).toContain('ASSET_ADAPTER_INVALID_RESULT')
-    expect(String(mixed.errors[0])).toContain('ASSET_PREVIEW_SOURCE_CONFLICT')
-    malformed.app.unmount()
-    mixed.app.unmount()
+    const malformed = { ...assetAdapter(''), read: () => ({ ...value, id: 1 }) as unknown as AssetValue }
+    expect(() => mountImage(malformed, { asset: value })).toThrow('ASSET_ADAPTER_INVALID_RESULT')
+    expect(() => mountImage(assetAdapter(''), { asset: value, imageURL: '/photo.png' })).toThrow('ASSET_PREVIEW_SOURCE_CONFLICT')
   })
 
   it('rejects malformed preview and upload results with the service diagnostic', async () => {
-    let service!: AssetAdapter
-    const app = createApp(defineComponent({
-      setup() {
-        service = useAssetAdapter()
-        return () => h('div')
-      },
-    }))
-    app.use(FrameworkPlugin, {
-      adapters: {
-        assets: {
-          ...assetAdapter(''),
-          preview: () => null as never,
-          upload: async () => 'uploads/photo.png' as never,
-        },
-      },
+    const service = mountAdapter({
+      ...assetAdapter(''),
+      preview: () => null as unknown as ReturnType<AssetAdapter['preview']>,
+      upload: async () => 'uploads/photo.png' as unknown as AssetValue,
     })
-    app.mount(document.createElement('div'))
-
     expect(() => service.preview(value)).toThrow('ASSET_ADAPTER_INVALID_RESULT')
     await expect(service.upload(new File(['photo'], 'photo.png'), {})).rejects.toThrow('ASSET_ADAPTER_INVALID_RESULT')
-    app.unmount()
   })
 })

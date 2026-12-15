@@ -1,5 +1,5 @@
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FrameworkPlugin } from '../../../adapters/plugin'
 import { createFrameworkQueryClient } from '../../../query/client'
 import SelectInput from '../SelectInput.vue'
@@ -8,35 +8,18 @@ import { mountInput } from './harness'
 
 const apps: App[] = []
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: () => {} })
-})
-
-afterAll(() => {
-  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-})
-
 async function mountMultiSelect() {
-  const model = ref<SelectModelValue>([])
   const onSelect = vi.fn()
   const touch = vi.fn()
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp(defineComponent({
-    setup: () => () => h(SelectInput, {
+  const view = mountInput(SelectInput, {
+    model: [],
+    props: {
       data: [{ id: 'one', name: 'One' }, { id: 'two', name: 'Two' }],
-      modelValue: model.value,
-      multi: true,
-      onSelect,
-      'onValidation:touch': touch,
-      'onUpdate:modelValue': (value: SelectModelValue | undefined) => { model.value = value ?? null },
-    }),
-  }))
-  app.use(FrameworkPlugin)
-  app.mount(host)
-  apps.push(app)
+      multi: true, onSelect, 'onValidation:touch': touch,
+    },
+  })
   await nextTick()
-  return { host, model, onSelect, touch }
+  return { ...view, onSelect, touch }
 }
 
 afterEach(() => {
@@ -123,28 +106,23 @@ describe('SelectInput single value contract', () => {
       props: { load, namespace: 'select-retry-test', searchable },
       queryClient: createFrameworkQueryClient({ retry: 0 }),
     })
-    try {
-      await mounted.flush()
-      document.body.append(mounted.host)
-      const trigger = mounted.host.querySelector<HTMLElement>('[role="combobox"]')!
-      if (searchable) trigger.click()
-      else trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-      await mounted.flush()
+    await mounted.flush()
+    const trigger = mounted.host.querySelector<HTMLElement>('[role="combobox"]')!
+    if (searchable) trigger.click()
+    else trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    await mounted.flush()
 
-      await vi.waitFor(() => {
-        const alert = document.body.querySelector('[role="alert"]')
-        expect(alert?.textContent).toContain('Zone load failed.')
-      })
-      const retry = document.body.querySelector('[role="alert"] button') as HTMLButtonElement
-      expect(retry.textContent?.trim()).toBe('Retry')
+    await vi.waitFor(() => {
+      const alert = document.body.querySelector('[role="alert"]')
+      expect(alert?.textContent).toContain('Zone load failed.')
+    })
+    const retry = document.body.querySelector('[role="alert"] button') as HTMLButtonElement
+    expect(retry.textContent?.trim()).toBe('Retry')
 
-      retry.click()
-      await vi.waitFor(() => {
-        expect(document.querySelector('[role="option"]')?.textContent).toContain('North Region')
-      })
-      expect(load).toHaveBeenCalledTimes(2)
-    } finally {
-      mounted.cleanup()
-    }
+    retry.click()
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="option"]')?.textContent).toContain('North Region')
+    })
+    expect(load).toHaveBeenCalledTimes(2)
   })
 })

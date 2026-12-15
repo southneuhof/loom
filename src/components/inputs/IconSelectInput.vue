@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useMediaQuery, useVirtualList } from '@vueuse/core'
 import BaseInput from './BaseInput.vue'
 import SearchBox from './SearchBox.vue'
-import { commonProps } from './commonprops'
+import { commonProps, type TouchValidationEvents } from './commonprops'
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
 import { extractRemixiconClassNamesFromStyleSheets, filterRemixiconClassNames, normalizeRemixiconClass, toIconRows } from './iconSelect.utils'
 
@@ -11,9 +11,7 @@ const ROW_HEIGHT = 44
 
 const props = defineProps(commonProps)
 
-const emit = defineEmits<{
-  (event: 'validation:touch'): void
-}>()
+const emit = defineEmits<TouchValidationEvents>()
 
 const modelValue = defineModel<string>()
 

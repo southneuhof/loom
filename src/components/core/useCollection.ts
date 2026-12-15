@@ -1,10 +1,10 @@
-import { computed, nextTick, watch, type Ref } from 'vue'
+import { computed, nextTick, proxyRefs, watch, type Ref } from 'vue'
 import type { CollectionLoadContext, CollectionMeta, CollectionResult, SubmitError } from '../../contracts'
-import type { CollectionSourceOptions } from './contracts'
+import type { CollectionSlotProps, CollectionSourceOptions } from './contracts'
 import type { QueryValues } from '../../query/contracts'
 import { coerceQueryValues, useNamespacedQuery } from '../../query/namespace'
 import { useLoader } from '../../query/loader'
-import { collectionKey } from '../../query/keys'
+import { collectionFilters, collectionKey } from '../../query/keys'
 import { instanceIdentity } from './useCoreData'
 import { sourceScope } from '../../resources/source'
 import { useCollectionQuery } from '../../query/collectionRequest'
@@ -27,12 +27,14 @@ export interface CollectionReader<TRecord extends object, TQuery extends object>
   resetQuery: () => void
 }
 
+export const collectionDefaults = (pageSize = 10) => ({ page: 1, pageSize })
+
 export function useCollection<TRecord extends object, TQuery extends object>(
   sourceGetter: () => CollectionSourceOptions<TRecord, TQuery>,
   options: UseCollectionOptions = {},
 ): CollectionReader<TRecord, TQuery> {
   const source = computed(sourceGetter)
-  const defaults = computed<QueryValues>(() => ({ page: 1, pageSize: source.value.defaultPageSize ?? 10 }))
+  const defaults = computed(() => collectionDefaults(source.value.defaultPageSize))
   const controlled = () => source.value.query !== undefined
   const fallbackOwner = instanceIdentity('collection')
   const owner = computed(() => source.value.source?.key ?? source.value.resource ?? source.value.namespace ?? fallbackOwner)
@@ -52,12 +54,7 @@ export function useCollection<TRecord extends object, TQuery extends object>(
     if (!controlled() && !namespaceChange) options.onUpdateQuery?.(value)
   }, { deep: true })
 
-  const effectiveQuery = computed<QueryValues>(() => {
-    const values = queryValues.value
-    if (!source.value.reorderable) return values
-    const { page: _page, pageSize: _pageSize, sort: _sort, order: _order, ...filters } = values
-    return filters
-  })
+  const effectiveQuery = computed(() => source.value.reorderable ? collectionFilters(queryValues.value) : queryValues.value)
   const querySchema = () => source.value.source?.querySchema ?? source.value.querySchema
   const request = useCollectionQuery(effectiveQuery, querySchema, () => source.value.data === undefined)
   const load = computed(() => {
@@ -66,7 +63,7 @@ export function useCollection<TRecord extends object, TQuery extends object>(
     return async (context: CollectionLoadContext<TQuery>) => {
       sourceGuard?.beforeLoad(context)
       const result = await (read ? read.load(context) : load!(context))
-      for (const record of result.data) sourceGuard?.record(record)
+      if (sourceGuard) result.data.forEach(record => sourceGuard.record(record))
       return result
     }
   })
@@ -83,9 +80,10 @@ export function useCollection<TRecord extends object, TQuery extends object>(
   const error = computed(() => request.error.value ?? loaded.error.value)
   const records = computed(() => {
     const records = loaded.data.value?.data ?? []
-    if (source.value.data !== undefined) {
-      source.value.sourceGuard?.beforeLoad(context.value)
-      for (const record of records) source.value.sourceGuard?.record(record)
+    const { data, sourceGuard } = source.value
+    if (data !== undefined && sourceGuard) {
+      sourceGuard.beforeLoad(context.value)
+      records.forEach(record => sourceGuard.record(record))
     }
     return records
   })
@@ -110,13 +108,14 @@ export function useCollection<TRecord extends object, TQuery extends object>(
   }
 }
 
-export function collectionContent<TRecord extends object, TQuery extends object, TProps extends CollectionSourceOptions<TRecord, TQuery>>(
-  props: TProps, reader: CollectionReader<TRecord, TQuery>,
+export function collectionSlot<R extends object, Q extends object>(reader: CollectionReader<R, Q>): CollectionSlotProps<R, Q> {
+  const { replaceQuery, resetQuery, ...slot } = proxyRefs(reader)
+  return slot
+}
+
+export function collectionContent<R extends object, Q extends object, P extends CollectionSourceOptions<R, Q>>(
+  props: P, { context: resultContext, ...state }: CollectionSlotProps<R, Q>,
 ) {
   const { data, load, source, sourceGuard, resource, searchParameters, ...presentation } = props
-  return {
-    ...presentation, querySchema: source?.querySchema ?? presentation.querySchema, records: reader.records.value, resultContext: reader.context.value, meta: reader.meta.value,
-    loading: reader.loading.value, error: reader.error.value, empty: reader.empty.value, query: reader.query.value,
-    refresh: reader.refresh, updateQuery: reader.updateQuery,
-  }
+  return { ...presentation, ...state, resultContext, querySchema: source?.querySchema ?? presentation.querySchema }
 }

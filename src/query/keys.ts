@@ -1,6 +1,11 @@
 import type { RecordIdentity } from '../contracts/load'
 import type { QueryKey, QueryNamespace, QueryValues } from './contracts'
 
+export function collectionFilters(values: QueryValues) {
+  const { page, pageSize, sort, order, ...filters } = values
+  return filters
+}
+
 export function normalizeQueryFilters(filters: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value != null && value !== ''))
 }
@@ -14,6 +19,8 @@ export function stableValue(value: unknown): unknown {
   const keys = Object.keys(record).sort().filter(key => record[key] !== undefined)
   return Object.fromEntries(keys.map(key => [key, stableValue(record[key])]))
 }
+
+export const stableToken = (value: unknown) => JSON.stringify(stableValue(value))
 
 interface SourceKey {
   resource: string
@@ -36,12 +43,13 @@ export const isSameKey = (left: QueryKey, right: QueryKey): boolean => JSON.stri
 
 const filtersKey = (values: QueryValues = {}) => stableValue(normalizeQueryFilters(values))
 
-export function resourceOptionsKey({ resource, operation, namespace, query, searchParameters }: CollectionKeyInput): QueryKey {
-  return [...resourceOptionsKeyPrefix(resource), operation ?? null, namespace ?? null, filtersKey(query), filtersKey(searchParameters)]
+function pagedKey(prefix: (resource: string) => QueryKey) {
+  return ({ resource, operation, namespace, query, searchParameters }: CollectionKeyInput): QueryKey =>
+    [...prefix(resource), operation ?? null, namespace ?? null, filtersKey(query), filtersKey(searchParameters)]
 }
-export function collectionKey({ resource, query, searchParameters, namespace, operation }: CollectionKeyInput): QueryKey {
-  return [...collectionKeyPrefix(resource), operation ?? null, namespace ?? null, filtersKey(query), filtersKey(searchParameters)]
-}
+export const resourceOptionsKey = pagedKey(resourceOptionsKeyPrefix)
+export const collectionKey = pagedKey(collectionKeyPrefix)
+
 export function recordKey({ resource, id, variant, namespace, searchParameters, operation }: RecordKeyInput): QueryKey {
   return [...recordKeyPrefix(resource, id), variant, operation ?? null, namespace ?? null, filtersKey(searchParameters)]
 }

@@ -3,13 +3,11 @@ import { ref } from 'vue'
 import TextInput from './TextInput.vue'
 import { IconButton } from '@southneuhof/loom-m3-vue'
 import Icon from '../base/Icon.vue'
+import type { ValidationEvents } from './commonprops'
 import type { PasswordInputProps } from './textInput.types'
 
 const props = defineProps<PasswordInputProps>()
-const emit = defineEmits<{
-  (event: 'validation:touch'): void
-  (event: 'validation:error', message: string | undefined): void
-}>()
+const emit = defineEmits<ValidationEvents>()
 
 const modelValue = defineModel<string | undefined>()
 const showPassword = ref<boolean>(false)

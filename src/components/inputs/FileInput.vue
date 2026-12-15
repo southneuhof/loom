@@ -7,8 +7,8 @@ import { Button, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip, 
 import BaseInput from './BaseInput.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import type { FileInputMode, FileInputModelValue, FileInputProps } from './fileInput.types'
-import { progressPercentage, useUploadInput } from './useFileAcquisition'
-import { useFieldAttrs } from './useFieldAttrs'
+import { useUploadInput } from './useFileAcquisition'
+import { fieldAttrs, nativeAttrs } from './fieldAttrs'
 import FileManagerPickerDialog from '../../file-manager/FileManagerPickerDialog.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -16,34 +16,31 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<FileInputProps<TMode, TMulti>>()
 const modelValue = defineModel<FileInputModelValue<TMode, TMulti>>()
 const emit = defineEmits<{ 'validation:touch': []; 'validation:error': [message: string | undefined] }>()
-const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 const {
-  controller, fileInput, dropZone, isOverDropZone, handleInputChange, multi, acceptTypes, maxFileSize, canAdd, canBrowse, pickerOpen,
-  openDevicePicker, openFileManager,
+  controller, fileInput, dropZone, isOverDropZone, handleInputChange, multi, acceptTypes, maxFileSize, showSource, displayRows, canChoose, canBrowse, pickerOpen, sourceActions,
 } = useUploadInput({
   props,
   model: modelValue,
-  emit, report: (message) => emit('validation:error', message),
+  emit,
 })
-const { rows, inputError, invalidModel } = controller
+const { inputError, invalidModel } = controller
 const uiDefaults = useFrameworkUiDefaults()
 const acceptTypesPretty = computed(() => acceptTypes.value.map((type) => MIME_TYPE_NAMES[type] ?? type))
 
 const stageLabels = { reading: 'Preparing', processing: 'Processing', uploading: 'Uploading' }
-const displayRows = computed(() => rows.value.map((row) => row.kind === 'pending' ? { ...row, percent: progressPercentage(row.progress) } : row))
 </script>
 
 <template>
-  <BaseInput v-bind="fieldProps()" :error="props.error || inputError" v-slot="{ controlBindings }">
-    <input v-bind="{ ...nativeAttrs(), ...controlBindings, required: false }" ref="fileInput" type="file" hidden
-      :disabled="props.disabled || !canAdd" :multiple="multi" :accept="acceptTypes.join(',') || undefined" @change="handleInputChange" />
+  <BaseInput v-bind="fieldAttrs(props, $attrs)" :error="props.error || inputError" v-slot="{ controlBindings }">
+    <input v-bind="nativeAttrs($attrs, { ...controlBindings, required: false })" ref="fileInput" type="file" hidden
+      :disabled="!canChoose" :multiple="multi" :accept="acceptTypes.join(',') || undefined" @change="handleInputChange" />
     <div class="flex flex-col gap-4">
-      <div v-if="rows.length" class="flex flex-wrap items-center gap-4">
+      <div v-if="displayRows.length" class="flex flex-wrap items-center gap-4">
         <template v-for="row in displayRows" :key="row.id">
           <FileComponent v-if="row.kind === 'value'"
             :asset="'kind' in row.value ? row.value : undefined" :filename="'kind' in row.value ? undefined : row.value.name"
             :action="props.disabled ? undefined : { label: uiDefaults.removeLabel, action: () => controller.remove(row.id) }" />
-          <div v-else-if="row.kind === 'pending'" v-bind="{ 'data-upload-id': row.id, 'data-testid': 'file-upload-progress' }"
+          <div v-else-if="row.kind === 'pending'" role="group" :aria-label="row.file?.name ?? 'Selected file'"
             class="relative flex max-w-max overflow-hidden rounded-md bg-surface-container p-4">
             <div class="absolute inset-y-0 left-0 bg-surface-container-high transition-[width] duration-200"
               :class="row.percent == null ? 'w-2/5 animate-pulse' : ''" :style="row.percent == null ? undefined : { width: `${row.percent}%` }" />
@@ -66,26 +63,22 @@ const displayRows = computed(() => rows.value.map((row) => row.kind === 'pending
       <Button v-if="inputError || invalidModel" type="button" variant="text" :disabled="props.disabled" @click="controller.clear">
         Clear file selection
       </Button>
-      <div v-if="canAdd && (multi || rows.length === 0)" class="flex flex-col gap-2">
+      <div v-if="showSource" class="flex flex-col gap-2">
         <div ref="dropZone" :data-dragging="isOverDropZone" :class="{ 'outline-primary/[33%]': isOverDropZone }"
           class="m3-state-layer flex w-full flex-col items-center justify-center gap-4 rounded-md py-8 outline-dashed outline-2 outline-outline-variant">
           <div v-if="!isOverDropZone" class="flex flex-row items-center gap-4">
             <div class="text-black-light font-bold">Drop files here</div>
             <Menu>
-              <MenuTrigger as-child :disabled="props.disabled || !canAdd">
-                <Button type="button" :disabled="props.disabled || !canAdd">
+              <MenuTrigger as-child :disabled="!canChoose">
+                <Button type="button" :disabled="!canChoose">
                   <template #leading><Icon name="add-circle" /></template>
                   <div>Choose file source</div>
                 </Button>
               </MenuTrigger>
               <MenuContent align="start" :side-offset="4">
-                <MenuItem :disabled="props.disabled || !canAdd" @select="openDevicePicker">
-                  <template #leading><Icon name="upload-cloud" size="sm" /></template>
-                  Upload from device
-                </MenuItem>
-                <MenuItem v-if="canBrowse" :disabled="props.disabled || !canAdd" @select="openFileManager">
-                  <template #leading><Icon name="folder-2" size="sm" /></template>
-                  Choose from file manager
+                <MenuItem v-for="action in sourceActions" :key="action.icon" :disabled="!canChoose" @select="action.select">
+                  <template #leading><Icon :name="action.icon" size="sm" /></template>
+                  {{ action.label }}
                 </MenuItem>
               </MenuContent>
             </Menu>

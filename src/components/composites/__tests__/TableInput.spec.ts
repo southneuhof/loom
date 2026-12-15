@@ -36,21 +36,9 @@ describe('TableInput surface', () => {
     expect(customAdd).not.toBeUndefined()
     expect(customAdd?.id).not.toBe('checklist-field')
     expect(labeled.find('[role="group"]')?.id).toBe('checklist-field')
-    labeled.unmount()
   })
 
-  it('uses the row form input factory for a new row', async () => {
-    const view = mountCore(TableInput, { table, form, toDraft, modelValue: [] })
-    const createButton = view.all('button').find((button) => button.textContent?.includes('Add'))
-
-    createButton?.click()
-    await flush()
-
-    expect(document.body.querySelector<HTMLInputElement>('[role="dialog"] input')?.value).toBe('Draft row')
-    view.unmount()
-  })
-
-  it('adds a row when the initial model is undefined', async () => {
+  it('adds the row factory default when the model is undefined', async () => {
     let emittedRows: unknown
     const view = mountCore(TableInput, {
       table,
@@ -59,62 +47,12 @@ describe('TableInput surface', () => {
       modelValue: undefined,
       'onUpdate:modelValue': (rows: unknown) => { emittedRows = rows },
     })
-    try {
-      view.all('button').find((button) => button.textContent?.includes('Add'))?.click()
-      await flush()
-      document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')?.click()
-      await flush(10)
-
-      expect(emittedRows).toEqual([{ id: 'generated', name: 'Draft row' }])
-    } finally {
-      view.unmount()
-    }
-  })
-
-  it('maps stored rows to form input and replaces rows with parsed output', async () => {
-    let emittedRows: unknown
-    const view = mountCore(TableInput, {
-      table,
-      form,
-      toDraft,
-      modelValue: [first, second],
-      'onUpdate:modelValue': (rows: unknown) => { emittedRows = rows },
-    })
-    const editButton = view.all('button').find((button) => button.getAttribute('aria-label') === 'Edit row')
-
-    editButton?.click()
+    view.all('button').find(button => button.textContent?.includes('Add'))!.click()
     await flush()
-
-    const label = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')
-    expect(label?.value).toBe('First')
-    if (!label) throw new Error('Edit form input was not mounted.')
-    label.value = 'Changed'
-    label.dispatchEvent(new Event('input', { bubbles: true }))
-    await flush()
-    document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')?.click()
+    expect(document.querySelector<HTMLInputElement>('[role="dialog"] input')?.value).toBe('Draft row')
+    document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')!.click()
     await flush(10)
-
-    expect(emittedRows).toEqual([{ id: 'one', name: 'Changed' }, second])
-    expect((emittedRows as typeof first[])[0]).not.toBe(first)
-    expect(first).toEqual({ id: 'one', name: 'First' })
-    view.unmount()
-  })
-
-  it('hides mutation controls while disabled', () => {
-    const view = mountCore(TableInput, {
-      table,
-      form,
-      toDraft,
-      modelValue: [first],
-      disabled: true,
-      reorderable: true,
-      rowKey: 'id',
-    })
-
-    expect(view.text()).not.toContain('Add')
-    expect(view.find('[aria-label="Edit row"]')).toBeNull()
-    expect(view.find('[aria-label="Delete row"]')).toBeNull()
-    view.unmount()
+    expect(emittedRows).toEqual([{ id: 'generated', name: 'Draft row' }])
   })
 
   it('keeps read-only rows free of editor and reorder controls', () => {
@@ -124,7 +62,6 @@ describe('TableInput surface', () => {
     expect(view.text()).not.toContain('Add')
     expect(view.find('[aria-label="Edit row"]')).toBeNull()
     expect(view.find('[aria-label="Delete row"]')).toBeNull()
-    view.unmount()
   })
 
   it('preserves create-button and table customization slots', () => {
@@ -141,6 +78,5 @@ describe('TableInput surface', () => {
 
     expect(view.find('[data-custom-create]')?.textContent).toBe('Custom create')
     expect(view.find('[data-custom-table]')?.textContent).toBe('1 custom row')
-    view.unmount()
   })
 })

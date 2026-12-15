@@ -1,7 +1,7 @@
 import { computed, shallowRef, toRaw } from 'vue'
 import type { TreePresentationOptions } from './contracts'
 
-export function buildTreeTableIndex<TRecord extends object>(
+function buildTreeTableIndex<TRecord extends object>(
   records: readonly TRecord[],
   rowKey: TreePresentationOptions<TRecord>['rowKey'],
   getChildren: TreePresentationOptions<TRecord>['children'],
@@ -38,23 +38,40 @@ export function buildTreeTableIndex<TRecord extends object>(
   }
 }
 
-export function useTreeTableState(props: Pick<TreePresentationOptions<object>, 'expandedKeys' | 'defaultExpandedKeys'>, branchKeys: () => readonly string[]) {
-  const defaults = props.defaultExpandedKeys ?? []
+export function useTreeTableState<TRecord extends object>(
+  props: { records: readonly TRecord[]; tree?: TreePresentationOptions<TRecord> },
+  publish: (keys: string[]) => void,
+) {
+  const index = computed(() => props.tree && buildTreeTableIndex(props.records, props.tree.rowKey, props.tree.children))
+  const defaults = props.tree?.defaultExpandedKeys ?? []
   const expandAll = defaults === 'all'
   const internal = shallowRef<readonly string[]>(expandAll ? [] : defaults)
+  const branches = () => index.value?.branchKeys ?? []
+  const expandedKeys = computed(() => {
+    if (props.tree?.expandedKeys !== undefined) return props.tree.expandedKeys
+    if (!expandAll) return internal.value
+    const collapsed = new Set(internal.value)
+    return branches().filter(key => !collapsed.has(key))
+  })
+
+  function updateExpandedKeys(keys: readonly string[]) {
+    if (!props.tree) return
+    const next = new Set(keys)
+    if (props.tree.expandedKeys === undefined) {
+      internal.value = expandAll ? branches().filter(key => !next.has(key)) : [...next]
+    }
+    publish([...next])
+  }
+
   return {
-    expandedKeys: computed(() => {
-      if (props.expandedKeys !== undefined) return props.expandedKeys
-      if (!expandAll) return internal.value
-      const collapsed = new Set(internal.value)
-      return branchKeys().filter(key => !collapsed.has(key))
+    hierarchy: computed(() => index.value && props.tree && {
+      ...index.value, treeColumn: props.tree.treeColumn, expandedKeys: expandedKeys.value,
     }),
-    setExpandedKeys(keys: readonly string[]) {
-      const next = new Set(keys)
-      if (props.expandedKeys === undefined) {
-        internal.value = expandAll ? branchKeys().filter(key => !next.has(key)) : [...next]
-      }
-      return [...next]
+    updateExpandedKeys,
+    commands: {
+      expandAll: () => updateExpandedKeys([...expandedKeys.value, ...branches()]),
+      collapseAll: () => updateExpandedKeys([]),
+      reveal: (keys: readonly string[]) => updateExpandedKeys([...expandedKeys.value, ...keys.flatMap(key => index.value?.ancestorsFor(key) ?? [])]),
     },
   }
 }

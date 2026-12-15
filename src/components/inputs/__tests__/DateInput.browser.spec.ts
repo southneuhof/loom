@@ -1,45 +1,16 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { createApp, defineComponent, h, nextTick, ref, type App, type Component } from 'vue'
+import type { Component } from 'vue'
 import '@vuepic/vue-datepicker/dist/main.css'
 import DateInput from '../DateInput.vue'
 import DateRangeInput from '../DateRangeInput.vue'
 import MonthInput from '../MonthInput.vue'
 import YearInput from '../YearInput.vue'
-import { FrameworkPlugin } from '../../../adapters/plugin'
+import { frame, mountInput } from './harness'
 
-const apps: App[] = []
-
-async function frame(times = 4) {
-  for (let attempt = 0; attempt < times; attempt += 1) {
-    await Promise.resolve()
-    await nextTick()
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    await nextTick()
-  }
+function mountPicker(component: Component, props: Record<string, unknown>, model: unknown) {
+  return mountInput(component, { props, model })
 }
-
-function mountPicker<T>(component: Component, props: Record<string, unknown>, initial: T) {
-  const model = ref<unknown>(initial)
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp(defineComponent({
-    setup: () => () => h(component, {
-      ...props,
-      modelValue: model.value,
-      'onUpdate:modelValue': (value: unknown) => { model.value = value },
-    }),
-  }))
-  app.use(FrameworkPlugin)
-  app.mount(host)
-  apps.push(app)
-  return { host, model }
-}
-
-afterEach(() => {
-  apps.splice(0).forEach((app) => app.unmount())
-  document.body.innerHTML = ''
-})
 
 function calendarDay(container: ParentNode, day: string) {
   const button = [...container.querySelectorAll<HTMLElement>('[data-slot="date-picker-cell"]:not([data-outside-view]):not([data-disabled])')]
@@ -147,6 +118,7 @@ describe.each([
     const target = document.createElement('div')
     target.id = 'picker-root'
     document.body.append(target)
+    onTestFinished(() => target.remove())
     const touch = vi.fn()
     const view = mountPicker(component, { label, locale: 'en-US', teleport: '#picker-root', 'onValidation:touch': touch }, initial)
     const input = page.getByRole('textbox', { name: label })

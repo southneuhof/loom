@@ -1,5 +1,5 @@
 import { markRaw, toRaw } from 'vue'
-import type { BoundFormInput, BoundFormInputResolver, FormDefinition, FormFieldResolver, FormFieldsContext, FormInput, FormSection } from './contracts'
+import type { BoundFormInput, BoundFormInputResolver, FormDefinition, FormFieldEntry, FormFieldsContext, FormInput, FormSection } from './contracts'
 import type { RawSchema, RawSchemaInput, RawSchemaOutput } from '../schemas/contracts'
 import type { ConfiguredFormModel, FormModelOptions, FormPropOptions, FormRenderer } from '../renderers/formContracts'
 import type { Configuration } from '../display/contracts'
@@ -32,7 +32,7 @@ type InvalidOptions<TInput extends object, TValue, TRenderer extends FormRendere
     : TEntry
 
 type FieldArguments<TInput extends object, TFields extends object> = {
-  [K in keyof TInput]?: FormInput<TInput, TInput[K], FormRenderer, any> | FormFieldResolver<TInput, TInput[K], FormRenderer, any>
+  [K in keyof TInput]?: FormFieldEntry<TInput, TInput[K], any>
 } & {
   [K in Exclude<keyof TFields, keyof TInput>]:
     | BoundFormInput<TInput, Extract<Configuration<TFields[K]> extends { renderer: infer R } ? R : FormRenderer, FormRenderer>, any>

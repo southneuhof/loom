@@ -1,394 +1,259 @@
-import { defineComponent, h, ref, type Component } from 'vue'
+import { h, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { FormFields } from '../../../forms/contracts'
+import type { FormFields, FormSubmission } from '../../../forms/contracts'
 import type { DialogFormCloseContext, DialogFormCloseReason } from '../../../forms/props'
 import { defineForm } from '../../../forms/defineForm'
-import ListView from '../../views/ListView.vue'
-import { useResource } from '../../../resources/useResource'
-import { defineResource } from '../../../resources/defineResource'
+import { WriteRefreshError } from '../../../contracts/results'
 import DialogForm from '../DialogForm.vue'
-import Table from '../../core/Table.vue'
 import { toast } from 'vue-sonner'
-import { deferred, flush, mountCore } from '../../core/__tests__/harness'
+import { flush, mountCore } from '../../core/__tests__/harness'
 
 const schema = z.object({ name: z.string() })
 type Input = z.input<typeof schema>
 const fields = { name: { renderer: 'text' } } satisfies FormFields<Input>
 
-interface DialogSlotScope {
-  setOpen?: (value: boolean) => void
-  requestClose?: (reason: DialogFormCloseReason) => Promise<boolean>
-  value?: unknown
-  touched?: boolean
-  field?: unknown
-  setValue?: (value: unknown) => void
-  dirty?: boolean
-  submit?: () => Promise<void>
-  reset?: () => void
-  [key: string]: unknown
-}
+type DialogHandle = { submit(): Promise<void>; postWriteError?: unknown }
+type DialogSlot = { postWriteError?: unknown; field?: { key: string }; submit(): void; requestClose(reason: DialogFormCloseReason): void }
 
-interface DialogMountOptions {
-  definition?: object
-  props?: Record<string, unknown>
-  slots?: Record<string, (scope: DialogSlotScope) => unknown>
-  initialOpen?: boolean
-}
-
-interface DialogEvents {
-  submitted: unknown[]
-  errors: unknown[]
-  openUpdates: boolean[]
-}
-
-function mountDialogForm(options: DialogMountOptions = {}) {
-  const initialOpen = options.initialOpen ?? options.props?.open === true
-  const open = ref(initialOpen)
-  const dialogForm = ref<Record<string, unknown> | null>(null)
-  const events: DialogEvents = {
-    submitted: [],
-    errors: [],
-    openUpdates: [],
-  }
-  const Host = defineComponent({
-    setup(_, { expose }) {
-      expose({ open, dialogForm })
-      return () => {
-        const props: Record<string, unknown> = {
-          ref: dialogForm,
-          schema,
-          fields,
-          submit: async () => 'saved',
-          ...options.definition,
-          ...options.props,
-          onSubmitted: ({ result }: { result: unknown }) => events.submitted.push(result),
-          onError: (error: unknown) => events.errors.push(error),
-        }
-        props.open = open.value
-        props['onUpdate:open'] = (value: boolean) => {
-          events.openUpdates.push(value)
-          open.value = value
-        }
-        return h(DialogForm, props, options.slots)
-      }
+function mount(props: Record<string, unknown> = {}, slots?: Record<string, (scope: DialogSlot) => unknown>) {
+  const open = ref(props.open !== false)
+  const dialog = ref<DialogHandle>()
+  const submissions: FormSubmission<Input, unknown>[] = []
+  const errors: unknown[] = []
+  const openUpdates: boolean[] = []
+  mountCore({
+    render: () => h(DialogForm, {
+      schema, fields, submit: async () => 'saved', ...props,
+      open: open.value, ref: dialog,
+      'onUpdate:open': (value: boolean) => {
+        openUpdates.push(value)
+        open.value = value
+      },
+      onSubmitted: (submission: FormSubmission<Input, unknown>) => submissions.push(submission),
+      onError: (error: unknown) => errors.push(error),
+    }, slots),
+  }, {})
+  return {
+    open, dialog, submissions, errors, openUpdates,
+    get submitted() { return submissions.map(({ result }) => result) },
+    async show(value: boolean) {
+      open.value = value
+      await flush(12)
     },
-  })
-  const view = mountCore(Host, {})
-  return { view, events, setParentOpen: (value: boolean) => { open.value = value } }
+  }
 }
 
-function input(): HTMLInputElement {
-  const element = document.querySelector<HTMLInputElement>('[role="dialog"] input')
-  if (!element) throw new Error('DialogForm did not render its input.')
-  return element
+const visible = () => document.querySelector('[role="dialog"][data-open]')
+const input = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!
+
+function enterName(value: string) {
+  const field = input()
+  field.value = value
+  field.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-function enterName(value: string): void {
-  const element = input()
-  element.value = value
-  element.dispatchEvent(new Event('input', { bubbles: true }))
+function button(label: string) {
+  return [...document.querySelectorAll('button')].find(button =>
+    button.textContent?.trim() === label || button.getAttribute('aria-label') === label,
+  )!
 }
 
-function button(label: string): HTMLButtonElement | undefined {
-  return [...document.querySelectorAll<HTMLButtonElement>('button')].find((entry) =>
-    entry.textContent?.trim() === label || entry.getAttribute('aria-label') === label,
-  )
+async function click(label: string) {
+  button(label).click()
+  await flush()
 }
 
-const mounted: Array<ReturnType<typeof mountDialogForm>['view']> = []
-
-function mount(options: DialogMountOptions = {}) {
-  const result = mountDialogForm(options)
-  mounted.push(result.view)
-  return result
-}
-
-afterEach(() => {
-  for (const view of mounted.splice(0)) view.unmount()
-  document.body.innerHTML = ''
-  vi.restoreAllMocks()
-})
+afterEach(() => vi.restoreAllMocks())
 
 describe('DialogForm', () => {
   it('forwards a confirmed write result and refresh error once before closing', async () => {
-    type RecordRow = { id: string; name: string }
-    const rowSchema = z.object({ id: z.string(), name: z.string() })
-    const draftSchema = z.object({ name: z.string() })
-    let reads = 0
-    const load = vi.fn(async () => {
-      reads += 1
-      if (reads > 1) throw new Error('The collection could not be refreshed.')
-      return { data: [{ id: 'one', name: 'Current' }] }
-    })
     const result = { id: 'two', name: 'Saved' }
-    const submit = vi.fn(async () => result)
-    const definition = defineResource({
-      key: 'dialog-confirmed-completion',
-      identity: (record: RecordRow) => record.id,
-      list: { permission: null, schema: rowSchema, columns: { name: {} }, load },
-      create: {
-        permission: null,
-        schema: draftSchema,
-        fields: { name: { renderer: 'text' } },
-        initialData: { name: 'Saved' },
-        submit,
-      },
-    })
-    const submitted: Array<[unknown, unknown?]> = []
-    const errors: unknown[] = []
-    const openUpdates: boolean[] = []
-    const open = ref(true)
-    const toastWarning = vi.spyOn(toast, 'warning').mockImplementation(() => '')
-    const Host = defineComponent({
-      setup(_, { expose }) {
-        const resource = useResource(definition)
-        const dialog = ref<Record<string, unknown> | null>(null)
-        expose({ submit: () => {
-          const method = dialog.value?.submit
-          if (typeof method !== 'function') throw new Error('DialogForm did not expose submit().')
-          return method()
-        } })
-        return () => h('div', [
-          h(ListView as Component, { resource: definition }),
-          h(DialogForm as Component, {
-            schema: draftSchema, fields: { name: { renderer: 'text' } }, initialData: { name: 'Saved' }, submit: () => resource.save('create', submit),
-            ref: dialog,
-            open: open.value,
-            'onUpdate:open': (value: boolean) => { openUpdates.push(value); open.value = value },
-            onSubmitted: ({ result, refreshError }: { result: unknown; refreshError?: unknown }) => submitted.push([result, refreshError]),
-            onError: (error: unknown) => errors.push(error),
-          }),
-        ])
-      },
-    })
-    const view = mountCore(Host, {})
-    mounted.push(view)
-
-    await vi.waitFor(() => expect(load).toHaveBeenCalledOnce())
-    const submitDialog = view.exposed().submit
-    if (typeof submitDialog !== 'function') throw new Error('The DialogForm submit method was not exposed.')
-    await submitDialog()
-    await vi.waitFor(() => expect(submitted).toHaveLength(1))
+    const failure = new WriteRefreshError('create', 'roles', result, async () => {}, new Error('Refresh failed.'))
+    const submit = vi.fn().mockRejectedValue(failure)
+    vi.spyOn(toast, 'warning').mockImplementation(() => '')
+    const view = mount({ submit, initialData: { name: 'Saved' } })
+    await flush()
+    await view.dialog.value!.submit()
+    await flush()
 
     expect(submit).toHaveBeenCalledOnce()
-    expect(submitted[0]?.[0]).toBe(result)
-    expect(submitted[0]?.[1]).toMatchObject({ writeOutcome: 'confirmed', result })
-    expect(errors).toEqual([])
-    expect(openUpdates).toEqual([false])
-    expect(open.value).toBe(false)
-    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
-    expect(toastWarning).toHaveBeenCalledOnce()
+    expect(view.submissions).toEqual([{ result, values: { name: 'Saved' }, refreshError: failure }])
+    expect(view.errors).toEqual([])
+    expect(view.openUpdates).toEqual([false])
+    expect(visible()).toBeNull()
   })
 
   it('uses the submit override and closes after success', async () => {
     const originalSubmit = vi.fn(async () => 'original')
     const effectiveSubmit = vi.fn(async () => 'effective')
     const definition = defineForm({ schema, fields, submit: originalSubmit })
-    const view = mount({
-      definition,
-      initialOpen: true,
-      props: { submit: effectiveSubmit, initialData: { name: 'Ada' } },
-    })
+    const view = mount({ ...definition, submit: effectiveSubmit, initialData: { name: 'Ada' } })
     await flush()
-
-    button('Submit')?.click()
-    await flush()
-
+    await click('Submit')
     expect(originalSubmit).not.toHaveBeenCalled()
     expect(effectiveSubmit).toHaveBeenCalledOnce()
     expect(effectiveSubmit).toHaveBeenCalledWith({ name: 'Ada' }, expect.objectContaining({ context: {} }))
-    expect(view.events.submitted).toEqual(['effective'])
-    expect(view.view.exposed().open).toBe(false)
-    expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
+    expect(view.submitted).toEqual(['effective'])
+    expect(view.open.value).toBe(false)
+    expect(view.openUpdates).toEqual([false])
+    expect(visible()).toBeNull()
   })
 
   it('guards duplicate close requests while a dirty draft awaits approval', async () => {
-    const decision = deferred<boolean>()
-    const contexts: DialogFormCloseContext[] = []
-    const beforeClose = vi.fn((context: DialogFormCloseContext) => {
-      contexts.push(context)
-      return decision.promise
-    })
-    const view = mount({
-      initialOpen: true,
-      props: { beforeClose },
-    })
+    const decision = Promise.withResolvers<boolean>()
+    const beforeClose = vi.fn<(_: DialogFormCloseContext) => Promise<boolean>>(() => decision.promise)
+    const view = mount({ beforeClose })
     await flush()
     enterName('Ada')
 
-    button('Cancel')?.click()
-    await flush()
-    expect(contexts).toEqual([{ reason: 'cancel', dirty: true, submitting: false, validating: false }])
-    expect(button('Cancel')?.disabled).toBe(true)
-    button('Close')?.click()
-    await flush()
+    await click('Cancel')
+    expect(beforeClose).toHaveBeenCalledExactlyOnceWith({ reason: 'cancel', dirty: true, submitting: false, validating: false })
+    expect(button('Cancel').disabled).toBe(true)
+    await click('Close')
     expect(beforeClose).toHaveBeenCalledOnce()
 
     decision.resolve(true)
     await flush()
-    expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
+    expect(view.openUpdates).toEqual([false])
+    expect(visible()).toBeNull()
   })
 
   it('ignores deferred close approval after reopen and while submitting', async () => {
-    const closeDecisions = [deferred<boolean>(), deferred<boolean>()]
+    const closeDecisions = [Promise.withResolvers<boolean>(), Promise.withResolvers<boolean>()]
     let closeIndex = 0
-    const submitDecision = deferred<string>()
+    const submitDecision = Promise.withResolvers<string>()
     const submit = vi.fn(() => submitDecision.promise)
-    const view = mount({
-      initialOpen: true,
-      props: {
-        submit,
-        beforeClose: () => closeDecisions[closeIndex++]!.promise,
-        initialData: { name: 'Ada' },
-      },
-    })
+    const view = mount({ submit, beforeClose: () => closeDecisions[closeIndex++]!.promise, initialData: { name: 'Ada' } })
     await flush()
 
-    button('Cancel')?.click()
-    await flush()
+    await click('Cancel')
     expect(closeIndex).toBe(1)
-    view.setParentOpen(false)
-    await flush()
-    view.setParentOpen(true)
-    await flush()
+    await view.show(false)
+    await view.show(true)
     closeDecisions[0]!.resolve(true)
     await flush()
 
-    expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull()
-    expect(view.events.openUpdates).toEqual([])
+    expect(visible()).not.toBeNull()
+    expect(view.openUpdates).toEqual([])
 
-    button('Cancel')?.click()
-    await flush()
+    await click('Cancel')
     expect(closeIndex).toBe(2)
-    const dialogForm: unknown = view.view.exposed().dialogForm
-    if (typeof dialogForm !== 'object' || dialogForm === null || !('submit' in dialogForm)) {
-      throw new Error('DialogForm does not expose submit().')
-    }
-    const submitForm = dialogForm.submit
-    if (typeof submitForm !== 'function') throw new Error('DialogForm does not expose submit().')
-    const submitting = submitForm()
+    const submitting = view.dialog.value!.submit()
     await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce())
     closeDecisions[1]!.resolve(true)
     await flush()
 
-    expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull()
-    expect(view.events.openUpdates).toEqual([])
+    expect(visible()).not.toBeNull()
+    expect(view.openUpdates).toEqual([])
 
     submitDecision.resolve('saved')
     await submitting
     await flush()
 
-    expect(view.events.submitted).toEqual(['saved'])
-    expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
+    expect(view.submitted).toEqual(['saved'])
+    expect(view.openUpdates).toEqual([false])
+    expect(visible()).toBeNull()
   })
 
-  it('keeps the dialog open when a close guard returns false', async () => {
-    const contexts: DialogFormCloseContext[] = []
-    const beforeClose = vi.fn(async (context: DialogFormCloseContext) => {
-      contexts.push(context)
-      return false
-    })
-    const view = mount({ initialOpen: true, props: { beforeClose } })
-    await flush()
-
-    button('Close')?.click()
-    await flush()
-
-    expect(contexts).toEqual([{ reason: 'dismiss', dirty: false, submitting: false, validating: false }])
-    expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull()
-    expect(view.events.openUpdates).toEqual([])
-    expect(view.events.errors).toEqual([])
-  })
-
-  it('reports a rejected close guard and accepts a later close request', async () => {
-    const beforeClose = vi.fn<() => Promise<boolean>>()
+  it('keeps the dialog open on false or rejected close approval and accepts a later request', async () => {
+    const beforeClose = vi.fn<(_: DialogFormCloseContext) => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('Close check failed.'))
       .mockResolvedValueOnce(true)
-    const view = mount({ initialOpen: true, props: { beforeClose } })
+    const view = mount({ beforeClose })
     await flush()
 
-    button('Close')?.click()
-    await flush()
-    expect(view.events.errors).toEqual([expect.objectContaining({ message: 'Close check failed.' })])
-    expect(view.events.openUpdates).toEqual([])
+    await click('Close')
+    expect(beforeClose).toHaveBeenCalledExactlyOnceWith({ reason: 'dismiss', dirty: false, submitting: false, validating: false })
+    expect(visible()).not.toBeNull()
+    expect(view.openUpdates).toEqual([])
+    expect(view.errors).toEqual([])
 
-    button('Close')?.click()
-    await flush()
-    expect(view.events.openUpdates).toEqual([false])
+    await click('Close')
+    expect(view.errors).toEqual([expect.objectContaining({ message: 'Close check failed.' })])
+    expect(view.openUpdates).toEqual([])
+
+    await click('Close')
+    expect(view.openUpdates).toEqual([false])
   })
 
-  it('keeps the post-write warning and disables only the default save action', async () => {
+  it.each([false, true])('retains post-write warnings (custom actions=%s)', async custom => {
     const submit = vi.fn(async () => {
       throw Object.assign(new Error('The write may have completed.'), { postWrite: true })
     })
-    const view = mount({ initialOpen: true, props: { submit, initialData: { name: 'Ada' } } })
+    const view = mount({ submit, initialData: { name: 'Ada' } }, custom ? {
+      actions: scope => h('button', { type: 'button', onClick: () => scope.submit() }, scope.postWriteError ? 'Check saved record' : 'Save'),
+    } : undefined)
     await flush()
-
-    button('Submit')?.click()
-    const dialogForm = view.view.exposed().dialogForm as Record<string, unknown> | null
-    const exposedSubmit = dialogForm?.submit
-    if (typeof exposedSubmit !== 'function') throw new Error('DialogForm does not expose submit().')
-    await exposedSubmit()
-    await flush()
-
-    expect(dialogForm?.postWriteError).toMatchObject({ postWrite: true })
-    expect(button('Submit')?.disabled).toBe(true)
-    expect(button('Cancel')?.disabled).toBe(false)
-    expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain('Check the record before starting another save.')
-    expect(view.events.errors).toHaveLength(1)
-  })
-
-  it('passes the post-write error to custom action slots', async () => {
-    const submit = vi.fn(async () => {
-      throw Object.assign(new Error('The write may have completed.'), { postWrite: true })
-    })
-    const actionScopes: DialogSlotScope[] = []
-    const view = mount({
-      initialOpen: true,
-      props: { submit, initialData: { name: 'Ada' } },
-      slots: {
-        actions: (scope) => {
-          actionScopes.push(scope)
-          return h('button', { type: 'button', onClick: () => { void scope.submit?.() } }, 'Save')
-        },
-      },
-    })
-    await flush()
-
-    button('Save')?.click()
-    await vi.waitFor(() => expect(actionScopes.at(-1)?.postWriteError).toMatchObject({ postWrite: true }))
-
+    if (custom) {
+      await click('Save')
+      await vi.waitFor(() => expect(button('Check saved record')).toBeDefined())
+    } else {
+      button('Submit').click()
+      await view.dialog.value!.submit()
+      await flush()
+      expect(button('Submit').disabled).toBe(true)
+      expect(button('Cancel').disabled).toBe(false)
+      expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain('Check the record before starting another save.')
+    }
     expect(submit).toHaveBeenCalledOnce()
+    expect(view.dialog.value!.postWriteError).toMatchObject({ postWrite: true })
+    expect(view.errors).toHaveLength(1)
   })
 
-  it('passes requestClose to a custom action slot and keeps the Form slot scope', async () => {
-    const inputScopes: DialogSlotScope[] = []
-    const view = mount({
-      initialOpen: true,
-      slots: {
-        'input:name': (scope) => {
-          inputScopes.push(scope)
-          return h('span', { 'data-input-slot': '' }, String(scope.value ?? ''))
-        },
-        actions: (scope) => {
-          return h('button', {
-            type: 'button',
-            onClick: () => { void scope.requestClose?.('cancel') },
-          }, 'Custom cancel')
-        },
-      },
+  it('exposes the field and close request to custom slots', async () => {
+    const view = mount({}, {
+      'input:name': scope => h('span', { 'data-field': scope.field?.key }),
+      actions: scope => h('button', { type: 'button', onClick: () => scope.requestClose('cancel') }, 'Custom cancel'),
     })
     await flush()
-
-    expect(inputScopes[0]?.field).toMatchObject({ key: 'name' })
-    button('Custom cancel')?.click()
-    await flush()
-    expect(view.events.openUpdates).toEqual([false])
-    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull()
+    expect(document.querySelector('[data-field="name"]')).not.toBeNull()
+    await click('Custom cancel')
+    expect(view.openUpdates).toEqual([false])
+    expect(visible()).toBeNull()
   })
 
+  it('starts closed and recreates defaults and loaded values on every open', async () => {
+    let defaults = 0
+    let loads = 0
+    const view = mount({
+      open: false,
+      fields: { name: { renderer: 'text', initialValue: () => `default-${++defaults}` } },
+      load: async () => ({ name: `loaded-${++loads}` }),
+    })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    await view.show(true)
+    expect(input().value).toBe('loaded-1')
+    enterName('edited')
+    await view.show(false)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    await view.show(true)
+    expect(input().value).toBe('loaded-2')
+    expect(defaults).toBe(2)
+  })
+
+  it('isolates late saves from a reopened dialog session', async () => {
+    const first = Promise.withResolvers<string>()
+    const second = Promise.withResolvers<string>()
+    const submit = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const view = mount({ submit, initialData: { name: 'Ada' }, submitLabel: 'Save', closeOnSubmitted: false })
+    await flush()
+    await click('Save')
+    expect(submit).toHaveBeenCalledOnce()
+    await view.show(false)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    await view.show(true)
+    await click('Save')
+    expect(submit).toHaveBeenCalledTimes(2)
+    first.resolve('old result')
+    await flush()
+    expect(view.submitted).toEqual([])
+    expect(visible()).not.toBeNull()
+    expect(button('Save').disabled).toBe(true)
+    second.resolve('current result')
+    await flush()
+    expect(view.submitted).toEqual(['current result'])
+    expect(visible()).not.toBeNull()
+  })
 })

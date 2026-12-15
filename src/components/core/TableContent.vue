@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TQuery extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
-import { computed, defineAsyncComponent, getCurrentScope, h, ref, shallowRef, watch, type FunctionalComponent, type PropType } from 'vue'
-import { functionalUpdate, getCoreRowModel, getExpandedRowModel, useVueTable, type Column, type ColumnDef, type ColumnSizingInfoState, type ColumnSizingState, type Header, type Row, type VisibilityState } from '@tanstack/vue-table'
+import { computed, defineAsyncComponent, proxyRefs, ref, shallowRef, watch, type PropType } from 'vue'
+import { functionalUpdate, getCoreRowModel, getExpandedRowModel, useVueTable, type Column, type ColumnDef, type ColumnSizingState, type Header, type Row, type VisibilityState } from '@tanstack/vue-table'
 import type { QueryValues } from '../../query/contracts'
 import type { TreeTableEvents, TreePresentationOptions, TableContentProps, TableFooterRow, TreeRowScope } from './contracts'
 import { createSchemaRuntime, schemaOutputKeys, schemaSortValues } from '../../schemas/schemaRuntime'
@@ -13,7 +13,8 @@ import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import { useTablePreferences } from './useTablePreferences'
 import { createReusableTemplate, useResizeObserver } from '@vueuse/core'
-import { buildTreeTableIndex, useTreeTableState } from './useTreeTableState'
+import { collectionFilters } from '../../query/keys'
+import { useTreeTableState } from './useTreeTableState'
 import { useTreeCollapseFocus } from './useTreeCollapseFocus'
 import TableFooterRows from './TableFooterRows.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
@@ -36,37 +37,18 @@ const emit = defineEmits<TreeTableEvents<TRecord>>()
 const slots = defineSlots<{ [name: string]: unknown }>()
 
 const formatters = useDisplayFormatters()
-const treeIndex = computed(() => props.tree && buildTreeTableIndex(props.records, props.tree.rowKey, props.tree.children))
-const state = useTreeTableState({
-  get defaultExpandedKeys() { return props.tree?.defaultExpandedKeys },
-  get expandedKeys() { return props.tree?.expandedKeys },
-}, () => treeIndex.value?.branchKeys ?? [])
-const hierarchy = computed(() => {
-  const index = treeIndex.value
-  if (!index || !props.tree) return
-  return { children: index.childrenFor, keyFor: index.keyFor, parentKeys: index.parentKeys, treeColumn: props.tree.treeColumn, expandedKeys: state.expandedKeys.value }
-})
-function updateExpandedKeys(keys: readonly string[]) {
-  if (props.tree) emit('update:expandedKeys', state.setExpandedKeys(keys))
-}
-defineExpose({
-  expandAll: () => updateExpandedKeys([...state.expandedKeys.value, ...treeIndex.value?.branchKeys ?? []]),
-  collapseAll: () => updateExpandedKeys([]),
-  reveal: (keys: readonly string[]) => updateExpandedKeys([...state.expandedKeys.value, ...keys.flatMap(key => treeIndex.value?.ancestorsFor(key) ?? [])]),
-})
+const { hierarchy, updateExpandedKeys, commands } = useTreeTableState(props, keys => emit('update:expandedKeys', keys))
+defineExpose(commands)
 
 const uiDefaults = useFrameworkUiDefaults()
 type RowBindings = { row: Row<TRecord>; index: number; tree?: TreeRowScope<TRecord>['tree'] }
-const [DefineRow, ReuseRow] = createReusableTemplate<RowBindings>({
+const [DefineRow, RenderRow] = createReusableTemplate<RowBindings>({
   props: {
     row: Object as PropType<Row<TRecord>>,
     index: Number,
     tree: Object as PropType<RowBindings['tree']>,
   },
 })
-const RenderRow: FunctionalComponent<RowBindings> = (props, { attrs }) => h(ReuseRow, { ...attrs, ...props })
-RenderRow.props = ['row', 'index', 'tree']
-RenderRow.inheritAttrs = false
 const tableContext = computed(() => (props.context ?? {}) as TContext)
 const activeQuery = computed(() => props.query as unknown as QueryValues)
 
@@ -87,19 +69,8 @@ const columnVisibility = computed<VisibilityState>(() => {
   return Object.fromEntries(fieldKeys.value.map((key) => [key, visible.has(key)]))
 })
 
-const scope = getCurrentScope()
 const resizeDraft = shallowRef<ColumnSizingState>()
 const columnSizing = computed(() => resizeDraft.value ?? props.columnSizing ?? preferences.sizes.value)
-const columnSizingInfo = shallowRef<ColumnSizingInfoState>({
-  startOffset: null, startSize: null, deltaOffset: null, deltaPercentage: null,
-  isResizingColumn: false, columnSizingStart: [],
-})
-const effectiveQuery = computed<QueryValues>(() => {
-  if (!props.reorderable) return activeQuery.value
-  const { page: _page, pageSize: _pageSize, sort: _sort, order: _order, ...filters } = activeQuery.value
-  return filters
-})
-
 const orderedRows = shallowRef<TRecord[]>([])
 watch(() => props.records, records => { orderedRows.value = [...records] }, { immediate: true })
 const tableData = computed(() => props.reorderable ? orderedRows.value : props.records)
@@ -125,7 +96,6 @@ const columns = computed<(ColumnDef<TRecord> & { meta: ColumnMeta })[]>(() =>
     header: field.label,
     meta: { field },
     accessorFn: (record) => readDisplayValue(record, displayFieldForRecord(record, field, tableContext.value)),
-    enableHiding: field.key !== hierarchy.value?.treeColumn,
     minSize: props.minColumnWidth,
     enableSorting: field.sortable === true && !props.reorderable,
     sortDescFirst: false,
@@ -166,25 +136,18 @@ watch([orderedRows, () => props.reorderable], ([rows, reorderable]) => {
 
 function reorder(event: { oldIndex?: number; newIndex?: number }) {
   if (event.oldIndex == null || event.newIndex == null || event.oldIndex === event.newIndex) return
-  emit('row-reorder', { rows: [...orderedRows.value], oldIndex: event.oldIndex, newIndex: event.newIndex, moved: orderedRows.value[event.newIndex], query: effectiveQuery.value })
+  emit('row-reorder', { rows: [...orderedRows.value], oldIndex: event.oldIndex, newIndex: event.newIndex, moved: orderedRows.value[event.newIndex], query: collectionFilters(activeQuery.value) })
 }
 
 const expanded = computed(() => Object.fromEntries((hierarchy.value?.expandedKeys ?? []).map((key) => [key, true])))
 const table = useVueTable<TRecord>({
   get data() { return tableData.value },
   get columns() { return columns.value },
-  state: {
-    get sorting() { return sorting.value },
-    get pagination() { return pagination.value },
-    get expanded() { return expanded.value },
-    get columnVisibility() { return columnVisibility.value },
-    get columnSizing() { return columnSizing.value },
-    get columnSizingInfo() { return columnSizingInfo.value },
-  },
+  state: proxyRefs({ sorting, pagination, expanded, columnVisibility, columnSizing }),
   get pageCount() { return totalPage.value ?? -1 },
   getCoreRowModel: getCoreRowModel(),
   getExpandedRowModel: getExpandedRowModel(),
-  getSubRows: (record) => (hierarchy.value ? [...hierarchy.value.children(record)] : undefined),
+  getSubRows: (record) => (hierarchy.value ? [...hierarchy.value.childrenFor(record)] : undefined),
   autoResetExpanded: false,
   manualSorting: true,
   get manualPagination() { return !props.reorderable },
@@ -195,17 +158,6 @@ const table = useVueTable<TRecord>({
   columnResizeMode: 'onChange',
   onColumnSizingChange: updater => {
     resizeDraft.value = normalizeColumnSizing(functionalUpdate(updater, columnSizing.value))
-  },
-  onColumnSizingInfoChange: updater => {
-    const previous = columnSizingInfo.value
-    const next = functionalUpdate(updater, previous)
-    columnSizingInfo.value = next
-    if (!previous.isResizingColumn || next.isResizingColumn !== false) return
-    const draft = resizeDraft.value
-    resizeDraft.value = undefined
-    if (!draft || !scope?.active) return
-    if (props.columnSizing === undefined) preferences.setSizes(draft)
-    emit('update:columnSizing', { ...draft })
   },
   onSortingChange: (updater) => {
     const [sort] = functionalUpdate(updater, sorting.value)
@@ -223,6 +175,15 @@ const table = useVueTable<TRecord>({
     updateExpandedKeys(next === true ? [] : Object.keys(next).filter((key) => next[key]))
   },
 })
+
+watch(() => table.getState().columnSizingInfo.isResizingColumn, (resizing, previous) => {
+  if (resizing !== false || !previous) return
+  const draft = resizeDraft.value
+  resizeDraft.value = undefined
+  if (!draft) return
+  if (props.columnSizing === undefined) preferences.setSizes(draft)
+  emit('update:columnSizing', { ...draft })
+}, { flush: 'sync' })
 
 type RecordEntry = RowBindings & { kind: 'record'; key: string }
 type FooterEntry = { kind: 'footer'; key: string; row: Row<TRecord>; rows: readonly TableFooterRow[] }
@@ -247,18 +208,18 @@ const bodyEntries = computed(() => {
 const registerTreeRow = useTreeCollapseFocus(() => hierarchy.value)
 const scrollContainer = ref<HTMLElement>()
 const tableElement = ref<HTMLTableElement>()
-const actionHeaders = ref<HTMLTableCellElement[]>([])
+const actionHeader = ref<HTMLTableCellElement>()
 const pinActions = ref(true)
 const canScrollLeft = ref(false)
 const canScrollRight = ref(false)
 function updateScrollOverflow() {
   const element = scrollContainer.value
-  const actions = actionHeaders.value[0]
+  const actions = actionHeader.value
   pinActions.value = !element || !actions || actions.offsetWidth <= element.clientWidth / 2
   canScrollLeft.value = !!element && element.scrollLeft > 1
   canScrollRight.value = !!element && element.scrollWidth - element.clientWidth - element.scrollLeft > 1
 }
-useResizeObserver(() => [scrollContainer.value, tableElement.value, ...actionHeaders.value], updateScrollOverflow)
+useResizeObserver(() => [scrollContainer.value, tableElement.value, actionHeader.value], updateScrollOverflow)
 const visibleColumns = computed(() => table.getVisibleLeafColumns())
 const footer = () => ({
   columns: visibleColumns.value.map(columnField), prefix: !!slots['row-prefix'], actions: !!slots['row-actions'],
@@ -271,7 +232,7 @@ function columnField(column: Column<TRecord>) {
 }
 
 function startResize(event: MouseEvent | TouchEvent, header: Header<TRecord, unknown>) {
-  if (columnSizingInfo.value.isResizingColumn) return
+  if (table.getState().columnSizingInfo.isResizingColumn) return
   if ('button' in event ? event.button !== 0 : event.touches.length !== 1) return
   const handle = event.currentTarget
   if (!(handle instanceof HTMLElement)) return
@@ -360,9 +321,9 @@ function resolvedCells(row: Row<TRecord>) {
             <col v-if="$slots['row-actions']" style="width: 1%" />
           </colgroup>
           <thead class="bg-surface-container-high text-on-surface-variant">
-            <tr v-for="group in table.getHeaderGroups()" :key="group.id">
+            <tr>
               <th v-if="$slots['row-prefix']" scope="col" class="w-px whitespace-nowrap border-b border-outline-variant bg-surface-container-high px-3 py-2" style="width: 1%" />
-              <th v-for="header in group.headers" :key="header.id"
+              <th v-for="header in table.getFlatHeaders()" :key="header.id"
                 scope="col" :style="{ textAlign: columnField(header.column).align }"
                 :class="columnField(header.column).headerClass" class="relative whitespace-nowrap text-start border-b border-outline-variant px-4 py-2 text-xs font-semibold">
                 <component :is="header.column.getCanSort() ? 'button' : 'span'"
@@ -376,7 +337,7 @@ function resolvedCells(row: Row<TRecord>) {
                   @touchstart.prevent="startResize($event, header)" />
               </th>
               <th v-if="$slots['row-actions']" scope="col"
-                ref="actionHeaders" :class="{ 'sticky right-0 z-10': pinActions }"
+                ref="actionHeader" :class="{ 'sticky right-0 z-10': pinActions }"
                 class="w-px whitespace-nowrap border-b border-outline-variant bg-surface-container-high px-4 py-2 text-right text-xs font-semibold" />
             </tr>
           </thead>

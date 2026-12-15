@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { TreeTableProps, TableSlots, TreeTableEvents, TreeRowScope } from './contracts'
 import type { ResolvedDisplayField } from '../../display/resolveDisplay'
-import { collectionContent, useCollection } from './useCollection'
+import { collectionContent, collectionSlot, useCollection } from './useCollection'
 import TableContent from './TableContent.vue'
 
 const props = defineProps<TreeTableProps<TRecord, TQuery, TContext>>()
@@ -13,7 +13,7 @@ const collection = useCollection<TRecord, TQuery>(() => props, {
 })
 const content = computed(() => {
   const { rowKey, children, treeColumn, expandedKeys, defaultExpandedKeys, subtreeFooterRows, ...table } = props
-  return { ...collectionContent(table, collection), pagination: props.pagination ?? false,
+  return { ...collectionContent(table, collectionSlot(collection)), pagination: props.pagination ?? false,
     tree: { rowKey, children, treeColumn, expandedKeys, defaultExpandedKeys, subtreeFooterRows } }
 })
 const contentRef = ref<{ expandAll: () => void; collapseAll: () => void; reveal: (keys: readonly string[]) => void }>()
@@ -36,7 +36,6 @@ defineExpose({
     v-bind="content"
     @update:expanded-keys="emit('update:expandedKeys', $event)"
     @update:query="collection.updateQuery"
-    @update:visible-columns="emit('update:visibleColumns', $event)"
     @update:column-sizing="emit('update:columnSizing', $event)"
     @row-click="(record, index) => emit('row-click', record, index)"
     @row-reorder="emit('row-reorder', $event)"

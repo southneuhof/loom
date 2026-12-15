@@ -3,9 +3,13 @@ export interface SourceGuard<TRecord extends object, TLoadContext> {
   record(record: TRecord): void
 }
 
-export function composeSourceGuards<TRecord extends object, TLoadContext>(...guards: readonly SourceGuard<TRecord, TLoadContext>[]): SourceGuard<TRecord, TLoadContext> {
+export function composeSourceGuards<TRecord extends object, TLoadContext>(
+  source?: SourceGuard<TRecord, TLoadContext>,
+  extra?: SourceGuard<TRecord, TLoadContext>,
+): SourceGuard<TRecord, TLoadContext> | undefined {
+  if (!source || !extra) return source ?? extra
   return {
-    beforeLoad(context) { for (const guard of guards) guard.beforeLoad(context) },
-    record(record) { for (const guard of guards) guard.record(record) },
+    beforeLoad(context) { source.beforeLoad(context); extra.beforeLoad(context) },
+    record(record) { source.record(record); extra.record(record) },
   }
 }

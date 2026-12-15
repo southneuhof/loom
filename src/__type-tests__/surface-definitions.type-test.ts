@@ -34,11 +34,9 @@ type Equal<TLeft, TRight> =
   (<T>() => T extends TLeft ? 1 : 2) extends <T>() => T extends TRight ? 1 : 2 ? ((<T>() => T extends TRight ? 1 : 2) extends <T>() => T extends TLeft ? 1 : 2 ? true : false) : false
 type IsAssignable<TValue, TTarget> = [TValue] extends [TTarget] ? true : false
 type DraftMatchesEditableShape = Assert<Equal<FormDraft<{ name: string; age: number }>, { name?: string | null; age?: number | null }>>
-const draftShape: DraftMatchesEditableShape = true
 type DraftSnapshotsAreDeeplyReadonly = Assert<
   Equal<FormDraftSnapshot<{ profile: { date: Date; tags: string[] } }>, { readonly profile?: { readonly date: Date; readonly tags: readonly string[] } | null }>
 >
-const readonlyDraftShape: DraftSnapshotsAreDeeplyReadonly = true
 type FormArgument<TSchema extends RawSchema<object, object>, TFields extends object> = Parameters<typeof defineForm<TSchema, TFields>>[0]
 type TableArgument<TSchema extends RawSchema<object, object>, TColumns extends Record<string, TableColumn<RawSchemaOutput<TSchema>>>> = Parameters<typeof defineTable<TSchema, TColumns>>[0]
 type DetailArgument<TSchema extends RawSchema<object, object>, TFields extends Record<string, DetailField<RawSchemaOutput<TSchema>>>> = Parameters<typeof defineDetail<TSchema, TFields>>[0]
@@ -79,7 +77,6 @@ const resolverForm = defineForm({
       const note: string | undefined = draft.note ?? undefined
       // @ts-expect-error A field resolver reads the schema's input type.
       const invalidDraft: number = draft.note
-      void [note, invalidDraft]
       return { renderer: 'text', props: { placeholder: draft.name ?? '', maxlength: draft.note?.length ?? 1 } }
     },
     value: ({ draft }) => draft.note
@@ -120,7 +117,6 @@ const nestedLookupProps: FormRendererProps<'lookup', WorkspaceContext> = {
       name: ({ context }) => {
         // @ts-expect-error The framework-inferred workspaceId remains a string.
         const numericWorkspaceId: number = context.workspaceId
-        void numericWorkspaceId
         return { read: () => `${context.workspaceId.toUpperCase()}:${context.scale.toFixed(0)}` }
       },
     },
@@ -169,7 +165,6 @@ const resolvedDetail = defineDetail({
     name: ({ record }) => {
       // @ts-expect-error Detail resolvers receive the schema output record.
       const invalidRecord: string = record.amount
-      void invalidRecord
       return { read: () => record.name }
     },
   },
@@ -180,7 +175,6 @@ const cellTable = defineTable({
     name: { cell: ({ record }) => {
       // @ts-expect-error Cell resolvers receive the schema output record.
       const invalidRecord: string = record.amount
-      void invalidRecord
       return { read: () => record.name, format: 'uppercase' }
     } },
   },
@@ -300,7 +294,6 @@ type RemovedBehaviorIsRejected = Assert<
     fields: typeof removedBehaviorFields
   }, FormArgument<typeof inferredTextSchema, typeof removedBehaviorFields>>, false>
 >
-const removedBehaviorIsRejected: RemovedBehaviorIsRejected = true
 type InferredRendererPropsAreRejected = Assert<
   Equal<IsAssignable<{ schema: typeof inferredTextSchema; fields: typeof wrongInferredFields }, FormArgument<typeof inferredTextSchema, typeof wrongInferredFields>>, false>
 >
@@ -327,8 +320,7 @@ type DetailRejectsTableMembers = Assert<
   Equal<IsAssignable<{ schema: typeof schemaUser; fields: { name: typeof tableOnlyField } }, DetailArgument<typeof schemaUser, { name: typeof tableOnlyField }>>, false>
 >
 
-const tableOnlyInput = { label: 'Name', sortable: true } as const
-const tableOnlyFormFields = { name: tableOnlyInput }
+const tableOnlyFormFields = { name: tableOnlyField }
 type FormRejectsDisplayMembers = Assert<
   Equal<IsAssignable<{ schema: typeof inferredTextSchema; fields: typeof tableOnlyFormFields }, FormArgument<typeof inferredTextSchema, typeof tableOnlyFormFields>>, false>
 >
@@ -390,50 +382,8 @@ type MixedEntryArgumentRejectsInvalidBranch = Assert<Equal<IsAssignable<{ schema
 // @ts-expect-error A valid field branch cannot hide invalid renderer props.
 defineForm({ schema: inferredTextSchema, fields: mixedTextFields })
 
-const validTextPresentation = { renderer: 'text', props: { placeholder: 'Name' } } as const
-const invalidTextPresentation = { renderer: 'text', props: { options: [{ value: 'ada', label: 'Ada' }] } } as const
-const mixedTextPresentation = Math.random() > 0.5 ? validTextPresentation : invalidTextPresentation
-
 defineForm({
-  schema: z4.object({ name: z4.string() }),
+  schema: inferredTextSchema,
   // @ts-expect-error A valid resolver result cannot hide invalid renderer props.
-  fields: { name: () => mixedTextPresentation },
+  fields: { name: () => mixedTextEntry },
 })
-
-void [
-  input3,
-  submitted3,
-  submitted4,
-  goodSpreadForm,
-  contextualFieldEntries,
-  contextAwareLookupFields,
-  goodSpreadTable,
-  goodSpreadDetail,
-  resolvedDetail,
-  resolvedDetailValue,
-  cellTable,
-  staticCellValue,
-  resolvedCellTable,
-  resolverCellValue,
-  syntheticCellTable,
-  syntheticCellValue,
-  contextualCellTable,
-  branchedCellTable,
-  readRoleNames,
-  nullableDraft,
-  draftShape,
-  stringValueTable,
-  nullableValueTable,
-  optionalValueDetail,
-  neverValueDetail,
-  nullableTextForm,
-  optionalNumberForm,
-  stringNumberForm,
-  numberValueTable,
-  unknownValueDetail,
-  mixedValueTable,
-  mixedValueDetail,
-  mixedTextEntry,
-  mixedTextPresentation,
-  removedBehaviorIsRejected,
-]

@@ -63,7 +63,7 @@ function inputSlotProps<TKey extends TKeys>(field: RuntimeField<TInput, TKey>, c
     error: session.issueFor(field.key),
     controlBindings,
     touched: session.touchedField(field.key),
-    disabled: fieldBindings(field).disabled,
+    disabled: controlBindings.disabled,
     validating: session.validatingField(field.key),
     formValidating: session.validating.value,
   }

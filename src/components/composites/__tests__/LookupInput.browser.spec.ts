@@ -1,116 +1,37 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
-import { z } from 'zod/v4'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import LookupInput from '../form-inputs/LookupInput.vue'
-import type { CollectionLoadContext, CollectionResult, Load, RecordLoadContext } from '../../../contracts'
-import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query/client'
+import { describe, expect, it, vi } from 'vitest'
+import type { RecordLoadContext } from '../../../contracts'
 import { defineTable } from '../../../tables/defineTable'
 import type { TableColumnContext } from '../../../tables/contracts'
+import { frame } from '../../inputs/__tests__/harness'
+import { mountLookup, optionSchema, options, type Option } from './lookupHarness'
 
-const apps: App[] = []
+const loadOptions = () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } })
 
-const optionSchema = z.object({ id: z.string(), name: z.string() })
-type Option = z.output<typeof optionSchema>
-const table = defineTable({ schema: optionSchema, columns: { name: {} } })
-const options: Option[] = [{ id: 'one', name: 'Option one' }, { id: 'two', name: 'Option two' }]
-
-async function frame(times = 4) {
-  for (let attempt = 0; attempt < times; attempt += 1) {
-    await Promise.resolve()
-    await nextTick()
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    await nextTick()
-  }
+function rowNamed(view: ReturnType<typeof mountLookup>, name: string) {
+  return [...view.dialog()!.querySelectorAll<HTMLElement>('tbody tr')].find((row) => row.textContent?.includes(name))!
 }
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise })
-  return { promise, resolve }
-}
-
-function mountLookup(mountOptions: {
-  model?: unknown
-  disabled?: boolean
-  multi?: boolean
-  data?: readonly Option[]
-  loadDetail?: (context: RecordLoadContext) => Promise<unknown>
-  load?: Load<CollectionLoadContext, CollectionResult<Option>>
-}) {
-  const model = ref(mountOptions.model ?? null)
-  const props = ref<Record<string, unknown>>({
-    ...(mountOptions.load ? { load: mountOptions.load } : { data: mountOptions.data ?? options }),
-    pick: 'id',
-    view: 'name',
-    disabled: mountOptions.disabled,
-    multi: mountOptions.multi,
-    loadDetail: mountOptions.loadDetail,
-    searchParameters: {},
-  })
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp(defineComponent({
-    setup: () => () => h(LookupInput, {
-      table,
-      ...props.value,
-      modelValue: model.value,
-      'onUpdate:modelValue': (value: unknown) => { model.value = value },
-    }),
-  }))
-  app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] }))
-  app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-  app.mount(host)
-  apps.push(app)
-  return {
-    host,
-    model,
-    setModel(value: unknown) { model.value = value },
-    setProps(value: Record<string, unknown>) { props.value = { ...props.value, ...value } },
-  }
-}
-
-function trigger(host: HTMLElement) {
-  return host.querySelector<HTMLElement>('[data-slot="lookup-trigger"]')!
-}
-
-function dialog() {
-  return document.body.querySelector<HTMLElement>('[role="dialog"]')!
-}
-
-function rowNamed(name: string) {
-  return [...dialog().querySelectorAll<HTMLElement>('tbody tr')].find((row) => row.textContent?.includes(name))!
-}
-
-function saveButton() {
-  return [...dialog().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Save'))!
-}
-
-afterEach(() => {
-  apps.splice(0).forEach((app) => app.unmount())
-  document.body.innerHTML = ''
-})
 
 describe('LookupInput real dialog', () => {
   it('selects a named record through the dialog and commits its scalar ID', async () => {
-    const view = mountLookup({})
+    const loadDetail = vi.fn(async () => options[0])
+    const view = mountLookup({ loadDetail })
     await frame()
-    expect(trigger(view.host).textContent).toBe('Select')
+    expect(view.display()).toBe('Select')
 
-    trigger(view.host).click()
+    view.open()
     await frame()
-    expect(dialog().querySelector('table')).not.toBeNull()
-    expect(dialog().textContent).toContain('Select record')
-    expect(dialog().textContent).toContain('Choose a record from the list to fill this field.')
+    expect(view.dialog()!.querySelector('table')).not.toBeNull()
+    expect(view.dialog()!.textContent).toContain('Select record')
+    expect(view.dialog()!.textContent).toContain('Choose a record from the list to fill this field.')
 
-    rowNamed('Option two').click()
+    rowNamed(view, 'Option two').click()
     await frame()
-    saveButton().click()
+    view.save().click()
     await frame()
 
     expect(view.model.value).toBe('two')
-    expect(trigger(view.host).textContent).toContain('Option two')
+    expect(view.display()).toContain('Option two')
+    expect(loadDetail).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
   })
 
@@ -125,31 +46,11 @@ describe('LookupInput real dialog', () => {
       }),
       context: { workspaceId: 'Table local' },
     }
-    const model = ref<string | null>(null)
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp(defineComponent({
-      setup: () => () => h(LookupInput, {
-        table: contextualTable,
-        data: options,
-        context: { workspaceId: 'Input outer' },
-        pick: 'id',
-        view: 'name',
-        modelValue: model.value,
-        'onUpdate:modelValue': (value: string | null) => { model.value = value },
-      }),
-    }))
-    app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] }))
-    app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-    app.mount(host)
-    apps.push(app)
+    const view = mountLookup({ table: contextualTable, context: { workspaceId: 'Input outer' }, open: true })
     await frame()
 
-    trigger(host).click()
-    await frame()
-
-    expect(dialog().textContent).toContain('Table local')
-    expect(dialog().textContent).not.toContain('Input outer')
+    expect(view.dialog()!.textContent).toContain('Table local')
+    expect(view.dialog()!.textContent).not.toContain('Input outer')
   })
 
   it('does not open or change the model while disabled', async () => {
@@ -158,7 +59,7 @@ describe('LookupInput real dialog', () => {
 
     expect(view.host.textContent).toContain('Option one')
     expect(view.host.querySelector('[aria-label="Remove selected record"]')).toBeNull()
-    trigger(view.host).click()
+    view.open()
     await frame()
 
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
@@ -174,37 +75,40 @@ describe('LookupInput real dialog', () => {
     })
     await frame()
 
-    trigger(view.host).click()
+    view.open()
     await frame()
 
-    expect(dialog().textContent).toContain('1 / 3')
-    expect(dialog().textContent).toContain('Showing data 1–2 out of 11')
+    expect(view.dialog()!.textContent).toContain('1 / 3')
+    expect(view.dialog()!.textContent).toContain('Showing data 1–2 out of 11')
   })
 
-  it('keeps a new staged row when committed detail hydration finishes later', async () => {
-    const detail = deferred<Option>()
+  it.each([
+    ['Option one', null, 'Select'],
+    ['Option two', 'two', 'Option two'],
+  ] as const)('preserves the choice of %s when committed detail hydration finishes later', async (row, model, display) => {
+    const detail = Promise.withResolvers<Option>()
     const view = mountLookup({
       model: 'one',
       loadDetail: () => detail.promise,
     })
     await frame()
 
-    trigger(view.host).click()
+    view.open()
     await frame()
-    rowNamed('Option two').click()
+    rowNamed(view, row).click()
     await frame()
     detail.resolve(options[0]!)
     await frame()
-    saveButton().click()
+    view.save().click()
     await frame()
 
-    expect(view.model.value).toBe('two')
-    expect(trigger(view.host).textContent).toContain('Option two')
+    expect(view.model.value).toBe(model)
+    expect(view.display()).toBe(display)
   })
 
   it('aborts canceled staging and hydrates the committed value after reopening', async () => {
-    const firstDetail = deferred<Option>()
-    const secondDetail = deferred<Option>()
+    const firstDetail = Promise.withResolvers<Option>()
+    const secondDetail = Promise.withResolvers<Option>()
     const signals: AbortSignal[] = []
     const loadDetail = ({ signal }: { signal: AbortSignal }) => {
       signals.push(signal)
@@ -213,32 +117,32 @@ describe('LookupInput real dialog', () => {
     const view = mountLookup({ model: 'one', loadDetail })
     await frame()
 
-    trigger(view.host).click()
+    view.open()
     await frame()
-    rowNamed('Option two').click()
+    rowNamed(view, 'Option two').click()
     await frame()
-    const close = [...dialog().querySelectorAll<HTMLButtonElement>('button')]
+    const close = [...view.dialog()!.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.getAttribute('aria-label') === 'Close')
     if (!close) throw new Error('Lookup dialog did not render its close action.')
     close.click()
     await frame()
     expect(signals[0]?.aborted).toBe(true)
 
-    trigger(view.host).click()
+    view.open()
     await frame()
     expect(signals).toHaveLength(2)
     secondDetail.resolve(options[0]!)
     await frame()
-    expect(trigger(view.host).textContent).toContain('Option one')
-    saveButton().click()
+    expect(view.display()).toContain('Option one')
+    view.save().click()
     await frame()
 
     expect(view.model.value).toBe('one')
   })
 
   it('keeps a parent replacement when older detail and staged work resolve', async () => {
-    const firstDetail = deferred<Option>()
-    const secondDetail = deferred<Option>()
+    const firstDetail = Promise.withResolvers<Option>()
+    const secondDetail = Promise.withResolvers<Option>()
     const loadDetail = vi.fn(({ id }: { id: unknown }) => id === 'one' ? firstDetail.promise : secondDetail.promise)
     const view = mountLookup({
       model: 'one',
@@ -247,20 +151,20 @@ describe('LookupInput real dialog', () => {
     })
     await frame()
 
-    trigger(view.host).click()
+    view.open()
     await frame()
-    rowNamed('Option three').click()
+    rowNamed(view, 'Option three').click()
     await frame()
     view.model.value = 'two'
     await frame()
     firstDetail.resolve(options[0]!)
     secondDetail.resolve(options[1]!)
     await frame()
-    saveButton().click()
+    view.save().click()
     await frame()
 
     expect(view.model.value).toBe('two')
-    expect(trigger(view.host).textContent).toContain('Option two')
+    expect(view.display()).toContain('Option two')
     expect(loadDetail.mock.calls.map(([context]) => context.id)).toEqual(['one', 'two'])
   })
 
@@ -268,11 +172,11 @@ describe('LookupInput real dialog', () => {
     const loadDetail = vi.fn(async ({ id }: { id: unknown }) => options.find((item) => item.id === id))
     const view = mountLookup({
       model: 'one',
-      load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
+      load: loadOptions,
       loadDetail,
     })
     await frame()
-    expect(trigger(view.host).textContent).toContain('Option one')
+    expect(view.display()).toContain('Option one')
 
     view.setProps({ searchParameters: { divisionId: 'south' } })
     await frame()
@@ -282,26 +186,21 @@ describe('LookupInput real dialog', () => {
     expect(view.model.value).toBe('one')
   })
 
-  it('clears a remote scalar when new-context detail is missing or mismatched', async () => {
-    const missing = mountLookup({
+  it.each([
+    ['missing', undefined],
+    ['mismatched', options[1]],
+  ])('clears a remote scalar when new-context detail is %s', async (_, detail) => {
+    const view = mountLookup({
       model: 'one',
-      load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
-      loadDetail: async ({ searchParameters }) => searchParameters?.divisionId ? undefined : options[0],
+      load: loadOptions,
+      loadDetail: async ({ searchParameters }) => searchParameters?.divisionId ? detail : options[0],
     })
     await frame()
-    missing.setProps({ searchParameters: { divisionId: 'south' } })
-    await frame()
-    expect(missing.model.value).toBeNull()
+    expect(view.display()).toBe('Option one')
 
-    const mismatched = mountLookup({
-      model: 'one',
-      load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
-      loadDetail: async ({ searchParameters }) => searchParameters?.divisionId ? options[1] : options[0],
-    })
+    view.setProps({ searchParameters: { divisionId: 'south' } })
     await frame()
-    mismatched.setProps({ searchParameters: { divisionId: 'south' } })
-    await frame()
-    expect(mismatched.model.value).toBeNull()
+    expect(view.model.value).toBeNull()
   })
 
   it('preserves a scalar when new-context detail fails and exposes the error', async () => {
@@ -311,39 +210,30 @@ describe('LookupInput real dialog', () => {
     }
     const view = mountLookup({
       model: 'one',
-      load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
+      load: loadOptions,
       loadDetail,
     })
     await frame()
 
     view.setProps({ searchParameters: { divisionId: 'south' } })
     await frame()
-    trigger(view.host).click()
+    view.open()
     await frame()
 
     expect(view.model.value).toBe('one')
-    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('Detail unavailable')
+    expect(view.dialog()!.querySelector('[role="alert"]')?.textContent).toContain('Detail unavailable')
   })
 
-  it('clears remote selections without detail and clears remote multi selections on context changes', async () => {
-    const single = mountLookup({
-      model: 'one',
-      load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
-    })
+  it.each([
+    { multi: false, model: 'one', cleared: null },
+    { multi: true, model: [options[0]], cleared: [], loadDetail: async () => options[0] },
+  ])('clears a stale remote selection with multi set to $multi', async ({ cleared, ...props }) => {
+    const view = mountLookup({ ...props, load: loadOptions })
     await frame()
-    single.setProps({ searchParameters: { divisionId: 'south' } })
-    await frame()
-    expect(single.model.value).toBeNull()
 
-    const multi = mountLookup({
-      model: [options[0]],
-      multi: true,
-      load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
-    })
+    view.setProps({ searchParameters: { divisionId: 'south' } })
     await frame()
-    multi.setProps({ searchParameters: { divisionId: 'south' } })
-    await frame()
-    expect(multi.model.value).toEqual([])
+    expect(view.model.value).toEqual(cleared)
   })
 
   it('prunes static multi values by identity and retains the selected record', async () => {
@@ -384,7 +274,7 @@ describe('LookupInput real dialog', () => {
     await frame()
 
     view.setProps({ searchParameters: { divisionId: 'south' } })
-    view.setModel('two')
+    view.model.value = 'two'
     await frame()
 
     expect(view.model.value).toBe('two')
@@ -393,14 +283,14 @@ describe('LookupInput real dialog', () => {
   it('does not invalidate committed values for internal dialog search changes', async () => {
     const view = mountLookup({
       model: 'one',
-      load: async () => ({ data: options, meta: { total: 2, page: 1, pageSize: 5 } }),
+      load: loadOptions,
       loadDetail: async ({ id }) => options.find((item) => item.id === id),
     })
     await frame()
 
-    trigger(view.host).click()
+    view.open()
     await frame()
-    const search = dialog().querySelector<HTMLInputElement>('input[placeholder="Search..."]')!
+    const search = view.dialog()!.querySelector<HTMLInputElement>('input[placeholder="Search..."]')!
     search.value = 'two'
     search.dispatchEvent(new Event('input', { bubbles: true }))
     await frame()
@@ -418,9 +308,9 @@ describe('LookupInput real dialog', () => {
 
     expect(load).not.toHaveBeenCalled()
     expect(view.model.value).toBeNull()
-    trigger(view.host).click()
+    view.open()
     await frame()
-    expect(rowNamed('Option two')).toBeDefined()
+    expect(rowNamed(view, 'Option two')).toBeDefined()
     expect(load).toHaveBeenCalledOnce()
   })
 })

@@ -1,37 +1,25 @@
 <script setup lang="ts">
 import { computed, watch, type PropType } from 'vue'
-import type { OptionReadSource } from './useOptionSource'
-import type { OptionLoad } from '../../contracts/load'
-import type { QueryNamespace } from '../../query/contracts'
 import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 import LoadingState from '../base/LoadingState.vue'
-import { commonProps } from './commonprops'
+import { commonProps, type TouchValidationEvents } from './commonprops'
 import BaseInput from './BaseInput.vue'
-import { useFieldAttrs } from './useFieldAttrs'
-import { sameOptionSourceContext, useOptionSelection, useOptionSource } from './useOptionSource'
+import { fieldAttrs, nativeAttrs } from './fieldAttrs'
+import { optionProps, useOptionSelection, useOptionSource } from './useOptionSource'
 
 defineOptions({ inheritAttrs: false })
-type Option = Record<string, unknown>
 
 const props = defineProps({
-  data: Array as PropType<readonly Option[]>,
-  load: Function as PropType<OptionLoad<Option>>,
-  source: Object as PropType<OptionReadSource<Option>>,
-  resource: String as PropType<string>,
-  namespace: String as PropType<QueryNamespace>,
-  view: { type: String, default: 'name' },
-  pick: { type: String, default: 'id' },
   variant: { type: String as PropType<'native' | 'card'>, default: 'native' },
   direction: { type: String as PropType<'row' | 'column'>, default: 'row' },
   defaultValue: { type: [String, Number, Boolean] as PropType<string | number | boolean>, default: undefined },
-  searchParameters: { type: Object as PropType<Record<string, unknown>>, default: () => ({}) },
+  ...optionProps,
   ...commonProps,
 })
 const modelValue = defineModel<string | number | boolean>()
-const { fieldProps, nativeAttrs } = useFieldAttrs(props)
-const emit = defineEmits<{ (event: 'validation:touch'): void }>()
-const source = useOptionSource(props, (options) => options.map((item) => item[props.pick]))
-const { options: data, loading, error, refresh } = source
+const emit = defineEmits<TouchValidationEvents>()
+const source = useOptionSource(props)
+const { options: data, staticKeys, loading, error, refresh } = source
 const directionClass = {
   row: 'flex flex-row gap-x-8 gap-y-4',
   column: 'flex flex-col gap-1',
@@ -42,18 +30,7 @@ const selectedOption = computed(() => {
 })
 let suppressDefault = false
 
-function readContext() {
-  return { source: source.externalContext.value, pick: props.pick }
-}
-
-const { setModelValue, watchSelection } = useOptionSelection({
-  model: modelValue,
-  readContext,
-  sameContext: (left, right) => left.pick === right.pick && sameOptionSourceContext(left.source, right.source),
-  isStatic: (context) => context.source.mode === 'data',
-  identify: (value) => value,
-  sameIdentity: Object.is,
-})
+const { setModelValue, watchSelection } = useOptionSelection(modelValue, source.context, (value) => [value])
 
 function choose(value: unknown): void {
   if (props.disabled || (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean')) return
@@ -64,19 +41,11 @@ function choose(value: unknown): void {
 
 function chooseOption(index: string | undefined) {
   if (!index) return
-  const option = data.value[Number(index)]
-  if (option) choose(option[props.pick])
+  choose(data.value[Number(index)]?.[props.pick])
 }
 
-function applyDefault(): void {
-  if (!loading.value && !suppressDefault && props.defaultValue !== undefined && modelValue.value == null) {
-    setModelValue(props.defaultValue)
-  }
-}
-
-watchSelection(({ change }) => {
-  const missing = change === 'static' && modelValue.value != null
-    && !props.data?.some((item) => Object.is(item[props.pick], modelValue.value))
+watchSelection(({ change, model }) => {
+  const missing = change === 'static' && model != null && !staticKeys.value?.some((key) => Object.is(key, model))
   if (missing || change === 'stale') {
     suppressDefault = true
     setModelValue(undefined)
@@ -85,11 +54,13 @@ watchSelection(({ change }) => {
   }
 })
 
-watch(loading, applyDefault, { immediate: true })
+watch(loading, (pending) => {
+  if (!pending && !suppressDefault && props.defaultValue !== undefined && modelValue.value == null) setModelValue(props.defaultValue)
+}, { immediate: true })
 </script>
 
 <template>
-  <BaseInput v-bind="fieldProps()" group-label v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldAttrs(props, $attrs)" group-label v-slot="{ controlBindings }">
     <LoadingState v-if="loading" size="sm" label="Loading options…" />
     <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
     <RadioGroup
@@ -100,7 +71,7 @@ watch(loading, applyDefault, { immediate: true })
       :required="props.required"
       :name="typeof $attrs.name === 'string' ? $attrs.name : controlBindings.id"
       v-bind="{
-        ...nativeAttrs(),
+        ...nativeAttrs($attrs),
         'aria-labelledby': $attrs['aria-labelledby'] ?? (label ? `${controlBindings.id}-label` : undefined),
         'aria-describedby': controlBindings['aria-describedby'],
         'aria-invalid': controlBindings['aria-invalid'],

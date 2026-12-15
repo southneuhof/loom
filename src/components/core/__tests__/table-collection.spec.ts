@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { z } from 'zod'
 import Table from '../Table.vue'
-import { deferred, flush, mountCore } from './harness'
+import { flush, mountCore } from './harness'
 import { collectExportRows } from '../../../exports/collectRows'
 import type { CollectionResult } from '../../../contracts'
 import type { CollectionSlotProps } from '../contracts'
@@ -11,105 +11,46 @@ const schema = z.object({ id: z.number(), name: z.string() })
 const columns = { name: { label: 'Name' } }
 
 describe('Table collection slot', () => {
-  it('keeps the loading state in TableContent until the custom slot is ready', async () => {
-    const pending = vi.fn(() => deferred<CollectionResult<{ id: string; name: string }>>().promise)
-    const collection = vi.fn(({ records }: { records: { id: string; name: string }[] }) => h('p', { class: 'slot-view' }, records.map((record) => record.name).join(',')))
-    const view = mountCore(
-      Table,
-      { schema, columns, load: pending },
-      { slots: { collection } },
-    )
-
+  it('uses built-in loading, error and empty states before showing the slot', async () => {
+    const pending = Promise.withResolvers<CollectionResult<z.infer<typeof schema>>>()
+    const load = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ data: [] })
+    const collection = vi.fn(() => h('p', 'Custom'))
+    const view = mountCore(Table, { schema, columns, load }, { slots: { collection } })
     expect(view.find('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Loading…')
-    expect(collection).not.toHaveBeenCalled()
-    view.unmount()
-  })
 
-  it('keeps the error state in TableContent when a custom slot exists', async () => {
-    const collection = vi.fn(() => h('p', { class: 'slot-view' }, 'Custom'))
-    const view = mountCore(
-      Table,
-      { schema, columns, load: async () => { throw new Error('Broken') } },
-      { slots: { collection } },
-    )
+    pending.reject(new Error('Broken'))
     await flush()
-
     expect(view.find('[role="alert"]')?.textContent).toContain('Broken')
-    expect(collection).not.toHaveBeenCalled()
-    view.unmount()
-  })
-
-  it('keeps the empty state in TableContent when a custom slot exists', async () => {
-    const collection = vi.fn(() => h('p', { class: 'slot-view' }, 'Custom'))
-    const view = mountCore(
-      Table,
-      { schema, columns, load: async () => ({ data: [] }) },
-      { slots: { collection } },
-    )
+    await view.exposed().refresh()
     await flush()
-
     expect(view.text()).toContain('No data')
     expect(collection).not.toHaveBeenCalled()
-    view.unmount()
   })
 
-  it('serves the loaded collection through the slot without rendering the table', async () => {
-    const load = vi.fn(async (): Promise<CollectionResult<{ id: string; name: string }>> => ({
-      data: [{ id: '1', name: 'One' }],
-      meta: { page: 1, pageSize: 10, total: 1, totalPage: 1 },
-    }))
-    const view = mountCore(
-      Table,
-      { schema, columns, load },
-      {
-        slots: {
-          collection: ({ records }: { records: { name: string }[] }) =>
-            h('p', { class: 'slot-view' }, records.map((record) => record.name).join(',')),
-        },
-      },
-    )
+  it('gives the custom collection loader context and preserves its rows after a failed refresh', async () => {
+    const data = [{ id: 1, name: 'Current row' }]
+    const load = vi.fn().mockResolvedValueOnce({ data, context: { source: 'catalog' } }).mockRejectedValueOnce(new Error('The refresh failed.'))
+    const collection = vi.fn(({ records }: CollectionSlotProps<z.infer<typeof schema>>) =>
+      h('p', { class: 'slot-view' }, records.map(record => record.name).join(',')))
+    const view = mountCore(Table, { schema, columns, resource: 'stale-table', load }, { slots: { collection } })
     await flush()
-    expect(view.text()).toContain('One')
+    expect(view.find('.slot-view')?.textContent).toBe('Current row')
+    expect(view.find('table')).toBeNull()
+    expect(collection.mock.lastCall?.[0].context).toEqual({ source: 'catalog' })
     expect(load).toHaveBeenCalledOnce()
-    view.unmount()
-  })
 
-  it('keeps current rows and passes the failed refresh state to a collection slot', async () => {
-    let fail = false
-    let collectionState: CollectionSlotProps<{ id: number; name: string }> | undefined
-    const load = async (): Promise<CollectionResult<{ id: number; name: string }>> => {
-      if (fail) throw new Error('The refresh failed.')
-      return { data: [{ id: 1, name: 'Current row' }] }
-    }
-    const view = mountCore(
-      Table,
-      { schema, columns, resource: 'stale-table', load },
-      {
-        slots: {
-          collection: (state: CollectionSlotProps<{ id: number; name: string }>) => {
-            collectionState = state
-            return h('p', { class: 'slot-view' }, state.records.map((record) => record.name).join(','))
-          },
-        },
-      },
-    )
-
-    await vi.waitFor(() => expect(view.text()).toContain('Current row'))
-    fail = true
-    const refresh = view.exposed().refresh
-    if (typeof refresh !== 'function') throw new Error('Table did not expose refresh().')
-    await expect(refresh()).rejects.toThrow('The refresh failed.')
-    await vi.waitFor(() => expect(collectionState?.error?.message).toBe('The refresh failed.'))
-
-    expect(collectionState?.records).toEqual([{ id: 1, name: 'Current row' }])
-    expect(collectionState?.loading).toBe(false)
+    await expect(view.exposed().refresh()).rejects.toThrow('The refresh failed.')
+    await flush()
+    const state = collection.mock.calls.at(-1)![0]
+    expect(state.error?.message).toBe('The refresh failed.')
+    expect(state.records).toEqual(data)
+    expect(state.loading).toBe(false)
     expect(view.find('[role="alert"]')?.textContent).toContain('The refresh failed.')
     expect(view.text()).toContain('Current row')
-    view.unmount()
   })
 
   it('does not show rows from the prior query while the next query is loading', async () => {
-    const nextPage = deferred<CollectionResult<{ id: number; name: string }>>()
+    const nextPage = Promise.withResolvers<CollectionResult<{ id: number; name: string }>>()
     const load = vi.fn(({ query }: { query: Record<string, unknown> }) => Number(query.page) === 1
       ? Promise.resolve({ data: [{ id: 1, name: 'Page one' }], meta: { total: 20, totalPage: 2 } })
       : nextPage.promise)
@@ -124,7 +65,6 @@ describe('Table collection slot', () => {
     nextPage.resolve({ data: [{ id: 2, name: 'Page two' }], meta: { total: 20, totalPage: 2 } })
     await vi.waitFor(() => expect(view.text()).toContain('Page two'))
     expect(view.text()).not.toContain('Page one')
-    view.unmount()
   })
 })
 

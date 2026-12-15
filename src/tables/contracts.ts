@@ -1,4 +1,5 @@
 import type { VNodeChild } from 'vue'
+import type { QueryNamespace } from '../query/contracts'
 import type { DisplayField, DisplayValueConfiguration } from '../display/contracts'
 import type { LabelDictionary } from '../contracts/labels'
 import type { RawSchema } from '../schemas/contracts'
@@ -73,3 +74,22 @@ export type TableFooterRow<TColumnKey extends string = string> = { key: string |
   | { cells: Readonly<Partial<Record<TColumnKey, TableFooterCell>>>; fullWidth?: never }
   | { cells?: never; fullWidth: Omit<TableFooterCell, 'colSpan'> }
 )
+
+export interface CollectionQueryOptions<TQuery extends object> {
+  namespace?: QueryNamespace
+  querySchema?: RawSchema<object, TQuery>
+  pagination?: 'auto' | 'always' | false
+  pageSizeOptions?: readonly number[]
+  defaultPageSize?: number
+  reorderable?: boolean
+}
+
+export interface TablePresentationOptions<TRecord extends object, TQuery extends object> extends CollectionQueryOptions<TQuery> {
+  density?: 'comfortable' | 'compact'
+  minColumnWidth?: number
+  maxColumnWidth?: number
+  visibleColumns?: readonly string[]
+  columnSizing?: Readonly<Record<string, number>>
+  rowKey?: string | ((record: TRecord) => string | number)
+  footerRows?: readonly TableFooterRow[]
+}

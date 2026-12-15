@@ -1,4 +1,4 @@
-import { CancelledError, isCancelledError, QueryClient, useQueryClient, type InvalidateQueryFilters, type Query } from '@tanstack/vue-query'
+import { CancelledError, isCancelledError, QueryClient, useQueryClient, type Query } from '@tanstack/vue-query'
 import type { QueryRuntimeDefaults } from '../adapters/projectAdapters'
 import type { RecordIdentity } from '../contracts/load'
 import { withWriteRefreshFeedbackSuppressed } from './feedback'
@@ -31,30 +31,30 @@ export interface ResourceInvalidation {
   resource: string
   id?: RecordIdentity
   outcome?: 'refresh' | 'removed'
+  related?: readonly string[]
 }
 
-export async function invalidateResourceData(client: QueryClient, { resource, id, outcome }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
-  const collections = id === undefined ? [resourceKey(resource)] : [collectionKeyPrefix(resource), resourceOptionsKeyPrefix(resource)]
-  const filters: InvalidateQueryFilters[] = collections.map(queryKey => ({ queryKey, refetchType: 'active' }))
+export async function invalidateResourceData(client: QueryClient, { resource, id, outcome, related }: ResourceInvalidation, suppressFeedback = false): Promise<void> {
+  const prefixes = id === undefined ? [resourceKey(resource)] : [collectionKeyPrefix(resource), resourceOptionsKeyPrefix(resource)]
   if (id !== undefined) {
     const queryKey = recordKeyPrefix(resource, id)
     if (outcome === 'removed') {
       await client.cancelQueries({ queryKey })
       client.setQueriesData({ queryKey }, missingReadResult)
       client.removeQueries({ queryKey })
-    } else filters.push({ queryKey, refetchType: 'active' })
+    } else prefixes.push(queryKey)
   }
 
+  for (const key of new Set(related)) if (key !== resource) prefixes.push(resourceKey(key))
+  const cache = client.getQueryCache()
+  const targets = prefixes.flatMap(queryKey => cache.findAll({ queryKey }))
   const active = new Map<Query, number>()
-  const targets = filters.flatMap(filter => {
-    const queries = client.getQueryCache().findAll(filter)
-    if (!queries.length) return [filter]
-    return queries.map(query => {
-      if (query.isActive() && !query.isStatic()) active.set(query, query.state.dataUpdateCount)
-      return { queryKey: query.queryKey, exact: true, refetchType: filter.refetchType }
-    })
-  })
-  const refresh = () => Promise.allSettled(targets.map(filter => client.invalidateQueries(filter, { throwOnError: true })))
+  for (const query of targets) {
+    if (query.isActive() && !query.isStatic()) active.set(query, query.state.dataUpdateCount)
+  }
+  const refresh = () => Promise.allSettled(targets.map(({ queryKey }) =>
+    client.invalidateQueries({ queryKey, exact: true }, { throwOnError: true }),
+  ))
   const results = await (suppressFeedback ? withWriteRefreshFeedbackSuppressed(client, [...active.keys()], refresh) : refresh())
   const failures = results.filter(result => result.status === 'rejected')
   const failure = failures.find(result => !isCancelledError(result.reason))

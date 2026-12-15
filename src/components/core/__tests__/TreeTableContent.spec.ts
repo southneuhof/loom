@@ -60,7 +60,6 @@ describe('TableContent', () => {
     exposed.expandAll()
     await flush()
     expect(view.all('tbody tr')).toHaveLength(3)
-    view.unmount()
   })
 
   it('spans all rendered columns for a full-width footer on a loaded tree', async () => {
@@ -78,36 +77,18 @@ describe('TableContent', () => {
     const footer = view.find<HTMLTableCellElement>('tfoot td')
     expect(footer?.colSpan).toBe(3)
     expect(footer?.textContent).toBe('Tree total')
-    view.unmount()
   })
 
   it('forwards collection loading and error states to the existing content slots', async () => {
-    const loading = mountCore(
-      TableContent,
-      { ...contentProps, loading: true },
-      {
-        slots: { loading: () => h('p', 'Tree loading') },
-      }
-    )
-    expect(loading.text()).toContain('Tree loading')
-    loading.unmount()
-
-    const error = mountCore(
-      TableContent,
-      {
-        ...contentProps,
-        records: [],
-        loading: false,
-        empty: false,
-        error: { message: 'Tree failed' },
+    const view = mountCore(TableContent, { ...contentProps, loading: true }, {
+      slots: {
+        loading: () => h('p', 'Tree loading'),
+        error: ({ error }) => h('p', `Tree error: ${(error as Error).message}`),
       },
-      {
-        slots: { error: ({ error }) => h('p', `Tree error: ${error?.message}`) },
-      }
-    )
-    await flush()
-    expect(error.text()).toContain('Tree error: Tree failed')
-    error.unmount()
+    })
+    expect(view.text()).toContain('Tree loading')
+    await view.setProps({ records: [], loading: false, error: { message: 'Tree failed' } })
+    expect(view.text()).toContain('Tree error: Tree failed')
   })
 
   it('keeps ordinary cell content inside the owned disclosure and label structure', async () => {
@@ -121,6 +102,5 @@ describe('TableContent', () => {
     const control = view.find<HTMLButtonElement>('button[aria-label="Expand Root"]')!
     expect(control.closest('.is-tree-table-cell')?.querySelector('.custom-label')?.textContent).toBe('Name: Root')
     expect(control.getAttribute('aria-expanded')).toBe('false')
-    view.unmount()
   })
 })

@@ -1,24 +1,35 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { z } from 'zod/v4'
-import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query/client'
+import { mountCore } from '../../core/__tests__/harness'
+import { frame } from '../../inputs/__tests__/harness'
 import { defineForm } from '../../../forms/defineForm'
 import DialogForm from '../DialogForm.vue'
 import '@southneuhof/loom-m3-core/styles/core.css'
 import '../../core/__tests__/browser.css'
 
-const apps: App[] = []
-const schema = z.object({ name: z.string().min(1, 'Enter a name.') })
+const form = defineForm({
+  schema: z.object({ name: z.string().min(1, 'Enter a name.') }),
+  fields: { name: { renderer: 'text' } },
+  submit: async value => value,
+})
 
-async function frame(times = 4) {
-  for (let attempt = 0; attempt < times; attempt += 1) {
-    await Promise.resolve()
-    await nextTick()
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    await nextTick()
-  }
+function mountDialog(formState: () => Record<string, unknown>, trigger: string, initiallyOpen = false) {
+  const open = ref(initiallyOpen)
+  mountCore({
+    render: () => h(DialogForm, {
+      ...form,
+      ...formState(),
+      open: open.value,
+      title: 'Edit name',
+      description: 'Update the name.',
+      class: 'dialog-lifecycle-test',
+      'onUpdate:open': (value: boolean) => { open.value = value },
+    }, {
+      trigger: () => h('button', { type: 'button' }, trigger),
+    }),
+  }, {})
 }
 
 function input(): HTMLInputElement {
@@ -50,8 +61,6 @@ function addExitAnimation(): void {
 }
 
 afterEach(() => {
-  apps.splice(0).forEach((app) => app.unmount())
-  document.body.innerHTML = ''
   document.head.querySelector('[data-testid="dialog-exit-animation"]')?.remove()
 })
 
@@ -61,30 +70,7 @@ beforeEach(() => {
 
 describe('DialogForm close lifecycle', () => {
   it('keeps and replaces an unbound form during its close animation', async () => {
-    const open = ref(true)
-    const definition = defineForm({
-      schema,
-      fields: { name: { renderer: 'text' } },
-      submit: async (value) => value,
-    })
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp(defineComponent({
-      setup: () => () => h(DialogForm, {
-        ...definition,
-        open: open.value,
-        initialData: { name: 'Seed' },
-        title: 'Edit name',
-        description: 'Update the name.',
-        class: 'dialog-lifecycle-test',
-        'onUpdate:open': (value: boolean) => { open.value = value },
-      }, {
-        trigger: () => h('button', { type: 'button', 'data-testid': 'open-unbound' }, 'Open unbound'),
-      }),
-    }))
-    app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-    app.mount(host)
-    apps.push(app)
+    mountDialog(() => ({ initialData: { name: 'Seed' } }), 'Open unbound', true)
     await frame()
 
     expect(input().value).toBe('Seed')
@@ -111,24 +97,7 @@ describe('DialogForm close lifecycle', () => {
   })
 
   it('keeps the form open for opt-in controls loaded after the dialog opens', async () => {
-    const host = document.createElement('div')
-    document.body.append(host)
-    const definition = defineForm({
-      schema,
-      fields: { name: { renderer: 'text' } },
-      submit: async (value) => value,
-    })
-    const app = createApp({
-      render: () => h(DialogForm, {
-        ...definition,
-        title: 'Edit name',
-      }, {
-        trigger: () => h('button', 'Open editor'),
-      }),
-    })
-    app.use(FrameworkPlugin)
-    app.mount(host)
-    apps.push(app)
+    mountDialog(() => ({}), 'Open editor')
 
     const dialog = () => document.querySelector('[role="dialog"][data-open]')
     button('Open editor').click()
@@ -161,32 +130,11 @@ describe('DialogForm close lifecycle', () => {
   })
 
   it('keeps the parent draft when a controlled form reopens during its exit', async () => {
-    const open = ref(false)
     const model = ref({ name: 'Parent value' })
-    const definition = defineForm({
-      schema,
-      fields: { name: { renderer: 'text' } },
-      submit: async (value) => value,
-    })
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp(defineComponent({
-      setup: () => () => h(DialogForm, {
-        ...definition,
-        open: open.value,
-        modelValue: model.value,
-        title: 'Edit name',
-        description: 'Update the name.',
-        class: 'dialog-lifecycle-test',
-        'onUpdate:open': (value: boolean) => { open.value = value },
-        'onUpdate:modelValue': (value: { name: string }) => { model.value = value },
-      }, {
-        trigger: () => h('button', { type: 'button', 'data-testid': 'open-controlled' }, 'Open controlled'),
-      }),
-    }))
-    app.use(FrameworkPlugin, { queryClient: createFrameworkQueryClient({ retry: 0, staleTime: 0 }) })
-    app.mount(host)
-    apps.push(app)
+    mountDialog(() => ({
+      modelValue: model.value,
+      'onUpdate:modelValue': (value: { name: string }) => { model.value = value },
+    }), 'Open controlled')
 
     button('Open controlled').click()
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"] input')?.value).toBe('Parent value'))

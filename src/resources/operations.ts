@@ -6,7 +6,7 @@ import type { DisplayField } from '../display/contracts'
 import type { DetailExportConfiguration, ListExportConfiguration } from '../exports/contracts'
 import type { FormDraft, FormInput, FormSection, FormSubmitContext, FormValidatorDescriptor } from '../forms/contracts'
 import type { RawSchema } from '../schemas/contracts'
-import type { TableColumnEntry, TableFooterRow } from '../tables/contracts'
+import type { TableColumnEntry, TablePresentationOptions } from '../tables/contracts'
 import type { ResourceRouteRequirement } from './access'
 import type { Source } from './source'
 import type { SourceGuard } from './sourceGuard'
@@ -71,46 +71,30 @@ export interface SharedField<R extends object> {
   input?: FormInput
 }
 
-export interface ResourceListDeclaration<R extends object, Q extends object, C extends object> extends StaticPolicy {
-  load: (context: CollectionLoadContext<Q>) => MaybePromise<CollectionResult<R>>
-  columns: Fields<TableColumnEntry<R, C>>
+interface ResourceRead<R extends object, C extends object, TLoadContext> {
   schema?: RawSchema<object, R>
-  querySchema?: RawSchema<object, Q>
-  query?: Q
   scope?: Record<string, unknown>
-  sourceGuard?: SourceGuard<R, CollectionLoadContext<Q>>
+  sourceGuard?: SourceGuard<R, TLoadContext>
   context?: C
   labels?: LabelDictionary
-  namespace?: string
   title?: string
   description?: string
-  pagination?: 'auto' | 'always' | false
-  pageSizeOptions?: readonly number[]
-  defaultPageSize?: number
-  density?: 'comfortable' | 'compact'
-  minColumnWidth?: number
-  maxColumnWidth?: number
-  visibleColumns?: readonly string[]
-  columnSizing?: Readonly<Record<string, number>>
-  rowKey?: string | ((record: R) => string | number)
-  footerRows?: readonly TableFooterRow[]
-  reorderable?: boolean
+}
+
+export interface ResourceListDeclaration<R extends object, Q extends object, C extends object>
+  extends StaticPolicy, TablePresentationOptions<R, Q>, ResourceRead<R, C, CollectionLoadContext<Q>> {
+  load: (context: CollectionLoadContext<Q>) => MaybePromise<CollectionResult<R>>
+  columns: Fields<TableColumnEntry<R, C>>
+  query?: Q
   createRoute?: RouteLocationRaw | false
   detailRoute?: RowRoute<R>
   updateRoute?: RowRoute<R>
 }
 
-export type ResourceDetailDeclaration<R extends object, I extends RecordIdentity, C extends object> = RowPolicy<R, I> & {
+export type ResourceDetailDeclaration<R extends object, I extends RecordIdentity, C extends object> = RowPolicy<R, I> & ResourceRead<R, C, RecordLoadContext> & {
   load: (context: RecordLoadContext<I> & { id: I }) => MaybePromise<R | undefined>
   fields: Fields<DetailFieldEntry<R, C>>
-  schema?: RawSchema<object, R>
-  scope?: Record<string, unknown>
-  sourceGuard?: SourceGuard<R, RecordLoadContext>
-  context?: C
-  labels?: LabelDictionary
   sections?: readonly DetailSection[]
-  title?: string
-  description?: string
   backTo?: RouteLocationRaw | false
   afterDeleteTo?: RouteLocationRaw | false
   updateRoute?: RowRoute<R>

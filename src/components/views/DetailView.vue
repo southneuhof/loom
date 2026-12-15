@@ -21,7 +21,8 @@ import { createExportSnapshot, mergeReportConfiguration } from '../../exports/do
 import { resolveDisplayFields } from '../../display/resolveDisplay'
 import { composeSourceGuards } from '../../resources/sourceGuard'
 import DeleteConfirmation from './DeleteConfirmation.vue'
-import { stableValue } from '../../query/keys'
+import { sameIdentity } from '../../resources/identity'
+import { stableToken } from '../../query/keys'
 import PageHeader from './PageHeader.vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { withCurrentQuery } from './routeQuery'
@@ -63,7 +64,7 @@ const backTo = computed(() => {
 
 const deleteIdentity = computed(() => {
   const identify = props.recordIdentity ?? detail.value.recordIdentity
-  return JSON.stringify(stableValue([detail.value.resource, detail.value.source?.scope, detail.value.id ?? (record.value && identify?.(record.value))]))
+  return stableToken([detail.value.resource, detail.value.source?.scope, detail.value.id ?? (record.value && identify?.(record.value))])
 })
 const deleteAction = useDeleteAction<TRecord>({
   scope: [
@@ -120,9 +121,9 @@ const exportState = useExport({
     const { detail: override, title = props.title } = exportConfiguration.value
     const configuration = mergeReportConfiguration(source, override)
     const sourceGuard = source.sourceGuard
-    const overrideGuard = override?.sourceGuard
-    const guard = sourceGuard && overrideGuard ? composeSourceGuards(sourceGuard, overrideGuard) : sourceGuard ?? overrideGuard
-    const loadContext = { id: source.id, searchParameters: sourceScope(undefined, { ...override?.searchParameters, ...source.source?.scope, ...source.searchParameters }), signal }
+    const guard = composeSourceGuards(sourceGuard, override?.sourceGuard)
+    const searchParameters = sourceScope(source.source, source.searchParameters, override?.searchParameters)
+    const loadContext = { id: source.id, searchParameters, signal }
     const alternateLoad = override?.load
     guard?.beforeLoad(loadContext)
     if (alternateLoad && alternateLoad !== source.load) {
@@ -136,7 +137,7 @@ const exportState = useExport({
       current = alternateData
     }
     guard?.record(current)
-    if (source.recordIdentity && source.id !== undefined && JSON.stringify(stableValue(source.recordIdentity(current))) !== JSON.stringify(stableValue(source.id))) throw new Error('[loom] Export loader returned a different record identity.')
+    if (source.recordIdentity && source.id !== undefined && !sameIdentity(source.recordIdentity(current), source.id)) throw new Error('[loom] Export loader returned a different record identity.')
     if (!canExport(current)) throw new Error('[loom] Export record access is not allowed.')
     signal.throwIfAborted()
     const context = configuration.context ?? ({} as TContext)

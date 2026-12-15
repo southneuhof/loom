@@ -52,7 +52,6 @@ export function useLoader<TContext extends LoadSignalContext, TResult>(options: 
   }))
   const data = computed(() => external.value !== undefined ? external.value : query.data.value === missingReadResult ? undefined : query.data.value)
   const error = computed(() => enabled.value && query.error.value ? normalizeError(query.error.value) : undefined)
-  const fetching = computed(() => query.isFetching.value)
   const loading = computed(() => enabled.value && query.isPending.value)
   usePageReadiness()?.track(computed(() => enabled.value && (query.isPending.value || query.isFetching.value)), error)
 
@@ -66,5 +65,5 @@ export function useLoader<TContext extends LoadSignalContext, TResult>(options: 
     }
   }
 
-  return { data, error, loading, fetching, refresh }
+  return { data, error, loading, fetching: query.isFetching, refresh }
 }

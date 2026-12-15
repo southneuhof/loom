@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Popover, PopoverAnchor, PopoverContent } from '@southneuhof/loom-m3-vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, useId, type InputHTMLAttributes, type PropType } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, useId, type InputHTMLAttributes, type PropType, type Ref } from 'vue'
 import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import type { Coordinate, LocationOperations, LocationPrediction } from '../../../contracts/location'
 import { commonProps } from '../../inputs/commonprops'
-import { useFieldAttrs } from '../../inputs/useFieldAttrs'
+import { fieldAttrs, nativeAttrs } from '../../inputs/fieldAttrs'
 import OpenStreetMap from '../../utils/OpenStreetMap.vue'
 import SearchBox from '../../inputs/SearchBox.vue'
 import BaseInput from '../../inputs/BaseInput.vue'
@@ -18,7 +18,6 @@ const props = defineProps({
   mapProvider: { type: String as PropType<'google' | 'openstreetmap'>, default: 'google' },
   operations: { type: Object as PropType<LocationOperations>, required: true },
 })
-const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 const modelValue = defineModel<Coordinate | null>()
 const emit = defineEmits<{ 'validation:touch': [] }>()
 const query = ref('')
@@ -65,55 +64,53 @@ function choose(point: Coordinate | null, label?: string) {
   emit('validation:touch')
 }
 
-async function loadConfig() {
-  config?.abort()
-  const { signal } = config = new AbortController()
-  loadingConfig.value = true
+async function runRequest<T>(
+  signal: AbortSignal, pending: Ref<boolean>, read: (signal: AbortSignal) => T | Promise<T>,
+  apply: (result: T) => void, fail: (reason: unknown) => void,
+) {
+  pending.value = true
   error.value = undefined
   try {
-    const result = await props.operations.mapConfig({ ...provider(), signal })
-    if (!signal.aborted) apiKey.value = result.apiKey
-  } catch {
-    if (!signal.aborted) error.value = { message: 'Unable to load map.', retry: loadConfig }
+    const result = await read(signal)
+    if (!signal.aborted) apply(result)
+  } catch (reason) {
+    if (!signal.aborted) fail(reason)
   } finally {
-    if (!signal.aborted) loadingConfig.value = false
+    if (!signal.aborted) pending.value = false
   }
 }
 
-async function autocomplete(input: string) {
+function loadConfig() {
+  config?.abort()
+  config = new AbortController()
+  return runRequest(config.signal, loadingConfig,
+    (signal) => props.operations.mapConfig({ ...provider(), signal }),
+    (result) => { apiKey.value = result.apiKey },
+    () => { error.value = { message: 'Unable to load map.', retry: loadConfig } },
+  )
+}
+
+function autocomplete(input: string) {
   search?.abort()
-  const { signal } = search = new AbortController()
-  error.value = undefined
-  searchOpen.value = searching.value = true
-  try {
-    const result = await props.operations.autocomplete({ ...provider(), input, signal })
-    if (!signal.aborted) predictions.value = result
-  } catch {
-    if (!signal.aborted) {
+  search = new AbortController()
+  searchOpen.value = true
+  return runRequest(search.signal, searching,
+    (signal) => props.operations.autocomplete({ ...provider(), input, signal }),
+    (result) => { predictions.value = result },
+    () => {
       searchOpen.value = false
       error.value = { message: 'Location search failed.', retry: () => autocomplete(query.value) }
-    }
-  } finally {
-    if (!signal.aborted) searching.value = false
-  }
+    },
+  )
 }
 
-async function locate(read: (signal: AbortSignal) => Promise<Coordinate>, retry: () => void, label?: string) {
+function locate(read: (signal: AbortSignal) => Promise<Coordinate>, retry: () => void, label?: string) {
   stopLocation()
-  const { signal } = location = new AbortController()
-  locating.value = true
-  error.value = undefined
-  try {
-    const point = await read(signal)
-    if (!signal.aborted) choose(point, label)
-  } catch (reason) {
-    if (!signal.aborted) {
-      const denied = reason && typeof reason === 'object' && 'code' in reason && reason.code === 1
-      error.value = { message: label !== undefined ? 'Unable to load location.' : denied ? 'User denied geolocation' : 'Unable to find your location.', retry }
-    }
-  } finally {
-    if (!signal.aborted) locating.value = false
-  }
+  location = new AbortController()
+  return runRequest(location.signal, locating, read, (point) => choose(point, label), (reason) => {
+    const denied = reason && typeof reason === 'object' && 'code' in reason && reason.code === 1
+    error.value = { message: label !== undefined ? 'Unable to load location.' : denied ? 'User denied geolocation' : 'Unable to find your location.', retry }
+  })
 }
 function selectPrediction(prediction: LocationPrediction) {
   focusSearch()
@@ -187,7 +184,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <BaseInput v-bind="fieldProps()" v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldAttrs(props, $attrs)" v-slot="{ controlBindings }">
     <div class="location-preview relative isolate overflow-hidden rounded-2xl border border-outline-variant bg-surface-container outline outline-1 outline-outline/[24%] -outline-offset-1">
       <OpenStreetMap v-if="mapProvider === 'openstreetmap'" :center="center" :location="modelValue" :disabled="props.disabled" @select="choose($event)" />
       <GoogleMapView v-else-if="apiKey" :api-key="apiKey" :center="center" :location="modelValue" @select="choose($event)" />
@@ -196,7 +193,7 @@ onBeforeUnmount(() => {
         <Popover v-model:open="searchOpen">
           <PopoverAnchor as-child>
             <div ref="searchAnchor" class="map-search relative w-full rounded-full text-on-surface">
-              <SearchBox v-model="query" v-bind="{ ...nativeAttrs(), ...controlBindings, ...searchBindings }" :debounced="false" :clearable="false" :placeholder="searchPlaceholder" class="pe-22" />
+              <SearchBox v-model="query" v-bind="{ ...nativeAttrs($attrs, controlBindings), ...searchBindings }" :debounced="false" :clearable="false" :placeholder="searchPlaceholder" class="pe-22" />
               <div class="absolute inset-y-0 right-1 flex items-center">
                 <button v-if="modelValue" type="button" class="map-tool" aria-label="Clear location" :disabled="props.disabled" @click="choose(null)">
                   <Icon name="close" />

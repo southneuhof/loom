@@ -11,7 +11,7 @@ import { arrayRowIndex, copyValue, plainRecord, createFormOutputs, equalValue, f
 type Issue = SchemaIssue & { source: 'control' | 'schema' | 'server' }
 const pathKey = (path: FormPath) => JSON.stringify(path)
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Validation failed unexpectedly.'
-const cleanState = (values: Record<string, unknown>) => ({ values, errors: [] as Issue[], touched: [] as FormPath[] })
+const cleanState = (values: Record<string, unknown>) => ({ values, errors: [] as Issue[], touched: new Map<string, FormPath>() })
 
 export function useFormDraft<TInput extends object, TOutput extends object, TResult, TKeys extends string, TContext extends object, TFields extends object>(options: {
   definition: () => FormDefinition<TInput, TOutput, TResult, TKeys, TContext, TFields>
@@ -25,6 +25,7 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
   const definition = computed(options.definition)
   const schema = computed(() => definition.value.schema)
   const runtime = computed(() => createSchemaRuntime(schema.value))
+  const inputKeys = computed(() => new Set(runtime.value.inputKeys))
   const publications = createFormOutputs()
   const outputGeneration = ref(0)
   const formId = `form-${useId()}`
@@ -33,13 +34,13 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
   type Entry = Input | ((scope: FormFieldContext<TInput, TContext>) => Input)
   const entries = computed(() => Object.entries(definition.value.fields) as [TKeys, Entry][])
 
-  function resolve(values: Record<string, unknown>, retainLoaders = true): RuntimeField<TInput, TKeys>[] {
+  function resolve(values: () => Record<string, unknown>, retainLoaders = true) {
     let scope: FormFieldContext<TInput, TContext> | undefined
     const generation = outputGeneration.value
-    const owners = new Map<string, string>()
-    return entries.value.map(([key, entry]) => {
+    const owners = new Map<string, RuntimeField<TInput, TKeys>>()
+    const fields = entries.value.map(([key, entry]) => {
       const input = typeof entry === 'function' ? entry(scope ??= {
-        draft: snapshotDraft(values), context: options.context(), outputs: publications.outputs,
+        draft: snapshotDraft(values()), context: options.context(), outputs: publications.outputs,
         publish: (output, value) => { if (generation === outputGeneration.value) publications.publish(output, value) },
       }) : entry
       const { renderer, binding } = input
@@ -49,11 +50,6 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
         throw new Error(`[loom][FORM_BINDING_WRITE] Form field "${key}" needs binding keys, read, and write.`)
       }
       const keys = fieldKeys({ key, binding })
-      for (const name of keys) {
-        if (!runtime.value.inputKeys.includes(name)) throw new Error(`[loom][FORM_FIELD_UNKNOWN] Form field "${key}" targets "${name}", which is not in the schema input.`)
-        if (owners.has(name)) throw new Error(`[loom][FORM_BINDING_OVERLAP] Form fields "${owners.get(name)}" and "${key}" both write "${name}".`)
-        owners.set(name, key)
-      }
       const props: Record<string, unknown> = { ...input.props }
       if (retainLoaders && typeof entry === 'function') for (const role of ['load', 'loadDetail']) {
         const load = props[role]
@@ -67,17 +63,26 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
         } else loader.load = load
         props[role] = loader.forward
       }
-      return {
+      const field: RuntimeField<TInput, TKeys> = {
         ...input, key, props, renderer: typeof renderer === 'string' ? renderer : markRaw(toRaw(renderer)),
         label: resolveLabel(key, input.label, definition.value.labels), visible: input.visible !== false,
         required: input.required ?? keys.some((name) => runtime.value.requiredKeys.has(name)),
       }
+      for (const name of keys) {
+        if (!inputKeys.value.has(name)) throw new Error(`[loom][FORM_FIELD_UNKNOWN] Form field "${key}" targets "${name}", which is not in the schema input.`)
+        if (owners.has(name)) throw new Error(`[loom][FORM_BINDING_OVERLAP] Form fields "${owners.get(name)?.key}" and "${key}" both write "${name}".`)
+        owners.set(name, field)
+      }
+      return field
     })
+    const visibleFields = fields.filter((field) => field.visible)
+    const visibleKeys = new Set<string>(visibleFields.map((field) => field.key))
+    return { fields, owners, visibleFields, visibleKeys }
   }
 
   function defaultsFor(sources: readonly (object | undefined)[]) {
     const seed = mergeInputValues(runtime.value.inputKeys, sources)
-    return Object.assign(Object.create(null) as Record<string, unknown>, ...resolve(seed)
+    return Object.assign(Object.create(null) as Record<string, unknown>, ...resolve(() => seed).fields
       .filter((field) => Object.hasOwn(field, 'initialValue') && !fieldKeys(field).some((key) => Object.hasOwn(seed, key)))
       .map((field) => fieldPatch(field, typeof field.initialValue === 'function' ? field.initialValue() : field.initialValue)))
   }
@@ -88,11 +93,13 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
   const state = shallowRef(cleanState(baseline.value))
   const values = computed(() => state.value.values)
   const draft = computed(() => snapshotDraft<TInput>(values.value))
-  const fields = computed(() => resolve(values.value))
+  const resolved = computed(() => resolve(() => values.value))
+  const fields = computed(() => resolved.value.fields)
   const fieldMap = computed(() => new Map(fields.value.map((field): [string, typeof field] => [field.key, field])))
-  const owners = computed(() => new Map(fields.value.flatMap((field) => fieldKeys(field).map((key) => [key, field.key] as const))))
-  const visibleFields = computed(() => fields.value.filter((field) => field.visible))
-  const visibleKeys = computed(() => new Set<string>(visibleFields.value.map((field) => field.key)))
+  const fieldFor = (key: string) => fieldMap.value.get(key)
+  const ownerKey = (key: string) => resolved.value.owners.get(key)?.key ?? key
+  const visibleFields = computed(() => resolved.value.visibleFields)
+  const visibleKeys = computed(() => resolved.value.visibleKeys)
   const edited = new Set<string>()
   const generations = shallowRef(new Map<string, number>())
   const attempted = ref(false)
@@ -128,7 +135,7 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
       state.value = changed ? {
         values: next,
         errors: previous.errors.filter((issue) => issue.source === 'control' && !changed.has(String(issue.path[0]))),
-        touched: previous.touched.filter(([key]) => !changed.has(String(key))),
+        touched: new Map([...previous.touched].filter(([, [key]]) => !changed.has(String(key)))),
       } : cleanState(next)
       edited.clear()
       if (!state.value.errors.length) attempted.value = false
@@ -148,7 +155,7 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
     invalidate()
   }
 
-  const touchedPath = (path: FormPath) => state.value.touched.some((item) => pathKey(item) === pathKey(path))
+  const touchedPath = (path: FormPath) => state.value.touched.has(pathKey(path))
   function applyPatch(patch: Record<string, unknown>, next: typeof state.value) {
     const changed = Object.entries(patch).some(([key, value]) => !equalValue(values.value[key], value))
     state.value = changed ? { ...next, values: { ...values.value, ...patch } } : next
@@ -171,35 +178,45 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
   }
 
   function setValue(key: string, value: unknown) {
-    const field = fieldMap.value.get(key)
+    const field = fieldFor(key)
     if (field?.behavior?.derived) return
-    if (!field && !runtime.value.inputKeys.includes(key)) throw new Error(`[loom][FORM_FIELD_UNKNOWN] Form field "${key}" is not in the schema input.`)
+    if (!field && !inputKeys.value.has(key)) throw new Error(`[loom][FORM_FIELD_UNKNOWN] Form field "${key}" is not in the schema input.`)
     write(fieldPatch(field ?? { key }, value), [key])
   }
 
   const effects = createDerivedRuntime({
-    fields: () => fields.value, draft: () => values.value,
+    resolved, draft: () => values.value,
     context: () => options.context() as Readonly<Record<string, unknown>>,
-    write: (patch) => write(patch, Object.keys(patch).map((key) => owners.value.get(key) ?? key), true),
+    write: (patch) => write(patch, Object.keys(patch).map(ownerKey), true),
   })
 
-  const issues = computed(() => state.value.errors.flatMap(({ source, ...issue }) => {
-    const [name, row, ...rest] = issue.path
-    const key = source !== 'control' && typeof name === 'string' ? owners.value.get(name) ?? name : name
-    const index = typeof key === 'string' && fieldMap.value.get(key)?.renderer === 'table' ? arrayRowIndex(row) : undefined
-    const path = source !== 'control' && index !== undefined ? [key!, index, ...rest]
-      : key !== name && key !== undefined ? [key, row, ...rest].filter((part) => part !== undefined) : issue.path
-    if (source === 'control' && !visibleKeys.value.has(String(key))) return []
-    if (key !== undefined && !attempted.value && !touchedPath(path) && !touchedPath([key])) return []
-    return [{ ...issue, path }]
-  }))
+  const visibleIssues = computed(() => {
+    const all: SchemaIssue[] = []
+    const byField = new Map<string, string>()
+    const byPath = new Map<string, string>()
+    for (const { source, ...issue } of state.value.errors) {
+      const [name, row, ...rest] = issue.path
+      const key = source !== 'control' && typeof name === 'string' ? ownerKey(name) : name
+      const index = typeof key === 'string' && fieldFor(key)?.renderer === 'table' ? arrayRowIndex(row) : undefined
+      const path = source !== 'control' && index !== undefined ? [key!, index, ...rest]
+        : key !== name && key !== undefined ? [key, row, ...rest].filter((part) => part !== undefined) : issue.path
+      if (source === 'control' && !visibleKeys.value.has(String(key))) continue
+      const id = pathKey(path)
+      if (key !== undefined && !attempted.value && !state.value.touched.has(id) && !touchedPath([key])) continue
+      all.push({ ...issue, path })
+      if (typeof path[0] === 'string' && !byField.has(path[0])) byField.set(path[0], issue.message)
+      if (!byPath.has(id)) byPath.set(id, issue.message)
+    }
+    return { all, byField, byPath }
+  })
+  const issues = computed(() => visibleIssues.value.all)
 
   function setIssues(source: Issue['source'], entries: readonly SchemaIssue[]) {
     const unique = new Map(entries.map((issue) => [JSON.stringify([issue.path, issue.message, issue.kind]), { ...issue, path: [...issue.path], source }]))
     state.value = { ...state.value, errors: [...state.value.errors.filter((issue) => issue.source !== source), ...unique.values()] }
   }
   function setControlError(path: FormPath, message: string | undefined) {
-    if (!fieldMap.value.has(String(path[0]))) throw new Error(`[loom][FORM_FIELD_UNKNOWN] Form field "${path.join('.')}" is not selected.`)
+    if (!fieldFor(String(path[0]))) throw new Error(`[loom][FORM_FIELD_UNKNOWN] Form field "${path.join('.')}" is not selected.`)
     const matches = (issue: Issue) => issue.source === 'control' && pathKey(issue.path) === pathKey(path)
     if (state.value.errors.find(matches)?.message === message) return
     const errors = state.value.errors.filter((issue) => !matches(issue))
@@ -225,17 +242,15 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
     try {
       const current = values.value
       const snapshot = overrides === undefined ? current : { ...current, ...copyValue(overrides) as object }
-      const configured = snapshot === current ? fields.value : resolve(snapshot, false)
-      const visible = configured.filter((input) => input.visible)
+      const { visibleKeys, owners } = snapshot === current ? resolved.value : resolve(() => snapshot, false)
       const controls = state.value.errors.flatMap(({ source, ...issue }) =>
-        source === 'control' && visible.some(({ key }) => key === issue.path[0]) ? [issue] : [])
+        source === 'control' && visibleKeys.has(String(issue.path[0])) ? [issue] : [])
       if (controls.length) {
         setIssues('schema', [])
         return { success: false, issues: controls }
       }
-      const omit = new Set((snapshot === current ? configured : [...fields.value, ...configured]).flatMap(fieldKeys))
-      for (const input of visible) fieldKeys(input).forEach((key) => omit.delete(key))
-      const candidate = Object.fromEntries(runtime.value.inputKeys.filter((key) => Object.hasOwn(snapshot, key) && !omit.has(key)).map((key) => [key, copyValue(snapshot[key])]))
+      const keys = runtime.value.inputKeys.filter((key) => owners.get(key)?.visible ?? !resolved.value.owners.has(key))
+      const candidate = mergeInputValues(keys, [snapshot])
       const parsed = await runtime.value.parseAsync(candidate)
       result = parsed
       if (parsed.success && !signal.aborted && validators.length) {
@@ -260,21 +275,21 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
     return result
   }
   function touch(path: FormPath) {
-    if (!touchedPath(path)) state.value = { ...state.value, touched: [...state.value.touched, path] }
+    if (!touchedPath(path)) state.value = { ...state.value, touched: new Map(state.value.touched).set(pathKey(path), path) }
     effects.settle()
     if (options.blurEnabled?.() !== false) void validate('blur', String(path[0]))
   }
 
-  const controlValue = (key: string) => fieldValue(fieldMap.value.get(key) ?? { key }, values.value)
+  const controlValue = (key: string) => fieldValue(fieldFor(key) ?? { key }, values.value)
   const arrayFields: FormArrayContext = {
     disabled: computed(options.disabled),
     id: (path) => `${formId}-field-${path.map((part) => String(part).replaceAll('%', '%25').replaceAll('.', '%2E')).join('.')}`,
-    issue: (path) => issues.value.find((issue) => pathKey(issue.path) === pathKey(path))?.message,
+    issue: (path) => visibleIssues.value.byPath.get(pathKey(path)),
     touch, setError: setControlError,
     update(key, rows, previousIndices, changedIndex) {
-      const field = fieldMap.value.get(key)
+      const field = fieldFor(key)
       if (!field || field.behavior?.derived) return
-      const previous = controlValue(key)
+      const previous = fieldValue(field, values.value)
       const oldRow = changedIndex !== undefined && Array.isArray(previous) ? previous[changedIndex] : undefined
       const newRow = changedIndex !== undefined ? rows[changedIndex] : undefined
       const patch = fieldPatch(field, rows)
@@ -295,7 +310,11 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
           && member !== undefined && plainRecord(oldRow) && newRow && !equalValue(Reflect.get(oldRow, member), Reflect.get(newRow, member))
         return changed ? [] : [{ ...issue, path }]
       })
-      const touched = state.value.touched.map(remap).filter((path) => path !== undefined)
+      const touched = new Map<string, FormPath>()
+      for (const path of state.value.touched.values()) {
+        const next = remap(path)
+        if (next) touched.set(pathKey(next), next)
+      }
       keys.forEach((name) => edited.add(name))
       applyPatch(patch, { ...state.value, errors, touched })
     },
@@ -308,13 +327,13 @@ export function useFormDraft<TInput extends object, TOutput extends object, TRes
     dirty: computed(() => !equalValue(values.value, baseline.value)), validating: computed(() => validation.value !== undefined),
     outputs: publications.outputs, inputKeys: computed(() => runtime.value.inputKeys), ...effects,
     clearOutputs, replaceBaseline, reset, validate, setValue, controlValue,
-    fieldFor: (key: string) => fieldMap.value.get(key),
+    fieldFor,
     touch: (key: string) => touch([key]), touchedField: (key: string) => touchedPath([key]),
     validatingField: (key: string) => {
       const paths = validation.value?.paths
-      return Boolean(paths && (paths.has(key) || fieldKeys(fieldMap.value.get(key) ?? { key }).some((name) => paths.has(name))))
+      return Boolean(paths && (paths.has(key) || fieldKeys(fieldFor(key) ?? { key }).some((name) => paths.has(name))))
     },
-    issueFor: (key: string) => issues.value.find((issue) => issue.path[0] === key)?.message,
+    issueFor: (key: string) => visibleIssues.value.byField.get(key),
     setControlError: (key: string, message: string | undefined) => setControlError([key], message),
     setServerIssues: (issues: readonly SchemaIssue[]) => setIssues('server', issues),
     controlGeneration: (key: string) => generations.value.get(key) ?? 0,

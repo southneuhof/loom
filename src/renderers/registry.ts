@@ -12,19 +12,17 @@ export interface RendererRegistry {
   keys: () => string[]
 }
 
-export interface FormRendererRegistry extends Omit<RendererRegistry, 'register'> {
-  register<K extends keyof FormRendererComponents & string>(
-    key: K,
-    renderer: Component,
-  ): void
+type RegisteredComponents = {
+  form: Record<keyof FormRendererComponents, Component>
+  display: DisplayRendererComponents
 }
 
-export interface DisplayRendererRegistry extends Omit<RendererRegistry, 'register'> {
-  register<K extends keyof DisplayRendererComponents & string>(
-    key: K,
-    renderer: DisplayRendererComponents[K],
-  ): void
+interface TypedRendererRegistry<TComponents> extends Omit<RendererRegistry, 'register'> {
+  register<K extends keyof TComponents & string>(key: K, renderer: TComponents[K]): void
 }
+
+export interface FormRendererRegistry extends TypedRendererRegistry<RegisteredComponents['form']> {}
+export interface DisplayRendererRegistry extends TypedRendererRegistry<RegisteredComponents['display']> {}
 
 export interface RendererRegistries {
   form: FormRendererRegistry
@@ -68,13 +66,8 @@ export function createRendererRegistry(
   }
 }
 
-export type FormRendererRegistriesInput = {
-  [K in keyof FormRendererComponents]?: Component
-}
-
-export type DisplayRendererRegistriesInput = {
-  [K in keyof DisplayRendererComponents]?: DisplayRendererComponents[K]
-}
+export type FormRendererRegistriesInput = Partial<RegisteredComponents['form']>
+export type DisplayRendererRegistriesInput = Partial<RegisteredComponents['display']>
 
 export interface RendererRegistriesInput {
   form?: FormRendererRegistriesInput

@@ -2,8 +2,8 @@
 import { computed, defineAsyncComponent } from 'vue'
 import type { FileInputMode, FileInputModelValue, ImageInputProps } from './fileInput.types'
 import type { FileInputRow } from './useFileInputController'
-import { progressPercentage, useFileObjectUrls, useUploadInput } from './useFileAcquisition'
-import { useFieldAttrs } from './useFieldAttrs'
+import { useFileObjectUrls, useUploadInput } from './useFileAcquisition'
+import { fieldAttrs, nativeAttrs } from './fieldAttrs'
 import FileManagerPickerDialog from '../../file-manager/FileManagerPickerDialog.vue'
 import ImagePreview from '../base/ImagePreview.vue'
 import BaseInput from './BaseInput.vue'
@@ -19,17 +19,15 @@ const Draggable = defineAsyncComponent(() => import('vuedraggable'))
 const props = defineProps<ImageInputProps<TMode, TMulti>>()
 const modelValue = defineModel<FileInputModelValue<TMode, TMulti>>()
 const emit = defineEmits<{ 'validation:touch': []; 'validation:error': [message: string | undefined] }>()
-const { fieldProps, nativeAttrs } = useFieldAttrs(props)
 const {
-  controller, fileInput, dropZone, isOverDropZone, handleInputChange, handleDrop, multi, acceptTypes, maxFileSize, canAdd, canBrowse, pickerOpen,
-  openDevicePicker, openFileManager,
+  controller, fileInput, dropZone, isOverDropZone, handleInputChange, handleDrop, multi, acceptTypes, maxFileSize, showSource, pendingRows, canChoose, canBrowse, pickerOpen, sourceActions,
 } = useUploadInput({
   props,
   model: modelValue,
   imageOnly: true,
-  emit, report: (message) => emit('validation:error', message),
+  emit,
 })
-const { rows, inputError, invalidModel, pending, pendingRows } = controller
+const { rows, inputError, invalidModel, pending } = controller
 const imageRows = computed<Extract<FileInputRow, { kind: 'value' }>[]>({
   get: () => rows.value.filter((row): row is Extract<FileInputRow, { kind: 'value' }> => row.kind === 'value'),
   set: (rows) => controller.reorder(rows.map((row) => row.id)),
@@ -40,7 +38,7 @@ const allowMove = () => !props.disabled && !invalidModel.value && !pending.value
 </script>
 
 <template>
-  <BaseInput v-bind="fieldProps()" :error="props.error || inputError" v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldAttrs(props, $attrs)" :error="props.error || inputError" v-slot="{ controlBindings }">
     <div class="flex flex-col gap-4">
       <Button v-if="invalidModel" type="button" variant="text" tone="error" :disabled="props.disabled" @click="controller.clearInvalid">Remove invalid value</Button>
       <Button v-else-if="inputError" type="button" variant="text" :disabled="props.disabled" @click="controller.clear">
@@ -68,15 +66,15 @@ const allowMove = () => !props.disabled && !invalidModel.value && !pending.value
               </div>
             </template>
           </Draggable>
-          <div v-for="row in pendingRows" :key="row.id" v-bind="{ 'data-testid': 'file-upload-progress' }" class="relative flex h-40 w-40 flex-col items-center justify-center gap-2 rounded-xl outline-dashed outline-2 outline-outline">
+          <div v-for="row in pendingRows" :key="row.id" class="relative flex h-40 w-40 flex-col items-center justify-center gap-2 rounded-xl outline-dashed outline-2 outline-outline">
             <Loader />
             <p role="status" aria-live="polite" class="text-xs">{{ row.stage === 'uploading' ? 'Uploading...' : 'Processing...' }}</p>
-            <span v-if="progressPercentage(row.progress) != null" class="text-xs">{{ progressPercentage(row.progress) }}%</span>
+            <span v-if="row.percent != null" class="text-xs">{{ row.percent }}%</span>
             <IconButton variant="filled" type="button" tone="error" ariaLabel="Remove pending image" :disabled="props.disabled" @click="controller.remove(row.id)">
               <Icon name="delete-bin" />
             </IconButton>
           </div>
-          <Menu v-if="canAdd && (multi || rows.length === 0)">
+          <Menu v-if="showSource">
             <MenuTrigger as-child :disabled="props.disabled || invalidModel">
               <button ref="dropZone" type="button" :disabled="props.disabled" aria-label="Choose image source"
                 class="m3-state-layer relative flex h-40 w-40 items-center justify-center rounded-xl outline-dashed outline-2 outline-outline-variant"
@@ -86,18 +84,14 @@ const allowMove = () => !props.disabled && !invalidModel.value && !pending.value
               </button>
             </MenuTrigger>
             <MenuContent align="start" :side-offset="4">
-              <MenuItem :disabled="props.disabled || !canAdd" @select="openDevicePicker">
-                <template #leading><Icon name="upload-cloud" size="sm" /></template>
-                Upload from device
-              </MenuItem>
-              <MenuItem v-if="canBrowse" :disabled="props.disabled || !canAdd" @select="openFileManager">
-                <template #leading><Icon name="folder-2" size="sm" /></template>
-                Choose from file manager
+              <MenuItem v-for="action in sourceActions" :key="action.icon" :disabled="!canChoose" @select="action.select">
+                <template #leading><Icon :name="action.icon" size="sm" /></template>
+                {{ action.label }}
               </MenuItem>
             </MenuContent>
           </Menu>
-          <input v-bind="{ ...nativeAttrs(), ...controlBindings, required: false }" ref="fileInput" type="file" hidden
-            :disabled="props.disabled || !canAdd" :multiple="multi" :accept="acceptTypes.join(',') || undefined" @change="handleInputChange" />
+          <input v-bind="nativeAttrs($attrs, { ...controlBindings, required: false })" ref="fileInput" type="file" hidden
+            :disabled="!canChoose" :multiple="multi" :accept="acceptTypes.join(',') || undefined" @change="handleInputChange" />
         </div>
       </div>
     </div>

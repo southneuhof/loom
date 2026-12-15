@@ -4,16 +4,9 @@ import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps({
-  checked: {
-    type: Boolean,
-    required: false,
-    default: false,
-  },
-  description: {
-    type: String,
-    required: false,
-  },
+defineProps({
+  checked: { type: Boolean, default: false },
+  description: String,
   direction: {
     type: String as PropType<'column' | 'row'>,
     default: 'row',
@@ -22,28 +15,23 @@ const props = defineProps({
 
 const attrs = useAttrs()
 const emit = defineEmits<{ 'update:checked': [value: boolean] }>()
+const controlKeys = ['id', 'name', 'disabled', 'required', 'tabindex']
 
-function controlAttrs(): Record<string, unknown> {
+function radioAttrs(control: boolean): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(attrs).filter(([key]) => key === 'id' || key === 'name' || key === 'disabled' || key === 'required' || key === 'tabindex' || key.startsWith('aria-')),
-  )
-}
-
-function wrapperAttrs(): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(attrs).filter(([key]) => key !== 'id' && key !== 'name' && key !== 'disabled' && key !== 'required' && key !== 'tabindex' && !key.startsWith('aria-')),
+    Object.entries(attrs).filter(([key]) => (controlKeys.includes(key) || key.startsWith('aria-')) === control),
   )
 }
 </script>
 
 <template>
   <RadioGroup
-    v-bind="wrapperAttrs()"
+    v-bind="radioAttrs(false)"
     :model-value="checked ? 'option' : ''"
     :class="direction === 'row' ? 'flex-row' : 'flex-col [&_[data-slot=radio-group-field]]:flex-col'"
   >
     <RadioGroupItem
-      v-bind="controlAttrs()"
+      v-bind="radioAttrs(true)"
       value="option"
       :label="description"
       @click="emit('update:checked', !checked)"

@@ -42,6 +42,25 @@ describe('resource commands', () => {
     expect(allowedRow.can('one', true)).toBe(true)
   })
 
+  it('requires every route grant and lets the adapter veto a public command', () => {
+    const resource = defineResource({
+      key: 'records',
+      identity: (record: Row) => record.id,
+      actions: {
+        inspect: { route: { name: 'inspection' }, permission: ['audit', 'read'], run: async () => undefined },
+        preview: { route: { name: 'preview' }, permission: null, run: async () => undefined },
+      },
+    })
+    const evaluate = createResourceRouteAccess([resource])
+    const grants = new Set(['read'])
+    const access = { allows: ({ permission }: { permission?: string | null }) => grants.has(permission ?? '') }
+    expect(evaluate('inspection', access)).toBe(false)
+    grants.add('audit')
+    expect(evaluate('inspection', access)).toBe(true)
+    expect(evaluate('preview', access)).toBe(false)
+    expect(evaluate('preview', { allows: ({ operation, permission }) => operation === 'preview' && permission === null })).toBe(true)
+  })
+
   it('refreshes related data only after a confirmed write', async () => {
     const client = createFrameworkQueryClient({ staleTime: Infinity })
     const queryKey = collectionKey({ resource: 'totals' })

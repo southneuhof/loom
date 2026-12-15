@@ -106,7 +106,7 @@ export function useExport<TSnapshot extends { document: ExportDocument }>(option
     runDownload: run,
   }))
 
-  watch([() => toValue(options.source), available], () => {
+  watch([() => available.value ? toValue(options.source) : undefined, available], () => {
     source.abort()
     source = new AbortController()
     queue = Promise.resolve()
