@@ -16,7 +16,7 @@ export interface CollectionReader<TRecord extends object, TQuery extends object>
 }
 export const collectionDefaults = (pageSize = 10) => ({ page: 1, pageSize })
 
-export function useCollection<TRecord extends object, TQuery extends object>(
+export function useCollection<TRecord extends object, TQuery extends object = Record<string, unknown>>(
   sourceGetter: () => CollectionSourceOptions<TRecord, TQuery>,
   options: UseCollectionOptions = {},
 ): CollectionReader<TRecord, TQuery> {

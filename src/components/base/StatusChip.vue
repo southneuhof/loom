@@ -6,6 +6,7 @@ const props = withDefaults(defineProps<{
   color?: 'primary' | 'secondary' | 'tertiary' | 'warning' | 'error' | 'info' | 'success' | 'neutral' | null
   variant?: 'fill' | 'tonal' | 'outline'
   interactive?: boolean
+  label?: string
 }>(), { color: 'primary', variant: 'fill', interactive: false })
 
 const colorMap = {
@@ -24,6 +25,6 @@ const tone = computed(() => props.color === null
 </script>
 
 <template>
-  <Chip v-if="interactive" variant="assist" :class="['w-fit whitespace-nowrap border-0', tone]"><slot /></Chip>
-  <span v-else :class="['inline-flex w-fit items-center whitespace-nowrap rounded-m3-sm px-2 py-1 m3-label-large', tone]"><slot /></span>
+  <Chip v-if="interactive" variant="assist" :class="['w-fit whitespace-nowrap border-0', tone]"><slot>{{ label }}</slot></Chip>
+  <span v-else :class="['inline-flex w-fit items-center whitespace-nowrap rounded-m3-sm px-2 py-1 m3-label-large', tone]"><slot>{{ label }}</slot></span>
 </template>
