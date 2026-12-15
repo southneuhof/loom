@@ -2,7 +2,6 @@ import { h, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createFrameworkQueryClient } from '../../../query/client'
 import SelectInput from '../SelectInput.vue'
-import type { SelectModelValue } from '../selectInput.types'
 import { mountCore } from '../../core/__tests__/harness'
 import { mountInput } from './harness'
 

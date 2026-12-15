@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { mountCore } from '../../core/__tests__/harness'
 import SelectInput from '../SelectInput.vue'
-import type { SelectModelValue } from '../selectInput.types'
 import '../../../test/tailwind.browser.css'
 
-function mountSelect(searchable: boolean, multi: boolean, initial: SelectModelValue) {
+type SelectValue = Record<string, unknown> | Record<string, unknown>[] | null
+
+function mountSelect(searchable: boolean, multi: boolean, initial: SelectValue) {
   const model = ref(initial)
   const submitted = vi.fn()
   const { host } = mountCore({
@@ -15,7 +16,7 @@ function mountSelect(searchable: boolean, multi: boolean, initial: SelectModelVa
         searchable, multi, 'aria-label': 'Item',
         data: [{ id: 'one', name: 'One' }, { id: 'two', name: 'Two' }],
         modelValue: model.value,
-        'onUpdate:modelValue': (v: SelectModelValue | undefined) => { model.value = v ?? null },
+        'onUpdate:modelValue': (v: SelectValue | undefined) => { model.value = v ?? null },
       }),
     ]),
   }, {})

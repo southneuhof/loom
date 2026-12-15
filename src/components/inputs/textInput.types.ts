@@ -6,4 +6,4 @@ export type TextInputProps = {
   placeholder?: string; prefix?: string; suffix?: string; icon?: string; type?: string
   field?: string; label?: string; helperMessage?: string; disabled?: boolean; error?: string; required?: boolean
 }
-export type PasswordInputProps = Omit<TextInputProps, 'type'> & { inputClass?: string }
+export type PasswordInputProps = Omit<TextInputProps, 'type'>
