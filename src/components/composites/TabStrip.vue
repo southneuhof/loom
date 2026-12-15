@@ -34,8 +34,6 @@ const head = useTemplateRef<HTMLSpanElement>('head')
 const scroller = useTemplateRef<HTMLDivElement>('scroller')
 const strip = useTemplateRef<HTMLDivElement>('strip')
 const overflow = ref(false)
-const fadeStart = ref(false)
-const fadeEnd = ref(false)
 const drag = ref<{ id: number; start: number; size: number; tabs: HTMLElement[]; index: number; position?: number }>()
 
 const position = computed(() => drag.value?.position ?? drag.value?.index ?? selected.value)
@@ -51,24 +49,10 @@ useMutationObserver(track, mutations => {
   }
 }, { childList: true, subtree: true })
 
-function syncOverflow() {
+useResizeObserver([scroller, track], () => {
   const el = scroller.value
-  if (!el) return
-  if (props.vertical) {
-    const canScroll = el.scrollHeight > el.clientHeight + 1
-    overflow.value = canScroll
-    fadeStart.value = canScroll && el.scrollTop > 1
-    fadeEnd.value = canScroll && el.scrollTop + el.clientHeight < el.scrollHeight - 1
-    return
-  }
-  const canScroll = el.scrollWidth > el.clientWidth + 1
-  const offset = Math.abs(el.scrollLeft)
-  overflow.value = canScroll
-  fadeStart.value = canScroll && offset > 1
-  fadeEnd.value = canScroll && offset + el.clientWidth < el.scrollWidth - 1
-}
-
-useResizeObserver([scroller, track], syncOverflow)
+  overflow.value = !!el && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+})
 
 function modified(event: MouseEvent) {
   return event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
@@ -161,8 +145,6 @@ useEventListener('keydown', event => { if (event.key === 'Escape') drag.value = 
       vertical,
       tonal,
       overflow,
-      'fade-start': fadeStart,
-      'fade-end': fadeEnd,
       pressed: drag,
       dragging: drag?.position !== undefined,
     }"
@@ -175,7 +157,7 @@ useEventListener('keydown', event => { if (event.key === 'Escape') drag.value = 
     @pointercancel="finish"
     @lostpointercapture="finish"
   >
-    <div ref="scroller" class="scroller" @scroll.passive="syncOverflow">
+    <div ref="scroller" class="scroller">
       <component
         :is="navigation ? 'nav' : 'div'"
         ref="track"
@@ -276,34 +258,6 @@ useEventListener('keydown', event => { if (event.key === 'Escape') drag.value = 
 .vertical .scroller { overflow-x: hidden; overflow-y: auto }
 .overflow .scroller { touch-action: auto }
 .overflow [data-state="active"] { touch-action: var(--pan) }
-
-.fade-start .scroller {
-  mask-image: linear-gradient(to right, transparent, black 20px);
-}
-.fade-end .scroller {
-  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
-}
-.fade-start.fade-end .scroller {
-  mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
-}
-.tab-strip:dir(rtl).fade-start .scroller {
-  mask-image: linear-gradient(to left, transparent, black 20px);
-}
-.tab-strip:dir(rtl).fade-end .scroller {
-  mask-image: linear-gradient(to left, black calc(100% - 20px), transparent);
-}
-.tab-strip:dir(rtl).fade-start.fade-end .scroller {
-  mask-image: linear-gradient(to left, transparent, black 20px, black calc(100% - 20px), transparent);
-}
-.vertical.fade-start .scroller {
-  mask-image: linear-gradient(to bottom, transparent, black 16px);
-}
-.vertical.fade-end .scroller {
-  mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
-}
-.vertical.fade-start.fade-end .scroller {
-  mask-image: linear-gradient(to bottom, transparent, black 16px, black calc(100% - 16px), transparent);
-}
 
 .tab-strip .track {
   position: relative;
