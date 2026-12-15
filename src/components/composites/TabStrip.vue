@@ -189,8 +189,8 @@ useEventListener('keydown', event => { if (event.key === 'Escape') drag.value = 
   --inset: 3px;
   --track-radius: calc(var(--height) / 2 + var(--inset) + 1px);
   --pan: pan-y pinch-zoom;
-  --fill: var(--md-sys-color-surface-bright);
-  --ink: var(--md-sys-color-primary);
+  --fill: var(--md-sys-color-primary);
+  --ink: var(--md-sys-color-on-primary);
   --edge: var(--md-sys-color-outline-variant);
   width: fit-content;
   max-width: 100%;
@@ -237,7 +237,6 @@ useEventListener('keydown', event => { if (event.key === 'Escape') drag.value = 
   z-index: -1;
   border-radius: var(--md-sys-shape-corner-full);
   background: var(--fill);
-  box-shadow: inset 0 0 0 1px var(--edge), 0 1px 2px color-mix(in srgb, var(--md-sys-color-shadow) 18%, transparent);
   pointer-events: none;
   translate: calc(100% * var(--index)) 0;
 }
