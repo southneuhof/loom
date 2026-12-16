@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="TValue extends string = string">
 import { computed, inject, useId } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 import { defaultAccessAdapter, resourceRuntimeKey } from '../../runtime'
@@ -6,16 +6,16 @@ import TabStrip from './TabStrip.vue'
 import type { ViewTabsItem, ViewTabsProps } from './viewTabs'
 export type { ViewTabsItem, RoutedTabItem, ViewTabsProps } from './viewTabs'
 
-const props = defineProps<ViewTabsProps>()
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
-defineSlots<{ panel?(props: { item: ViewTabsItem }): unknown }>()
+const props = defineProps<ViewTabsProps<TValue>>()
+const emit = defineEmits<{ 'update:modelValue': [value: TValue] }>()
+defineSlots<{ panel?(props: { item: ViewTabsItem<TValue> }): unknown }>()
 
 const id = useId()
 const router = inject(routerKey, null)
 const route = inject(routeLocationKey, null)
 const access = inject(resourceRuntimeKey, undefined)?.adapters.access ?? defaultAccessAdapter
 const routed = computed(() => props.modelValue === undefined)
-const sections = computed(() => props.items.filter((item): item is ViewTabsItem => item.to === undefined))
+const sections = computed(() => props.items.filter((item): item is ViewTabsItem<TValue> => item.to === undefined))
 const routes = computed(() => {
   if (!routed.value) return []
   if (!router || !route) throw new Error('[loom] Routed ViewTabs requires Vue Router.')
