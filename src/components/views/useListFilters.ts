@@ -39,11 +39,11 @@ export function useListFilters<Q extends object, I extends object, C extends obj
   const session = initial && useFormDraft({ definition: () => definition() ?? initial, initial: () => [draft()], context: () => table.value.context ?? ({} as C), disabled: () => false })
 
   let revision = 0
-  let pending: QueryValues | undefined
+  let pending: readonly QueryValues[] | undefined
   const cancelValidation = () => { revision++ }
   watch(query, values => {
     cancelValidation()
-    const echo = pending && equalValue(values, pending)
+    const echo = pending?.some(candidate => equalValue(values, candidate))
     pending = undefined
     if (!echo) session?.replaceBaseline([draft()])
   }, { deep: true })
@@ -65,17 +65,17 @@ export function useListFilters<Q extends object, I extends object, C extends obj
     }
     if (skipUnchanged && equalValue(next, query.value)) return true
     next.page = 1
-    pending = coerceQueryValues(next, collectionDefaults(table.value.defaultPageSize))
+    pending = [next, coerceQueryValues(next, collectionDefaults(table.value.defaultPageSize))]
     replaceQuery(next)
     return true
   }
 
   async function reset(popoverOnly = false) {
     if (!session) return
-    if (popoverOnly && inline.value.size) {
-      const defaults: Readonly<Record<string, unknown>> = definition()?.defaults ?? {}
-      for (const k of popoverKeys.value) session.setValue(k, defaults[k])
-    } else { session.reset(); session.settle() }
+    const defaults: Readonly<Record<string, unknown>> = definition()?.defaults ?? {}
+    const targets = popoverOnly && inline.value.size ? popoverKeys.value : Object.keys(definition()?.fields ?? {})
+    for (const k of targets) session.setValue(k, defaults[k])
+    session.settle()
     await apply()
   }
   if (session) { watch(session.editVersion, () => apply(), { flush: 'sync' }); session.start() }

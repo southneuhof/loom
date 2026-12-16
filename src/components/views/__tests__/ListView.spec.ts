@@ -7,6 +7,8 @@ import type { ListFilterField, ListViewSlotActions } from '../contracts'
 import type { QueryValues } from '../../../query/client'
 import { defineResource } from '../../../resources/define'
 import ListView from '../ListView.vue'
+import ListFilterPopover from '../ListFilterPopover.vue'
+import StatusChip from '../../base/StatusChip.vue'
 import SelectInput from '../../inputs/SelectInput.vue'
 import { flush, mountCore } from '../../core/__tests__/harness'
 
@@ -69,6 +71,7 @@ describe('ListView', () => {
     await flush()
     expect(replaced.find('h1')).toBeNull()
     expect(replaced.find('table')).toBeNull()
+    expect(replaced.find('[aria-label="Columns"]')).toBeNull()
 
     const empty = mountCore(ListView, { table: { columns: tableProps.columns, load: () => ({ data: [] }) } }, {
       slots: { empty: () => h('p', 'No roles found.') },
@@ -254,5 +257,44 @@ describe('ListView', () => {
     await click(bar.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!)
     expect(document.body.textContent).toContain('Delete Freezer A?')
     expect(document.body.textContent).toContain('Remove z1 permanently.')
+  })
+
+  it('runs standalone FilterPopover with ListFilters and renders StatusChip from options catalog', async () => {
+    const query = ref<QueryValues>({ severity: 'critical', retained: 'yes' })
+    const Host = defineComponent({
+      setup: () => () => h('div', [
+        h(ListFilterPopover, {
+          query: query.value,
+          filters: {
+            queryKeys: ['severity'],
+            schema: z.object({ severity: z.string().optional() }),
+            toDraft: (raw: Readonly<QueryValues>) => ({ severity: typeof raw.severity === 'string' ? raw.severity : undefined }),
+            fields: { severity: { label: 'Severity', renderer: 'text' } },
+          },
+          'onUpdate:query': (next: QueryValues) => { query.value = { ...next } },
+        }),
+        h(StatusChip, {
+          value: 'converted',
+          variant: 'tonal',
+          options: {
+            new: { color: 'primary', label: 'New' },
+            converted: { color: 'success', label: 'Converted' },
+          },
+        }),
+        h(StatusChip, { value: null, options: { new: { color: 'primary', label: 'New' } } }),
+      ]),
+    })
+    const view = mountCore(Host, {})
+    await flush()
+    expect(view.text()).toContain('Converted')
+    expect(view.text()).toContain('-')
+    expect(view.find('.bg-success-container')).not.toBeNull()
+
+    await click(view.find<HTMLButtonElement>('[aria-label="Filter"]')!)
+    expect(document.body.textContent).toContain('1 active')
+    await type(field('severity'), 'advisory')
+    expect(query.value).toMatchObject({ severity: 'advisory', retained: 'yes', page: 1 })
+    await click(button('Reset filter'))
+    expect(query.value).toEqual({ retained: 'yes', page: 1 })
   })
 })

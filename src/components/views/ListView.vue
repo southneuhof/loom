@@ -31,7 +31,7 @@ import { withCurrentQuery } from './routeQuery'
 import { useDeleteAction } from './useDeleteAction'
 import { useListFilters, type FilterSlotProps } from './useListFilters'
 
-const props = withDefaults(defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext, TId, TFilterOutput>>(), { columnControls: true, createRoute: undefined, detailRoute: undefined, updateRoute: undefined, export: undefined })
+const props = withDefaults(defineProps<ListViewProps<TRecord, TQuery, TFilterInput, TContext, TId, TFilterOutput>>(), { columnControls: undefined, createRoute: undefined, detailRoute: undefined, updateRoute: undefined, export: undefined })
 const emit = defineEmits<{ (event: 'update:query', query: QueryValues): void; (event: 'export-error', error: unknown): void; (event: 'update:expandedKeys', keys: readonly string[]): void; (event: 'row-reorder', payload: RowReorderPayload<TRecord>): void }>()
 type FilterProps = FilterSlotProps<TFilterInput, TFilterOutput>
 type CanFn = ListViewActions<TRecord>['can']
@@ -103,6 +103,7 @@ const createTarget = computed(() => (routes.value.createRoute && can.value?.('cr
 const filterState = useListFilters<TQuery, TFilterInput, TContext, TFilterOutput>(() => props.filters, table, currentQuery, replaceQuery)
 const { session: filterSession, slotProps: filterSlotProps, activeCount: popoverActiveCount, popoverKeys } = filterState
 const viewSlots = new Set(['header', 'title', 'description', 'inline-filters', 'body', 'collection', 'header-actions', 'export-action', 'column-dialog', 'row-view-action', 'row-edit-action', 'row-delete-action', 'footer', 'row-actions', 'above-body', 'toolbar'])
+const showColumnControls = computed(() => props.columnControls ?? !slots.body)
 const columnFields = computed(() => resolveDisplayFields({ entries: table.value.columns, labels: table.value.labels, context: table.value.context, surface: 'table', formatters }))
 const columnKeys = computed(() => columnFields.value.map(f => f.key))
 const columnPreferences = useTablePreferences(() => table.value.namespace, columnKeys, () => table.value.minColumnWidth ?? 96)
@@ -213,7 +214,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
       <template #toolbar>
         <SearchBox class="min-w-0 flex-1 sm:w-72 sm:flex-none" :model-value="String(currentQuery.search ?? '')" @update:model-value="search => setQuery({ search: search || undefined, page: 1 })" />
         <ListFilterPopover v-if="props.filterControls !== 'slot' && popoverKeys.length" :session="filterSession" :sections="filters?.sections" :context="table.context" :exclude-keys="filters?.inlineKeys" :active-count="popoverActiveCount" :label="filters?.label" :reset-label="filters?.resetLabel" :apply="() => filterState.apply(true)" @reset="filterState.reset(true)" />
-        <ListColumnsDialog v-if="columnControls" :columns="columnFields.filter(f => f.key !== tree?.treeColumn)" :visible-columns="columnPreferences.visibleKeys.value" @update:visible-columns="setVisibleColumns" @reset="columnPreferences.resetColumns">
+        <ListColumnsDialog v-if="showColumnControls" :columns="columnFields.filter(f => f.key !== tree?.treeColumn)" :visible-columns="columnPreferences.visibleKeys.value" @update:visible-columns="setVisibleColumns" @reset="columnPreferences.resetColumns">
           <template v-if="$slots['column-dialog']" #default><slot name="column-dialog" :columns="columnFields" :reset="columnPreferences.resetColumns" /></template>
         </ListColumnsDialog>
         <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
