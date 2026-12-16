@@ -161,6 +161,11 @@ function updateScrollOverflow() {
 }
 useResizeObserver([scrollContainer, tableElement, actionHeader], updateScrollOverflow)
 const visibleColumns = computed(() => table.getVisibleLeafColumns())
+const resolvedFooterRows = computed(() =>
+  typeof props.footerRows === 'function'
+    ? props.footerRows({ records: props.records, context: props.resultContext }) ?? []
+    : props.footerRows ?? []
+)
 const footerProps = () => ({ columns: visibleColumns.value.map(columnField), prefix: !!slots['row-prefix'], actions: !!slots['row-actions'] })
 watch([scrollContainer, tableElement, visibleColumns, tableData, columnSizing], updateScrollOverflow, { flush: 'post' })
 
@@ -248,7 +253,7 @@ function resolvedCells(row: Row<TRecord>) {
               <TableFooterRows v-else v-bind="footerProps()" :rows="entry.rows" :row-mounted="el => registerRow(el, entry.row.id, true)" />
             </template>
           </tbody>
-          <tfoot v-if="props.footerRows?.length"><TableFooterRows v-bind="footerProps()" :rows="props.footerRows" /></tfoot>
+          <tfoot v-if="resolvedFooterRows.length"><TableFooterRows v-bind="footerProps()" :rows="resolvedFooterRows" /></tfoot>
         </table>
       </div>
       <nav v-if="showPagination" class="flex flex-wrap items-center justify-between gap-3 px-1 pt-1" aria-label="Pagination">

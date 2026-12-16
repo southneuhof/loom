@@ -92,4 +92,27 @@ describe('TreeTable', () => {
     await flush(10)
     expect(sorted.text()).toContain('Collection query does not match querySchema at "search"')
   })
+
+  it('defaults children to the children property and accepts a property name', async () => {
+    const view = mountCore(TreeTable, {
+      columns: { name: { label: 'Name' } },
+      data: [{ id: 'root-a', name: 'Root A', children: [{ id: 'a1', name: 'Child A1', children: [] }, { id: 'a2', name: 'Child A2', children: [] }] }],
+      rowKey: 'id',
+      treeColumn: 'name',
+      defaultExpandedKeys: ['root-a'],
+    })
+    await flush()
+    expect(visibleNames(view)).toEqual(['Root A', 'Child A1', 'Child A2'])
+
+    const keyed = mountCore(TreeTable, {
+      columns: { name: { label: 'Name' } },
+      data: [{ id: 'p', name: 'Parent', items: [{ id: 'c', name: 'Child', items: [] }] }],
+      rowKey: 'id',
+      children: 'items',
+      treeColumn: 'name',
+      defaultExpandedKeys: ['p'],
+    })
+    await flush()
+    expect(visibleNames(keyed)).toEqual(['Parent', 'Child'])
+  })
 })

@@ -35,7 +35,8 @@ export interface TreeRowScope<TRecord extends object> { record: TRecord; index: 
 export type SubtreeFooterRows<TRecord extends object> = (scope: TreeRowScope<TRecord>) => readonly TableFooterRow[] | undefined
 export type TreePresentationOptions<TRecord extends object> = {
   rowKey: NonNullable<TablePresentationOptions<TRecord, object>['rowKey']>
-  children: (record: TRecord) => readonly TRecord[]; treeColumn: string
+  children?: Extract<keyof TRecord, string> | ((record: TRecord) => readonly TRecord[])
+  treeColumn: string
   expandedKeys?: readonly string[]; defaultExpandedKeys?: readonly string[] | 'all'
   subtreeFooterRows?: SubtreeFooterRows<TRecord>
 }

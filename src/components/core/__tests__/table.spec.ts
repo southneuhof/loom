@@ -73,4 +73,21 @@ describe('Table core', () => {
     view.find('tbody tr:first-child td:first-child')!.click()
     expect(onRowClick).toHaveBeenCalledWith(rows[0], 0)
   })
+
+  it('computes dynamic footerRows from records and result context', async () => {
+    const view = mountCore(Table, {
+      columns: { name: { label: 'Name' }, qty: { label: 'Qty', align: 'end' } },
+      load: async () => ({ data: [{ id: 1, name: 'A', qty: 2 }, { id: 2, name: 'B', qty: 3 }], context: { label: 'Total' } }),
+      footerRows: ({ records, context }) => [{
+        key: 'total',
+        cells: {
+          name: { text: String((context as { label: string }).label) },
+          qty: { text: records.reduce((sum, r) => sum + Number((r as { qty: number }).qty), 0), align: 'end' },
+        },
+      }],
+    })
+    await flush(10)
+    expect(view.find('tfoot')?.textContent).toContain('Total')
+    expect(view.find('tfoot')?.textContent).toContain('5')
+  })
 })

@@ -16,7 +16,8 @@ function buildTreeTableIndex<TRecord extends object>(
     if ((typeof value !== 'string' && typeof value !== 'number') || value === '') throw new Error('[loom] TreeTable rowKey must resolve to a nonempty string or a number.')
     const key = String(value)
     if (parentKeys.has(key)) throw new Error(`[loom] TreeTable has a duplicate key "${key}".`)
-    const children = getChildren(record)
+    const rawChildren = typeof getChildren === 'function' ? getChildren(record) : Reflect.get(record, getChildren ?? 'children')
+    const children = Array.isArray(rawChildren) ? rawChildren as readonly TRecord[] : []
     entries.set(record, { key, children }); parentKeys.set(key, parent)
     if (children.length) branchKeys.push(key)
     for (let i = children.length - 1; i >= 0; i--) stack.push({ record: children[i], parent: key })

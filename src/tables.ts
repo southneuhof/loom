@@ -68,6 +68,10 @@ export interface CollectionQueryOptions<TQuery extends object> {
   reorderable?: boolean
 }
 
+export type TableFooterRows<TRecord extends object = Record<string, unknown>> =
+  | readonly TableFooterRow[]
+  | ((scope: { readonly records: readonly TRecord[]; readonly context?: unknown }) => readonly TableFooterRow[] | undefined)
+
 export interface TablePresentationOptions<TRecord extends object, TQuery extends object> extends CollectionQueryOptions<TQuery> {
   density?: 'comfortable' | 'compact'
   minColumnWidth?: number
@@ -75,7 +79,7 @@ export interface TablePresentationOptions<TRecord extends object, TQuery extends
   visibleColumns?: readonly string[]
   columnSizing?: Readonly<Record<string, number>>
   rowKey?: string | ((record: TRecord) => string | number)
-  footerRows?: readonly TableFooterRow[]
+  footerRows?: TableFooterRows<TRecord>
 }
 
 export function defineTable<TSchema extends RawSchema<object, object>, const TColumns extends object>(
