@@ -9,6 +9,7 @@ import { defineResource } from '../../../resources/define'
 import ListView from '../ListView.vue'
 import ListFilterPopover from '../ListFilterPopover.vue'
 import StatusChip from '../../base/StatusChip.vue'
+import SearchBox from '../../inputs/SearchBox.vue'
 import SelectInput from '../../inputs/SelectInput.vue'
 import { flush, mountCore } from '../../core/__tests__/harness'
 
@@ -296,5 +297,11 @@ describe('ListView', () => {
     expect(query.value).toMatchObject({ severity: 'advisory', retained: 'yes', page: 1 })
     await click(button('Reset filter'))
     expect(query.value).toEqual({ retained: 'yes', page: 1 })
+
+    const defaultSearch = mountCore(SearchBox, {})
+    expect(defaultSearch.find('[data-slot="search-bar"]')?.className).toContain('sm:w-72')
+    const wideSearch = mountCore(SearchBox, { class: 'sm:w-96' })
+    expect(wideSearch.find('[data-slot="search-bar"]')?.className).toContain('sm:w-96')
+    expect(wideSearch.find('[data-slot="search-bar"]')?.className).not.toContain('sm:w-72')
   })
 })

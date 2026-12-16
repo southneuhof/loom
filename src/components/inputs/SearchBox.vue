@@ -26,7 +26,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <template>
   <SearchBar :model-value="value" :placeholder="placeholder" :clearable="clearable" :ariaLabel="ariaLabel ?? props['aria-label']"
-    @update:model-value="updateValue" @clear="clear" v-bind="$attrs">
+    class="min-w-0 w-full sm:w-72" @update:model-value="updateValue" @clear="clear" v-bind="$attrs">
     <template v-for="(_, name) in $slots" :key="name" #[name]><slot :name="name" /></template>
   </SearchBar>
 </template>
