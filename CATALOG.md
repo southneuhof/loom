@@ -32,19 +32,20 @@ Generated from the public package exports. Run `pnpm run catalog:generate` to up
 `RawSchema`, `RawSchemaInput`, `RawSchemaOutput`, `RecordIdentity`, `RecordIdentityValue`, `RecordLoadContext`,
 `RecordReader`, `RecordResult`, `RemixIconName`, `RendererRegistriesInput`, `Resource`, `ResourceBinding`,
 `ResourceCreateDeclaration`, `ResourceCustomCommand`, `ResourceCustomContext`, `ResourceCustomHandle`, `ResourceCustomPermission`, `ResourceDeleteDeclaration`,
-`ResourceDetailDeclaration`, `ResourceIdentityFunction`, `ResourceIdentityValue`, `ResourceListDeclaration`, `ResourceOperation`, `ResourceRoute`,
-`ResourceRouteParams`, `ResourceRoutePermission`, `ResourceRouteRequirement`, `ResourceRuntime`, `ResourceStaticRoute`, `ResourceUpdateDeclaration`,
-`ResourceVisibility`, `RouteTarget`, `RoutedTabItem`, `RowReorderPayload`, `SchemaIssue`, `SchemaParseResult`,
-`SearchBox`, `SelectInput`, `Source`, `StandardRowOperation`, `StatusChip`, `SubmitError`,
-`SubtreeFooterRows`, `SwitchInput`, `Table`, `TableColumn`, `TableColumnCell`, `TableColumnContext`,
-`TableColumnEntry`, `TableColumnsContext`, `TableContent`, `TableContentProps`, `TableDefinition`, `TableFooterCell`,
-`TableFooterRow`, `TableInput`, `TableProps`, `TagInput`, `TextInput`, `TextareaInput`,
-`TimeInput`, `Toast`, `TreePresentationOptions`, `TreeRowContext`, `TreeRowScope`, `TreeTable`,
-`TreeTableProps`, `UiAdapter`, `UploadContext`, `UploadOperation`, `UploadProgress`, `UseCollectionOptions`,
-`ViewTabs`, `ViewTabsItem`, `ViewTabsProps`, `WriteRefreshError`, `createFrameworkQueryClient`, `createPageReadiness`,
-`createResourceRouteAccess`, `createResourceRuntime`, `defaultDataAdapter`, `defineDetail`, `defineForm`, `defineResource`,
-`defineTable`, `isStandardRowOperation`, `useAssetAdapter`, `useCollection`, `useFrameworkQueryClient`, `useLoader`,
-`useNamespacedQuery`, `usePageReadiness`, `useRecord`, `useResource`, `useResourceRuntime`
+`ResourceDetailDeclaration`, `ResourceIdentityFunction`, `ResourceIdentityValue`, `ResourceInvalidation`, `ResourceListDeclaration`, `ResourceOperation`,
+`ResourceRoute`, `ResourceRouteParams`, `ResourceRoutePermission`, `ResourceRouteRequirement`, `ResourceRuntime`, `ResourceStaticRoute`,
+`ResourceUpdateDeclaration`, `ResourceVisibility`, `RouteTarget`, `RoutedTabItem`, `RowReorderPayload`, `SchemaIssue`,
+`SchemaParseResult`, `SearchBox`, `SelectInput`, `Source`, `StandardRowOperation`, `StatusChip`,
+`SubmitError`, `SubtreeFooterRows`, `SwitchInput`, `Table`, `TableColumn`, `TableColumnCell`,
+`TableColumnContext`, `TableColumnEntry`, `TableColumnsContext`, `TableContent`, `TableContentProps`, `TableDefinition`,
+`TableFooterCell`, `TableFooterRow`, `TableInput`, `TableProps`, `TagInput`, `TextInput`,
+`TextareaInput`, `TimeInput`, `Toast`, `TreePresentationOptions`, `TreeRowContext`, `TreeRowScope`,
+`TreeTable`, `TreeTableProps`, `UiAdapter`, `UploadContext`, `UploadOperation`, `UploadProgress`,
+`UseCollectionOptions`, `ViewTabs`, `ViewTabsItem`, `ViewTabsProps`, `WriteRefreshError`, `createFrameworkQueryClient`,
+`createPageReadiness`, `createResourceRouteAccess`, `createResourceRuntime`, `defaultDataAdapter`, `defineDetail`, `defineForm`,
+`defineResource`, `defineTable`, `invalidateResourceData`, `isStandardRowOperation`, `useAssetAdapter`, `useCollection`,
+`useFrameworkQueryClient`, `useLoader`, `useNamespacedQuery`, `usePageReadiness`, `useRecord`, `useResource`,
+`useResourceRuntime`
 
 ## `@southneuhof/loom/assets`
 

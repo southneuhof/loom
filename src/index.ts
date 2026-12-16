@@ -18,8 +18,8 @@ export {
   type ResourceOperation, type StandardRowOperation, type AccessRequest, type AccessAdapter,
 } from './contracts'
 export type { RawSchema, RawSchemaInput, RawSchemaOutput, SchemaParseResult } from './schemas'
-export type { QueryNamespace, QueryValues, QueryLocationAdapter, QueryKey } from './query/client'
-export { createFrameworkQueryClient, useFrameworkQueryClient } from './query/client'
+export type { QueryNamespace, QueryValues, QueryLocationAdapter, QueryKey, ResourceInvalidation } from './query/client'
+export { createFrameworkQueryClient, invalidateResourceData, useFrameworkQueryClient } from './query/client'
 export { useNamespacedQuery, type NamespacedQuery, type NamespacedQueryOptions } from './query/namespace'
 export { useLoader } from './query/loader'
 export { createPageReadiness, usePageReadiness } from './query/client'
