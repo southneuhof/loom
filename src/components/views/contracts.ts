@@ -37,7 +37,7 @@ export type FormViewSlots<
   TKeys extends string = Extract<keyof TInput, string>, TContext extends object = Ctx, TFields extends object = {},
 > = FormSlots<TInput, TKeys, TOutput, TResult, TContext> & {
   saved?: (props: { readonly result: TResult; readonly values: Ctx; readonly retryNavigation: () => Promise<void> }) => unknown
-  header?: () => unknown; controls?: () => unknown
+  header?: () => unknown; title?: () => unknown; description?: () => unknown; 'header-actions'?: () => unknown
   body?: (props: { readonly form: FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> }) => unknown
   footer?: (props: { readonly draft: FormDraftSnapshot<TInput> | undefined }) => unknown
 }

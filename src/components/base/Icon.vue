@@ -1,5 +1,6 @@
 <script lang="ts">
-export type RemixIconName = string
+import type { RemixIconName } from './remixicon.types'
+export type { RemixIconName }
 const sizes: Record<string, string> = {
   xs: 'w-[12px] h-[12px] text-xs', sm: 'w-[14px] h-[14px] text-sm', base: 'w-[16px] h-[16px] text-base',
   lg: 'w-[18px] h-[18px] text-lg', xl: 'w-[20px] h-[20px] text-xl', '2xl': 'w-[24px] h-[24px] text-2xl',

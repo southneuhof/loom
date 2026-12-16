@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@southneuhof/loom-m3-vue'
-import Icon from '../base/Icon.vue'
+import Icon, { type RemixIconName } from '../base/Icon.vue'
 
 defineProps<{
   triggerDisabled?: boolean
   canChoose: boolean
-  actions: readonly { label: string; icon: string; select: () => void }[]
+  actions: readonly { label: string; icon: RemixIconName; select: () => void }[]
 }>()
 </script>
 

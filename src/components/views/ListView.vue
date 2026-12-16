@@ -38,16 +38,18 @@ type CanFn = ListViewActions<TRecord>['can']
 const slots = defineSlots<{
   [name: `cell:${string}`]: (props: { value: unknown; record: TRecord; field: unknown; index: number }) => unknown
   collection?: (props: CollectionSlotProps<TRecord, TQuery> & { actions?: ListViewSlotActions<TRecord>; rowActions: typeof RowActions; exportControls: ExportControls }) => unknown
-  'row-actions-view'?: (props: { record: TRecord; can?: CanFn; target: RouteTarget }) => unknown
-  'row-actions-edit'?: (props: { record: TRecord; can?: CanFn; target: RouteTarget }) => unknown
-  'row-actions-delete'?: (props: { record: TRecord; can?: CanFn; deleteRecord?: ListViewSlotActions<TRecord>['deleteRecord']; deleteState: ListViewDeleteState }) => unknown
-  'create-action'?: (props: { can?: CanFn; target: RouteTarget }) => unknown
-  'resource-action'?: (props: { exportControls: ExportControls }) => unknown
+  'row-view-action'?: (props: { record: TRecord; can?: CanFn; target: RouteTarget }) => unknown
+  'row-edit-action'?: (props: { record: TRecord; can?: CanFn; target: RouteTarget }) => unknown
+  'row-delete-action'?: (props: { record: TRecord; can?: CanFn; deleteRecord?: ListViewSlotActions<TRecord>['deleteRecord']; deleteState: ListViewDeleteState }) => unknown
+  'header-actions'?: (props: { exportControls: ExportControls }) => unknown
   'export-action'?: (props: { exportControls: ExportControls }) => unknown
   'column-dialog'?: (props: { columns: typeof columnFields.value; reset: () => void }) => unknown
-  header?: (props: { exportControls: ExportControls }) => unknown; empty?: () => unknown; footer?: (props: { exportControls: ExportControls }) => unknown
+  header?: (props: { exportControls: ExportControls }) => unknown
+  title?: (props: { exportControls: ExportControls }) => unknown
+  description?: (props: { exportControls: ExportControls }) => unknown
+  empty?: () => unknown; footer?: (props: { exportControls: ExportControls }) => unknown
   'inline-filters'?: (props: FilterProps) => unknown; 'row-actions'?: (props: { record: TRecord }) => unknown
-  context?: (props: FilterProps & Pick<CollectionSlotProps<TRecord, TQuery>, 'context' | 'loading' | 'error'> & { query: QueryValues }) => unknown
+  'above-body'?: (props: FilterProps & Pick<CollectionSlotProps<TRecord, TQuery>, 'context' | 'loading' | 'error'> & { query: QueryValues }) => unknown
   toolbar?: (props: { exportControls: ExportControls } & FilterProps) => unknown
   body?: (props: CollectionSlotProps<TRecord, TQuery> & { setQuery: (patch: QueryValues) => void; replaceQuery: (values: QueryValues) => void; table: TableContentProps<TRecord, TQuery, TContext>; exportControls: ExportControls }) => unknown
 }>()
@@ -100,7 +102,7 @@ const createTarget = computed(() => (routes.value.createRoute && can.value?.('cr
 
 const filterState = useListFilters<TQuery, TFilterInput, TContext, TFilterOutput>(() => props.filters, table, currentQuery, replaceQuery)
 const { session: filterSession, slotProps: filterSlotProps, activeCount: popoverActiveCount, popoverKeys } = filterState
-const viewSlots = new Set(['header', 'inline-filters', 'body', 'collection', 'create-action', 'resource-action', 'export-action', 'column-dialog', 'row-actions-view', 'row-actions-edit', 'row-actions-delete', 'footer', 'row-actions', 'context', 'toolbar'])
+const viewSlots = new Set(['header', 'title', 'description', 'inline-filters', 'body', 'collection', 'header-actions', 'export-action', 'column-dialog', 'row-view-action', 'row-edit-action', 'row-delete-action', 'footer', 'row-actions', 'above-body', 'toolbar'])
 const columnFields = computed(() => resolveDisplayFields({ entries: table.value.columns, labels: table.value.labels, context: table.value.context, surface: 'table', formatters }))
 const columnKeys = computed(() => columnFields.value.map(f => f.key))
 const columnPreferences = useTablePreferences(() => table.value.namespace, columnKeys, () => table.value.minColumnWidth ?? 96)
@@ -116,8 +118,8 @@ function rowActionBindings(record: TRecord) {
   return {
     record, can: allowed, canDelete, identity, deleteState: deleteAction.state(identity),
     links: [
-      { slot: 'row-actions-view', icon: 'eye', label: props.actionLabels?.view ?? 'View', target: detailRoute && allowed?.('detail', record) !== false ? detailRoute(record) : undefined },
-      { slot: 'row-actions-edit', icon: 'edit', label: props.actionLabels?.edit ?? 'Edit', target: updateRoute && allowed?.('update', record) !== false ? updateRoute(record) : undefined },
+      { slot: 'row-view-action', icon: 'eye', label: props.actionLabels?.view ?? 'View', target: detailRoute && allowed?.('detail', record) !== false ? detailRoute(record) : undefined },
+      { slot: 'row-edit-action', icon: 'edit', label: props.actionLabels?.edit ?? 'Edit', target: updateRoute && allowed?.('update', record) !== false ? updateRoute(record) : undefined },
     ] as const,
   }
 }
@@ -187,7 +189,7 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
             <RouterLink v-slot="{ href, navigate }" custom :to="target"><IconButton variant="standard" as="a" v-bind="{ href }" :ariaLabel="label" @click.stop="navigate"><Icon :name="icon" size="base" /></IconButton></RouterLink>
           </slot>
         </template>
-        <slot v-if="canDelete" name="row-actions-delete" v-bind="{ record, can: rowCan, deleteRecord: customActions.deleteRecord, deleteState }">
+        <slot v-if="canDelete" name="row-delete-action" v-bind="{ record, can: rowCan, deleteRecord: customActions.deleteRecord, deleteState }">
           <DeleteConfirmation v-if="identity !== undefined" :state="deleteState" show-error :open="deleteAction.openKey.value === identity" :confirm="() => deleteAction.confirm(record, identity)" @update:open="deleteAction.setOpen(identity, $event)">
             <IconButton variant="standard" tone="error" :ariaLabel="props.actionLabels?.delete ?? 'Delete'" :disabled="deleteState.pending" @click.stop><Icon name="delete-bin" size="base" /></IconButton>
           </DeleteConfirmation>
@@ -197,6 +199,8 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
     </DefineRowActions>
     <PageHeader :title="title ?? list?.title" :description="description ?? list?.description">
       <template v-if="$slots.header" #header><slot name="header" :export-controls="exportControls" /></template>
+      <template v-if="$slots.title" #title><slot name="title" :export-controls="exportControls" /></template>
+      <template v-if="$slots.description" #description><slot name="description" :export-controls="exportControls" /></template>
       <template #toolbar>
         <SearchBox class="min-w-0 flex-1 sm:w-72 sm:flex-none" :model-value="String(currentQuery.search ?? '')" @update:model-value="search => setQuery({ search: search || undefined, page: 1 })" />
         <ListFilterPopover v-if="props.filterControls !== 'slot' && popoverKeys.length" :session="filterSession" :sections="filters?.sections" :context="table.context" :exclude-keys="filters?.inlineKeys" :active-count="popoverActiveCount" :label="filters?.label" :reset-label="filters?.resetLabel" :apply="() => filterState.apply(true)" @reset="filterState.reset(true)" />
@@ -212,20 +216,18 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
         </slot>
         <slot name="toolbar" :export-controls="exportControls" v-bind="filterSlotProps" />
       </template>
-      <template v-if="createTarget || $slots['resource-action']" #controls>
-        <slot v-if="$slots['resource-action']" name="resource-action" :export-controls="exportControls" />
-        <slot v-if="createTarget" name="create-action" v-bind="{ can, target: createTarget }">
-          <RouterLink v-slot="{ href, navigate }" :to="createTarget" custom>
-            <Button as="a" v-bind="{ href }" @click="navigate"><template #leading><Icon name="add" /></template>{{ props.actionLabels?.create ?? 'Create' }}</Button>
-          </RouterLink>
-        </slot>
+      <template v-if="createTarget || $slots['header-actions']" #header-actions>
+        <slot v-if="$slots['header-actions']" name="header-actions" :export-controls="exportControls" />
+        <RouterLink v-if="createTarget" v-slot="{ href, navigate }" :to="createTarget" custom>
+          <Button as="a" v-bind="{ href }" @click="navigate"><template #leading><Icon name="add" /></template>{{ props.actionLabels?.create ?? 'Create' }}</Button>
+        </RouterLink>
       </template>
       <template v-if="exportControls.error || $slots['inline-filters']" #subbar>
         <p v-if="exportControls.error" role="alert" class="break-words text-sm text-error">{{ exportControls.error.message }}</p>
         <div v-if="$slots['inline-filters']" class="flex flex-wrap items-center gap-2"><slot name="inline-filters" v-bind="filterSlotProps" /></div>
       </template>
     </PageHeader>
-    <slot name="context" v-bind="{ ...filterSlotProps, context, loading, error, query: currentQuery }" />
+    <slot name="above-body" v-bind="{ ...filterSlotProps, context, loading, error, query: currentQuery }" />
     <component :is="props.bodyVariant === 'plain' ? 'div' : Card" v-bind="props.bodyVariant === 'plain' ? { class: 'is-list-view-body flex flex-col gap-2' } : { variant: 'outlined', class: 'bg-surface-container gap-0 p-0' }">
       <slot name="body" v-bind="{ ...collectionScope, table: content, setQuery, replaceQuery, exportControls }">
         <div :class="props.bodyVariant === 'plain' ? '' : 'p-3 sm:p-4'">

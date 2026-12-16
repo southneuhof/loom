@@ -32,10 +32,10 @@ export type DialogFormProps<TInput extends object = Record<string, unknown>, TOu
   FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields> & DialogFormPresentationProps
 type RequestClose = (reason: DialogFormCloseReason) => Promise<boolean>
 export type DialogFormSlots<TInput extends object, TKeys extends string = Extract<keyof TInput, string>, TOutput extends object = TInput,
-  TResult = unknown, TContext extends object = DefaultContext> = Omit<FormSlots<TInput, TKeys, TOutput, TResult, TContext>, 'actions'> &
-  { [K in 'title' | 'description' | 'header' | 'footer']?: (props: { readonly requestClose: RequestClose }) => unknown } & {
+  TResult = unknown, TContext extends object = DefaultContext> = Omit<FormSlots<TInput, TKeys, TOutput, TResult, TContext>, 'form-actions'> &
+  { [K in 'title' | 'description' | 'before-form' | 'after-form']?: (props: { readonly requestClose: RequestClose }) => unknown } & {
     trigger?: (props: { readonly setOpen: (value: boolean) => void; readonly disabled: boolean }) => unknown
-    actions?: (props: Omit<FormActionSlotProps<TInput, TOutput, TResult, TContext>, 'submit'> & {
+    'form-actions'?: (props: Omit<FormActionSlotProps<TInput, TOutput, TResult, TContext>, 'submit'> & {
       submit: (options?: FormSubmitOptions<TInput, TOutput, TResult, TContext>) => Promise<void> | undefined; requestClose: RequestClose
     }) => unknown
   }

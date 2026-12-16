@@ -45,10 +45,10 @@ const allowMove = () => !props.disabled && !invalidModel.value && !pending.value
             <template #item="{ element }">
               <div class="m3-state-layer w-fit cursor-move rounded-xl" @dragover.prevent @drop="handleDrop">
                 <ImagePreview :image-u-r-l="'kind' in element.value ? undefined : objectUrl(element.value)" :asset="'kind' in element.value ? element.value : undefined" class="h-40 w-40">
-                  <template #actions>
+                  <template #overlay-actions>
                     <IconButton variant="filled" tone="error" ariaLabel="Remove image" :disabled="props.disabled || invalidModel" type="button" @click="controller.remove(element.id)"><Icon name="delete-bin" /></IconButton>
                   </template>
-                  <template #image-description>{{ element.value.name }}</template>
+                  <template #caption>{{ element.value.name }}</template>
                 </ImagePreview>
               </div>
             </template>

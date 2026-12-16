@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type PropType } from 'vue'
 import { TextField } from '@southneuhof/loom-m3-vue'
-import Icon from '../base/Icon.vue'
+import Icon, { type RemixIconName } from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps, type ValidationEvents } from './commonprops'
 import { fieldAttrs, nativeAttrs } from './fieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
-  suffix: { type: String, default: '' }, prefix: { type: String, default: '' }, icon: { type: String, default: '' },
+  suffix: { type: String, default: '' }, prefix: { type: String, default: '' }, icon: { type: String as PropType<RemixIconName>, default: undefined },
   placeholder: { type: [String, Number], default: '' }, min: [Number, String], max: [Number, String], step: [Number, String],
   defaultValue: Number, locale: { type: String, default: 'en-US' }, currency: { type: String, default: '' },
   ...commonProps,
 })
+defineSlots<{ label?: () => unknown; trailing?: () => unknown }>()
 
 const signedDecimal = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/
 const finite = (v: string | undefined) => v === '' ? undefined : (Number.isFinite(Number(v)) ? Number(v) : null)
@@ -73,7 +74,7 @@ const localizedPrefix = computed(() => props.prefix || (props.currency
         :prefix="localizedPrefix || undefined" :suffix="props.suffix || undefined" :placeholder="String(placeholder)"
         :error="Boolean(error)" @beforeinput="numberInput.guard" @input="emitChange" @focus="focus" @blur="blur">
         <template v-if="props.icon" #leading><Icon :name="props.icon" /></template>
-        <template v-if="$slots.action" #trailing><slot name="action" /></template>
+        <template v-if="$slots.trailing" #trailing><slot name="trailing" /></template>
       </TextField>
     </template>
   </BaseInput>

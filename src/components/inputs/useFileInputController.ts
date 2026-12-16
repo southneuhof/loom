@@ -217,8 +217,8 @@ export function useUploadInput<TMode extends FileInputMode, TMulti extends boole
   const fileInput = ref<HTMLInputElement>(), dropZone = ref<HTMLElement>(), pickerOpen = ref(false)
   const { isOverDropZone } = useDropZone(dropZone, (files) => { if (files) controller.acceptFiles(files) })
   const canBrowse = computed(() => Boolean(fileManager) && mode.value === 'asset')
-  const device = { label: 'Upload from device', icon: 'upload-cloud', select: () => { if (canChoose.value) fileInput.value?.click() } }
-  const manager = { label: 'Choose from file manager', icon: 'folder-2', select: () => { if (canChoose.value && canBrowse.value) pickerOpen.value = true } }
+  const device = { label: 'Upload from device', icon: 'upload-cloud' as const, select: () => { if (canChoose.value) fileInput.value?.click() } }
+  const manager = { label: 'Choose from file manager', icon: 'folder-2' as const, select: () => { if (canChoose.value && canBrowse.value) pickerOpen.value = true } }
   return {
     controller, fileInput, dropZone, isOverDropZone, multi, acceptTypes, maxFileSize, showSource, displayRows, pendingRows,
     canChoose, canBrowse, pickerOpen, sourceActions: computed(() => canBrowse.value ? [device, manager] : [device]),

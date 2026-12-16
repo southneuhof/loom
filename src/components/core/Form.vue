@@ -30,7 +30,7 @@ defineExpose({ draft, dirty, submitting, submitPending, postWriteError, validati
       <Button v-if="postWriteError instanceof WriteRefreshError" type="button" variant="text" class="min-w-0 px-4" @click="refresh">Retry refresh</Button>
     </div>
     <slot v-if="loading" name="loading"><LoadingState class="rounded-lg bg-surface-container px-4 py-3" /></slot>
-    <slot v-else-if="loadError" name="load-error" :error="loadError" :refresh="refresh">
+    <slot v-else-if="loadError" name="error" :error="loadError" :refresh="refresh">
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container px-4 py-3 text-on-error-container">
         <p role="alert" class="text-sm leading-5">{{ loadError.message }}</p>
         <Button type="button" variant="text" class="min-w-0 px-4" @click="refresh">Retry</Button>
@@ -40,7 +40,7 @@ defineExpose({ draft, dirty, submitting, submitPending, postWriteError, validati
       <FormRendering :session="session.draft" :sections="props.sections" :context="props.context">
         <template v-for="name in Object.keys($slots).filter(n => n.startsWith('input:'))" #[name]="bindings"><slot :name="name" v-bind="bindings" /></template>
       </FormRendering>
-      <slot name="actions" v-bind="{ submit, reset, refresh, submitting, submitPending, postWriteError, validating, dirty, inputPending }">
+      <slot name="form-actions" v-bind="{ submit, reset, refresh, submitting, submitPending, postWriteError, validating, dirty, inputPending }">
         <div v-if="typeof props.submit === 'function'" class="flex justify-end">
           <Button type="submit" :disabled="props.disabled === true || loading || submitPending || submitting || inputPending || postWriteError !== undefined" @mousedown.left.prevent>{{ submitting ? (props.submittingLabel ?? submitLabel) : submitLabel }}</Button>
         </div>

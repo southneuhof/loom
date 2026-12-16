@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type PropType } from 'vue'
 import { Chip } from '@southneuhof/loom-m3-vue'
-import Icon from '../base/Icon.vue'
+import Icon, { type RemixIconName } from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
 import TextInput from './TextInput.vue'
 import { commonProps } from './commonprops'
@@ -9,7 +9,7 @@ import { fieldAttrs, nativeAttrs } from './fieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
-  prefix: { type: String, default: '' }, suffix: { type: String, default: '' }, icon: { type: String, default: '' },
+  prefix: { type: String, default: '' }, suffix: { type: String, default: '' }, icon: { type: String as PropType<RemixIconName>, default: undefined },
   placeholder: { type: String, default: '' }, separator: { type: String, default: ',' },
   validator: { type: Function, default: () => true },
   ...commonProps,

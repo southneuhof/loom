@@ -31,7 +31,7 @@ describe('DetailView', () => {
       uiDefaults: { backLabel: 'Back to list' },
       slots: {
         loading: () => h('p', 'Loading role'),
-        controls: ({ loading, record: r }: DetailViewControls<Role>) => h('button', { disabled: loading }, `Edit ${r?.name}`),
+        'header-actions': ({ loading, record: r }: DetailViewControls<Role>) => h('button', { disabled: loading }, `Edit ${r?.name}`),
         body: ({ record: r, detail: ready }: DetailViewReadyProps<Role>) => { expect(ready).not.toHaveProperty('load'); return h('section', [h(Detail, { ...ready }), h('aside', r.name)]) },
       },
     })
@@ -51,7 +51,7 @@ describe('DetailView', () => {
     const view = mountCore(DetailView, {
       detail, title: 'Fallback', backTo: '/roles', deleteRecord,
       updateRoute: ({ id }: Role) => ({ name: 'test-route', query: { edit: id } }), recordIdentity: ({ id }: Role) => id, can: () => true,
-    }, { slots: { title: ({ record: r }: DetailViewControls<Role>) => r?.name, controls: () => h('button', 'Complete') } })
+    }, { slots: { title: ({ record: r }: DetailViewControls<Role>) => r?.name, 'header-actions': () => h('button', 'Complete') } })
     await flush()
     const labels = () => view.all('header a:not([aria-label="Back"]), header button').map((n) => n.textContent?.trim())
     expect(labels()).toEqual(['Edit', 'Delete', 'Complete'])
@@ -84,7 +84,7 @@ describe('DetailView', () => {
     const pending = Promise.withResolvers<{ removed: string }>()
     let deletion: Promise<unknown> | undefined
     const stale = mountCore(DetailView, { detail: { ...detail, id: record.id }, afterDeleteTo: '/overview', deleteRecord: () => pending.promise }, {
-      slots: { controls: ({ record: r, deleteRecord: run }: DetailViewControls<Role>) => h('button', { class: 'slot-delete', onClick: () => { if (r) deletion = run?.(r) } }, 'Delete') },
+      slots: { 'header-actions': ({ record: r, deleteRecord: run }: DetailViewControls<Role>) => h('button', { class: 'slot-delete', onClick: () => { if (r) deletion = run?.(r) } }, 'Delete') },
     })
     await stale.router.isReady()
     const replace = vi.spyOn(stale.router, 'replace')

@@ -4,6 +4,10 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTr
 import Icon from '../base/Icon.vue'
 
 withDefaults(defineProps<{ url: string; title?: string }>(), { title: 'Preview' })
+defineSlots<{
+  trigger?: (props: { setOpen: (value: boolean) => void }) => unknown
+  title?: (props: { setOpen: (value: boolean) => void }) => unknown
+}>()
 const open = ref(false)
 const setOpen = (value: boolean) => { open.value = value }
 </script>

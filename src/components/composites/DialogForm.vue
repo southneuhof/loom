@@ -80,12 +80,12 @@ defineExpose({ ...state, ...actions, checkingClose, submit, requestClose })
         <DialogDescription :class="{ 'sr-only': !description && !$slots.description }"><slot name="description" :request-close="requestClose">{{ description }}</slot></DialogDescription>
       </DialogHeader>
       <div class="flex flex-col gap-5">
-        <slot name="header" :request-close="requestClose" />
+        <slot name="before-form" :request-close="requestClose" />
         <Form :key="`${session}-${controlled}`" ref="instance" v-bind="{ ...$attrs, ...formProps } as FormProps<TInput, TOutput, TResult, TKeys, TContext, TFields>"
           @submit.capture="submittedAt++" @submitted="onSubmitted" @error="emit('error', $event)" @reset="emit('reset')">
           <template v-for="name in slotNames()" :key="name" #[name]="scope"><slot :name="name" v-bind="scope" /></template>
-          <template #actions="scope">
-            <slot name="actions" v-bind="{ ...scope, submit, requestClose }">
+          <template #form-actions="scope">
+            <slot name="form-actions" v-bind="{ ...scope, submit, requestClose }">
               <div class="flex flex-col gap-2 border-t border-outline-variant pt-5 sm:flex-row sm:justify-end">
                 <Button type="button" variant="text" class="w-full sm:w-auto" :disabled="disabled || busy || checkingClose" @click="requestClose('cancel')">{{ cancelLabel ?? ui.cancelLabel }}</Button>
                 <Button v-if="props.submit" type="submit" class="w-full sm:w-auto" :disabled="disabled || busy || inputPending || postWriteError !== undefined || checkingClose">{{ submitting ? submittingLabel ?? submitLabel : submitLabel }}</Button>
@@ -93,7 +93,7 @@ defineExpose({ ...state, ...actions, checkingClose, submit, requestClose })
             </slot>
           </template>
         </Form>
-        <slot name="footer" :request-close="requestClose" />
+        <slot name="after-form" :request-close="requestClose" />
       </div>
     </DialogContent>
   </Dialog>

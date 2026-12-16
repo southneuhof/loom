@@ -8,6 +8,14 @@ import type { RouteTarget } from './contracts'
 import { withCurrentQuery } from './routeQuery'
 
 const props = defineProps<{ title?: string; description?: string; backTo?: RouteTarget | 'history'; backLabel?: string }>()
+defineSlots<{
+  header?: () => unknown
+  title?: () => unknown
+  description?: () => unknown
+  toolbar?: () => unknown
+  'header-actions'?: () => unknown
+  subbar?: () => unknown
+}>()
 const router = useRouter()
 const ui = useFrameworkUiDefaults()
 const backTarget = computed(() => (props.backTo === undefined || props.backTo === 'history' ? undefined : withCurrentQuery(props.backTo, router)))
@@ -32,7 +40,7 @@ const backText = computed(() => props.backLabel ?? ui.backLabel ?? 'Back')
         </div>
         <div v-if="$slots.toolbar" class="flex min-w-0 items-center gap-2"><slot name="toolbar" /></div>
       </div>
-      <div v-if="$slots.controls" class="flex flex-wrap items-center justify-end gap-2"><slot name="controls" /></div>
+      <div v-if="$slots['header-actions']" class="flex flex-wrap items-center justify-end gap-2"><slot name="header-actions" /></div>
     </header>
     <div v-if="$slots.subbar" class="border-t border-outline-variant px-5 py-3 sm:px-6"><slot name="subbar" /></div>
   </Card>

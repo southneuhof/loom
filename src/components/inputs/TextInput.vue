@@ -8,6 +8,7 @@ import type { TextInputProps } from './textInput.types'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<TextInputProps>()
+defineSlots<{ label?: () => unknown; trailing?: () => unknown }>()
 const modelValue = defineModel<string | undefined>()
 const emit = defineEmits<ValidationEvents>()
 </script>
@@ -22,7 +23,7 @@ const emit = defineEmits<ValidationEvents>()
         :placeholder="props.placeholder" :name="props.name" :autocomplete="props.autocomplete"
         :max-length="props.maxlength != null ? Number(props.maxlength) : undefined" @update:model-value="modelValue = $event">
         <template v-if="props.icon" #leading><Icon :name="props.icon" /></template>
-        <template v-if="$slots.action" #trailing><slot name="action" /></template>
+        <template v-if="$slots.trailing" #trailing><slot name="trailing" /></template>
       </TextField>
     </template>
   </BaseInput>

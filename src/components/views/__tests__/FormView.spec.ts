@@ -47,7 +47,7 @@ describe('FormView', () => {
 
     const scopes: Array<Record<string, unknown>> = []
     const slotted = mountCore(FormView, { form: formProps() }, {
-      slots: { actions: (s) => { scopes.push(s); return h('button', { type: 'submit' }, 'Save') } },
+      slots: { 'form-actions': (s) => { scopes.push(s); return h('button', { type: 'submit' }, 'Save') } },
     })
     await flush()
     expect(slotted.find('.is-form-view-controls')).toBeNull()

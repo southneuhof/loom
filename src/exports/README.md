@@ -23,7 +23,7 @@ or ListView `:export="false"`. Detail needs `exports.detail` or the view's `expo
 
 ## Controls
 
-ListView exposes `exportControls` in `header`, `toolbar`, `resource-action`,
+ListView exposes `exportControls` in `header`, `toolbar`, `header-actions`,
 `body`, `collection`, `footer`, and `export-action`. DetailView exposes it in
 `header`, `controls`, `body`, and `export-action`.
 

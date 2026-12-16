@@ -22,6 +22,12 @@ const props = defineProps<{
   onConfirm?: (setOpen: SetOpen) => unknown; onCancel?: () => unknown
   onSuccess?: () => void; onError?: (error: unknown) => void; disabled?: boolean
 }>()
+defineSlots<{
+  trigger?: (props: { disabled: boolean; setOpen: SetOpen }) => unknown
+  icon?: () => unknown
+  title?: () => unknown
+  description?: () => unknown
+}>()
 const open = ref(false)
 const pending = ref(false)
 const setOpen: SetOpen = (value) => { open.value = value }

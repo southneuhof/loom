@@ -58,7 +58,7 @@ describe('TableInput', () => {
 
     const slotted = mountCore(TableInput, { table, form, toDraft, modelValue: [first] }, {
       slots: {
-        'create-button': () => h('span', { 'data-custom-create': '' }, 'Custom create'),
+        'add-action': () => h('span', { 'data-custom-create': '' }, 'Custom create'),
         table: ({ data }) => h('div', { 'data-custom-table': '' }, `${(data as unknown[]).length} custom row`),
       },
     })

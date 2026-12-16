@@ -167,7 +167,9 @@ onBeforeUnmount(() => { settlePendingLeave(false); recovery.dispose() })
   <section class="is-form-view flex flex-col gap-2">
     <PageHeader :title="title ?? page?.title" :description="description ?? page?.description" :back-to="backTo === false ? undefined : (backTo ?? 'history')">
       <template v-if="$slots.header" #header><slot name="header" /></template>
-      <template v-if="$slots.controls" #controls><slot name="controls" /></template>
+      <template v-if="$slots.title" #title><slot name="title" /></template>
+      <template v-if="$slots.description" #description><slot name="description" /></template>
+      <template v-if="$slots['header-actions']" #header-actions><slot name="header-actions" /></template>
     </PageHeader>
     <Card variant="outlined" class="bg-surface-container gap-4 p-0">
       <div class="p-5 sm:p-6">
@@ -182,7 +184,7 @@ onBeforeUnmount(() => { settlePendingLeave(false); recovery.dispose() })
         </slot>
         <template v-else-if="!form">
           <slot v-if="reader.loading.value || reader.fetching.value" name="loading"><LoadingState /></slot>
-          <slot v-else-if="reader.error.value" name="load-error" :error="reader.error.value" :refresh="refresh">
+          <slot v-else-if="reader.error.value" name="error" :error="reader.error.value" :refresh="refresh">
             <p role="alert">{{ reader.error.value.message }}</p>
             <Button type="button" variant="text" @click="refresh()">{{ uiDefaults.retryLabel }}</Button>
           </slot>
@@ -191,8 +193,8 @@ onBeforeUnmount(() => { settlePendingLeave(false); recovery.dispose() })
         <slot v-else name="body" v-bind="{ form }">
           <Form :key="editorKey" ref="instance" v-bind="form" @submitted="submitted" @error="emit('error', $event)">
             <template v-for="name in slotNames()" :key="name" #[name]="slotProps"><slot :name="name" v-bind="slotProps ?? {}" /></template>
-            <template #actions="slotActions">
-              <slot name="actions" v-bind="{ ...slotActions, refresh }">
+            <template #form-actions="slotActions">
+              <slot name="form-actions" v-bind="{ ...slotActions, refresh }">
                 <div class="is-form-view-controls flex flex-col gap-2 border-t border-outline-variant pt-5 sm:flex-row sm:justify-end">
                   <Button type="button" variant="text" class="w-full sm:w-auto" :disabled="submitting || validating" @click="router.back()">Cancel</Button>
                   <Button v-if="form.submit" type="submit" class="w-full sm:w-auto" :disabled="form.disabled === true || slotActions.submitPending || postWriteError !== undefined || slotActions.inputPending">{{ submitting ? form.submittingLabel ?? submitLabel : submitLabel }}</Button>

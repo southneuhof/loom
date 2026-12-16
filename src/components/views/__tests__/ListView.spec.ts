@@ -55,7 +55,7 @@ describe('ListView', () => {
 
   it('renders heading, custom slots, plain body variant, and empty state', async () => {
     const view = mountCore(ListView, { title: 'Role', table: tableProps, bodyVariant: 'plain' }, {
-      slots: { context: () => h('div', 'Summary'), 'cell:name': (s) => h('strong', String((s as { value: unknown }).value)) },
+      slots: { 'above-body': () => h('div', 'Summary'), 'cell:name': (s) => h('strong', String((s as { value: unknown }).value)) },
     })
     await flush()
     expect(view.find('h1')?.textContent).toBe('Role')

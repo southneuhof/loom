@@ -3,7 +3,8 @@ import { computed, useSlots } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Button, Card, IconButton } from '@southneuhof/loom-m3-vue'
-import type { RecordIdentity } from '../../contracts'
+import type { RecordIdentity, SubmitError } from '../../contracts'
+import type { ExportControls } from '../../exports/contracts'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import { useDisplayFormatters } from '../../display/formatters'
 import { resolveDisplayFields } from '../../display/resolveDisplay'
@@ -19,13 +20,29 @@ import LoadingState from '../base/LoadingState.vue'
 import type { DetailProps } from '../core/contracts'
 import DetailFields from '../core/DetailFields.vue'
 import { useRecord } from '../core/useRecord'
-import type { DetailViewControls, DetailViewProps, DetailViewReadyProps } from './contracts'
+import type { DetailViewActions, DetailViewControls, DetailViewProps, DetailViewReadyProps, ListViewDeleteState, RouteTarget } from './contracts'
 import DeleteConfirmation from './DeleteConfirmation.vue'
 import PageHeader from './PageHeader.vue'
 import { withCurrentQuery } from './routeQuery'
 import { useDeleteAction } from './useDeleteAction'
 
 const props = withDefaults(defineProps<DetailViewProps<TRecord, TContext, TId>>(), { backTo: undefined, afterDeleteTo: undefined, updateRoute: undefined, export: undefined })
+type CanFn = DetailViewActions<TRecord>['can']
+defineSlots<{
+  [name: `value:${string}`]: (props: { value: unknown; record: TRecord; field: unknown }) => unknown
+  header?: (props: DetailViewControls<TRecord>) => unknown
+  title?: (props: DetailViewControls<TRecord>) => unknown
+  description?: (props: DetailViewControls<TRecord>) => unknown
+  'export-action'?: (props: { exportControls: ExportControls }) => unknown
+  'edit-action'?: (props: { record: TRecord; can?: CanFn; target: RouteTarget }) => unknown
+  'delete-action'?: (props: { record: TRecord; can?: CanFn; deleteRecord: (record: TRecord) => Promise<unknown>; deleteState: ListViewDeleteState }) => unknown
+  'header-actions'?: (props: DetailViewControls<TRecord>) => unknown
+  loading?: () => unknown
+  error?: (props: { error: SubmitError; refresh: () => Promise<void> }) => unknown
+  empty?: () => unknown
+  'refresh-error'?: (props: { error: SubmitError; refresh: () => Promise<void> }) => unknown
+  body?: (props: DetailViewReadyProps<TRecord, TContext>) => unknown
+}>()
 const router = useRouter()
 const slots = useSlots()
 const uiDefaults = useFrameworkUiDefaults()
@@ -121,35 +138,34 @@ const readyProps = computed<DetailViewReadyProps<TRecord, TContext> | undefined>
 
 <template>
   <section class="is-detail-view flex flex-col gap-2">
-    <slot name="header" v-bind="controls" :export-controls="exportControls">
-      <PageHeader :title="title ?? operation?.title ?? ''" :description="description ?? operation?.description" :back-to="backTo">
-        <template v-if="$slots.title" #title><slot name="title" v-bind="controls" /></template>
-        <template v-if="$slots.description" #description><slot name="description" v-bind="controls" /></template>
-        <template v-if="$slots.controls || updateTarget || canDelete || exportControls.available" #controls>
-          <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
-            <IconButton type="button" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled" @click="exportControls.formats.includes('xlsx') ? exportControls.openPreview() : exportControls.printPdf()"><Icon name="download" size="base" /></IconButton>
-          </slot>
-          <slot v-if="record && updateTarget" name="edit-action" :record="record" :can="can" :target="updateTarget">
-            <RouterLink v-slot="{ href, navigate }" custom :to="updateTarget">
-              <Button type="button" variant="outlined" as="a" v-bind="{ href }" @click="navigate"><template #leading><Icon name="edit" size="base" /></template>{{ props.actionLabels?.edit ?? 'Edit' }}</Button>
-            </RouterLink>
-          </slot>
-          <slot v-if="record && canDelete" name="delete-action" :record="record" :can="can" :delete-record="deleteAction.run" :delete-state="deleteState">
-            <DeleteConfirmation :state="deleteState" :open="deleteAction.openKey.value === deleteIdentity" :confirm="removeRecord" @update:open="deleteAction.setOpen(deleteIdentity, $event)">
-              <Button type="button" variant="outlined" tone="error" :disabled="deleteState.disabled"><template #leading><Icon name="delete-bin" size="base" /></template>{{ props.actionLabels?.delete ?? 'Delete' }}</Button>
-            </DeleteConfirmation>
-          </slot>
-          <slot name="controls" v-bind="controls" />
-          <p v-if="exportControls.error" role="alert">{{ exportControls.error.message }}</p>
-        </template>
-      </PageHeader>
-    </slot>
+    <PageHeader :title="title ?? operation?.title ?? ''" :description="description ?? operation?.description" :back-to="backTo">
+      <template v-if="$slots.header" #header><slot name="header" v-bind="controls" /></template>
+      <template v-if="$slots.title" #title><slot name="title" v-bind="controls" /></template>
+      <template v-if="$slots.description" #description><slot name="description" v-bind="controls" /></template>
+      <template v-if="$slots['header-actions'] || updateTarget || canDelete || exportControls.available" #header-actions>
+        <slot v-if="exportControls.available" name="export-action" :export-controls="exportControls">
+          <IconButton type="button" variant="standard" :ariaLabel="uiDefaults.exportLabel" :disabled="exportControls.disabled" @click="exportControls.formats.includes('xlsx') ? exportControls.openPreview() : exportControls.printPdf()"><Icon name="download" size="base" /></IconButton>
+        </slot>
+        <slot v-if="record && updateTarget" name="edit-action" :record="record" :can="can" :target="updateTarget">
+          <RouterLink v-slot="{ href, navigate }" custom :to="updateTarget">
+            <Button type="button" variant="outlined" as="a" v-bind="{ href }" @click="navigate"><template #leading><Icon name="edit" size="base" /></template>{{ props.actionLabels?.edit ?? 'Edit' }}</Button>
+          </RouterLink>
+        </slot>
+        <slot v-if="record && canDelete" name="delete-action" :record="record" :can="can" :delete-record="deleteAction.run" :delete-state="deleteState">
+          <DeleteConfirmation :state="deleteState" :open="deleteAction.openKey.value === deleteIdentity" :confirm="removeRecord" @update:open="deleteAction.setOpen(deleteIdentity, $event)">
+            <Button type="button" variant="outlined" tone="error" :disabled="deleteState.disabled"><template #leading><Icon name="delete-bin" size="base" /></template>{{ props.actionLabels?.delete ?? 'Delete' }}</Button>
+          </DeleteConfirmation>
+        </slot>
+        <slot name="header-actions" v-bind="controls" />
+        <p v-if="exportControls.error" role="alert">{{ exportControls.error.message }}</p>
+      </template>
+    </PageHeader>
     <DeleteConfirmation v-if="deleteState.error" :state="deleteState" :confirm="removeRecord" show-error />
     <slot v-if="!record && loading" name="loading"><LoadingState /></slot>
     <slot v-else-if="!record && error" name="error" :error="error" :refresh="refresh"><p role="alert">{{ error.message }}</p></slot>
     <slot v-else-if="!readyProps" name="empty"><p>{{ uiDefaults.notFoundLabel }}</p></slot>
     <template v-else>
-      <slot v-if="error" name="read-error" :error="error" :refresh="refresh"><p role="alert">{{ error.message }}</p></slot>
+      <slot v-if="error" name="refresh-error" :error="error" :refresh="refresh"><p role="alert">{{ error.message }}</p></slot>
       <slot v-if="$slots.body" name="body" v-bind="readyProps" />
       <Card v-else variant="outlined" class="bg-surface-container gap-4 p-0">
         <div class="overflow-x-auto p-3 sm:p-4">

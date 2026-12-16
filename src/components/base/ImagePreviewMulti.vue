@@ -8,6 +8,14 @@ const props = defineProps<{
   isOpen?: boolean
   disableControls?: boolean
 }>()
+defineSlots<{
+  trigger?: () => unknown
+  'overlay-actions'?: () => unknown
+  thumbnail?: () => unknown
+  empty?: () => unknown
+  preview?: () => unknown
+  caption?: () => unknown
+}>()
 </script>
 
 <template>

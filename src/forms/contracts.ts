@@ -70,6 +70,6 @@ export interface FormExposed<I extends object, O extends object, R = unknown, C 
 }
 export type FormSlots<I extends object, K extends string = InputKeys<I>, O extends object = I, R = unknown, C extends object = DefaultContext> =
   { [Key in K as `input:${Key}`]?: (props: FormInputSlotProps<I, Key>) => unknown } & {
-    loading?: () => unknown; 'load-error'?: (props: { readonly error: SubmitError; readonly refresh: () => Promise<void> }) => unknown
-    actions?: (props: FormActionSlotProps<I, O, R, C>) => unknown
+    loading?: () => unknown; error?: (props: { readonly error: SubmitError; readonly refresh: () => Promise<void> }) => unknown
+    'form-actions'?: (props: FormActionSlotProps<I, O, R, C>) => unknown
   }

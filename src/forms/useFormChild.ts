@@ -6,7 +6,7 @@ export function useFormChild<TInput extends object, TOutput extends object, TRes
   const slots = useSlots()
   return {
     instance,
-    slotNames: () => Object.keys(slots).filter(n => n === 'loading' || n === 'load-error' || n.startsWith('input:')),
+    slotNames: () => Object.keys(slots).filter(n => n === 'loading' || n === 'error' || n.startsWith('input:')),
     state: {
       draft: computed(() => instance.value?.draft), dirty: computed(() => instance.value?.dirty ?? false),
       submitting: computed(() => instance.value?.submitting ?? false), submitPending: computed(() => instance.value?.submitPending ?? false),

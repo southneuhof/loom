@@ -14,6 +14,16 @@ import DialogForm from '../DialogForm.vue'
 
 defineOptions({ inheritAttrs: false, loomForm: { field: true, context: true } })
 const props = defineProps<TableInputCoreProps<TInput, TRow, TContext>>()
+defineSlots<{
+  [name: `cell:${string}`]: (props: {
+    row: TRow; index: number; value: unknown
+    touch: () => void; setError: (message: string | undefined) => void
+    setRow: (value: TRow) => void; setValue: (value: unknown) => void
+    error?: string; disabled: boolean; id: string
+  }) => unknown
+  'add-action'?: (props: { controlBindings: Record<string, unknown> }) => unknown
+  table?: (props: { data: TRow[] }) => unknown
+}>()
 const modelValue = defineModel<TRow[]>()
 const emit = defineEmits<{ 'validation:touch': [] }>()
 const arrayForm = inject(formArrayContextKey, undefined)
@@ -123,7 +133,7 @@ function moveInline(index: number, direction: number) {
         <DialogForm v-bind="props.form" :context="formContext" :title="addLabel ?? uiDefaults.addRowLabel" :cancel-label="uiDefaults.cancelLabel"
           :submit="(row: TRow) => { updateRows([...rows, row]); return row }">
           <template #trigger>
-            <slot name="create-button" :control-bindings="{ ...controlBindings, id: addId }">
+            <slot name="add-action" :control-bindings="{ ...controlBindings, id: addId }">
               <Button v-bind="{ ...controlBindings, id: addId }" type="button"><template #leading><Icon name="add" size="base" /></template>{{ addLabel ?? uiDefaults.addLabel }}</Button>
             </slot>
           </template>
