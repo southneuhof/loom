@@ -250,7 +250,7 @@ function resolvedCells(row: Row<TRecord>) {
           <tbody v-else class="divide-y divide-outline/[12%]">
             <template v-for="entry in bodyEntries" :key="entry.key">
               <RenderRow v-if="entry.kind === 'record'" :row="entry.row" :index="entry.index" :tree="entry.tree" />
-              <TableFooterRows v-else v-bind="footerProps()" :rows="entry.rows" :row-mounted="el => registerRow(el, entry.row.id, true)" />
+              <TableFooterRows v-else v-bind="footerProps()" :rows="entry.rows" :tree-column="hierarchy?.treeColumn" :tree-depth="entry.row.depth" :row-mounted="el => registerRow(el, entry.row.id, true)" />
             </template>
           </tbody>
           <tfoot v-if="resolvedFooterRows.length"><TableFooterRows v-bind="footerProps()" :rows="resolvedFooterRows" /></tfoot>

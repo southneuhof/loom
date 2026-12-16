@@ -174,4 +174,16 @@ describe('Form session', () => {
     expect(onSubmitted).toHaveBeenCalledExactlyOnceWith({ result: 'current', values: { name: 'second' } })
     expect(session.exposed().postWriteError).toBeUndefined()
   })
+
+  it('renders DateInput with TimeInput for the built-in datetime renderer', async () => {
+    const view = mountCore(Form, {
+      schema: z.strictObject({ startsAt: z.string() }),
+      fields: { startsAt: { label: 'Starts At', renderer: 'datetime', initialValue: '2026-12-22T09:00:00Z' } },
+      submit: () => {},
+    })
+    await vi.waitFor(() => {
+      expect(view.text()).toContain('Starts At')
+      expect(view.text()).toContain('Time')
+    })
+  })
 })

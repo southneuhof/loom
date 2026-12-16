@@ -25,16 +25,20 @@ const visibleNames = (view: ReturnType<typeof mountCore>) =>
   view.all('tbody tr .is-tree-table-label').map((el) => el.textContent?.trim())
 
 describe('TreeTable', () => {
-  it('places nested subtree footer rows after each expanded subtree', async () => {
+  it('places nested subtree footer rows after each expanded subtree with matching tree indentation', async () => {
     const view = mountCore(TreeTable, treeProps({
       data: makeTree().roots, defaultExpandedKeys: ['root-a', 'child-a'],
       subtreeFooterRows: ({ record, tree }: TreeRowScope<TreeRecord>) =>
-        tree.expanded ? [{ key: 'total', cells: { status: { text: `Total ${record.name}` } } }] : [],
+        tree.expanded ? [{ key: 'total', cells: { name: { text: `${record.name} subtotal` }, status: { text: `Total ${record.name}` } } }] : [],
     }))
     await flush()
-    expect(view.all('tbody tr').map((r) => r.getAttribute('data-tree-key') ?? r.textContent)).toEqual([
-      'root-a', 'child-a', 'grandchild', 'Total Child A', 'child-b', 'Total Root A', 'root-b',
+    const rows = view.all('tbody tr')
+    expect(rows.map((r) => r.getAttribute('data-tree-key') ?? r.textContent)).toEqual([
+      'root-a', 'child-a', 'grandchild', 'Child A subtotalTotal Child A', 'child-b', 'Root A subtotalTotal Root A', 'root-b',
     ])
+    expect(rows[3]!.className).toContain('font-medium')
+    expect(rows[3]!.querySelector<HTMLElement>('td > div')?.style.paddingInlineStart).toContain('* 1 + 2.5rem')
+    expect(rows[5]!.querySelector<HTMLElement>('td > div')?.style.paddingInlineStart).toContain('* 0 + 2.5rem')
   })
 
   it('expands multi-depth rows in sibling order, supplies original records to slots, and ignores action clicks', async () => {
