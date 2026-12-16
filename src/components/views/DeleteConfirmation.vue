@@ -3,7 +3,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogH
 import { WriteRefreshError } from '../../contracts'
 import type { ListViewDeleteState } from './contracts'
 
-defineProps<{ state: ListViewDeleteState; confirm: () => unknown; showError?: boolean }>()
+defineProps<{ state: ListViewDeleteState; confirm: () => unknown; showError?: boolean; title?: string; message?: string }>()
 const open = defineModel<boolean>('open', { default: false })
 </script>
 
@@ -17,8 +17,8 @@ const open = defineModel<boolean>('open', { default: false })
     <DialogTrigger as-child><slot /></DialogTrigger>
     <DialogContent show-close class="min-w-0 max-h-[95vh]">
       <DialogHeader>
-        <DialogTitle>Delete record?</DialogTitle>
-        <DialogDescription>This action cannot be undone.</DialogDescription>
+        <DialogTitle>{{ title ?? 'Delete record?' }}</DialogTitle>
+        <DialogDescription>{{ message ?? 'This action cannot be undone.' }}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <div class="flex w-full justify-end gap-2">

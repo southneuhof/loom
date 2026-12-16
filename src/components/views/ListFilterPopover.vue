@@ -9,13 +9,20 @@ import FormRendering from '../core/FormRendering.vue'
 type FormProps = Parameters<typeof FormRendering<TInput, TKeys>>[0]
 const props = withDefaults(defineProps<{
   session?: FormProps['session']; sections?: FormProps['sections']; context?: FormProps['context']
-  excludeKeys?: readonly string[]; activeCount: number; label?: string; resetLabel?: string
-  apply: () => Promise<boolean>
-}>(), { label: 'Filter' })
-const emit = defineEmits<{ reset: [] }>()
+  excludeKeys?: readonly string[]; activeCount?: number; label?: string; resetLabel?: string
+  apply?: () => Promise<boolean> | boolean | void
+}>(), { label: 'Filter', activeCount: 0 })
+const emit = defineEmits<{ reset: []; apply: [] }>()
 const open = ref(false)
 const ui = useFrameworkUiDefaults()
-const applyFilters = async () => { if (await props.apply()) open.value = false }
+const applyFilters = async () => {
+  if (props.apply) {
+    if ((await props.apply()) !== false) open.value = false
+    return
+  }
+  emit('apply')
+  open.value = false
+}
 </script>
 
 <template>
@@ -32,7 +39,9 @@ const applyFilters = async () => { if (await props.apply()) open.value = false }
         <span v-if="activeCount" role="status" class="text-sm text-on-surface-variant">{{ ui.activeFiltersLabel(activeCount) }}</span>
       </div>
       <div class="filter-fields min-h-0 overflow-y-auto overscroll-contain px-4 py-1.5 sm:px-5">
-        <FormRendering v-if="session" :session="session" :sections="sections" :context="context" :exclude-keys="excludeKeys" />
+        <slot>
+          <FormRendering v-if="session" :session="session" :sections="sections" :context="context" :exclude-keys="excludeKeys" />
+        </slot>
       </div>
       <div class="flex shrink-0 items-center justify-between gap-2 border-t border-outline-variant py-3 pr-4 pl-2">
         <Button type="button" variant="text" @click="emit('reset')">{{ resetLabel ?? ui.resetFilterLabel }}</Button>

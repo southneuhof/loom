@@ -69,6 +69,7 @@ export { default as ListView } from './components/views/ListView.vue'
 export { default as DetailView } from './components/views/DetailView.vue'
 export { default as FormView } from './components/views/FormView.vue'
 export { default as PageHeader } from './components/views/PageHeader.vue'
+export { default as FilterPopover } from './components/views/ListFilterPopover.vue'
 export type {
   CollectionSourceOptions, CollectionSlotProps, TableProps, TreeTableProps, TableContentProps, TableFooterCell,
   TableFooterRow, TreeRowScope, SubtreeFooterRows, TreeRowContext, TreePresentationOptions, DetailProps, RowReorderPayload,

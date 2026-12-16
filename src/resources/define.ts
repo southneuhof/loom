@@ -1,13 +1,13 @@
 import type { RouteLocationRaw, RouteMap } from 'vue-router'
 import { resourceOperations, type AccessAdapter, type CollectionLoadContext, type CollectionResult, type Label, type LabelDictionary, type Load, type LoadSignalContext, type MaybePromise, type RecordIdentity, type RecordIdentityValue, type RecordLoadContext } from '../contracts'
-import type { DetailFieldEntry, DetailSection } from '../details'
-import type { DisplayField } from '../display/resolveDisplay'
+import type { CheckedDetailFieldEntry, DetailFieldEntry, DetailSection } from '../details'
+import type { DisplayableValue, DisplayField, HasSharedDisplay } from '../display/resolveDisplay'
 import type { DetailExportConfiguration, ListExportConfiguration } from '../exports/contracts'
 import type { FormDraft, FormInput, FormSection, FormSubmitContext, FormValidatorDescriptor } from '../forms/contracts'
 import type { QueryValues } from '../query/client'
 import { normalizeQueryFilters, stableToken } from '../query/client'
 import type { RawSchema, RawSchemaOutput } from '../schemas'
-import type { TableColumnEntry, TablePresentationOptions } from '../tables'
+import type { CheckedTableColumnEntry, TableColumnEntry, TablePresentationOptions } from '../tables'
 
 export interface Source<TContext extends LoadSignalContext, TResult, TQuery extends object = Record<string, unknown>> {
   readonly key: string
@@ -116,8 +116,36 @@ export type ResourceUpdateDeclaration<R extends object, I extends RecordIdentity
     toDraft?: (record: Readonly<R>, context: C) => FormDraft<object>
     submit: (output: O, scope: FormSubmitContext<never> & { id: I; original: Readonly<R> }) => MaybePromise<R>
   }
+type SharedDisplayKeys<TShared> =
+  string extends keyof TShared
+    ? never
+    : { [K in keyof TShared]: HasSharedDisplay<TShared[K]> extends true ? Extract<K, string> : never }[keyof TShared]
+type DirectDisplayKey<TRecord extends object> =
+  string extends keyof TRecord
+    ? string
+    : { [K in keyof TRecord]: Exclude<TRecord[K], null | undefined> extends DisplayableValue ? Extract<K, string> : never }[keyof TRecord]
+
+type CheckedResourceColumns<TRecord extends object, TContext extends object, TShared> =
+  | readonly (DirectDisplayKey<TRecord> | SharedDisplayKeys<TShared>)[]
+  | ({
+      [K in keyof TRecord]?: K extends SharedDisplayKeys<TShared>
+        ? TableColumnEntry<TRecord, TContext>
+        : CheckedTableColumnEntry<TRecord, K, TContext>
+    } & Record<string, TableColumnEntry<TRecord, TContext>>)
+
+type CheckedResourceDetailFields<TRecord extends object, TContext extends object, TShared> =
+  | readonly (DirectDisplayKey<TRecord> | SharedDisplayKeys<TShared>)[]
+  | ({
+      [K in keyof TRecord]?: K extends SharedDisplayKeys<TShared>
+        ? DetailFieldEntry<TRecord, TContext>
+        : CheckedDetailFieldEntry<TRecord, K, TContext>
+    } & Record<string, DetailFieldEntry<TRecord, TContext>>)
+
 export type ResourceDeleteDeclaration<R extends object, I extends RecordIdentity> = RowPolicy<R, I> & {
-  invalidates?: readonly string[]; run: (record: R) => MaybePromise<unknown>
+  invalidates?: readonly string[]
+  confirmTitle?: string | ((record: R) => string)
+  confirmMessage?: string | ((record: R) => string)
+  run: (record: R) => MaybePromise<unknown>
 }
 
 export type ResourceReadAction = Source<CollectionLoadContext<never>, CollectionResult<object>, object>
@@ -231,11 +259,25 @@ export function defineResource<
   const A extends Record<string, ResourceAction<R, I>> = {},
   Create extends RawSchema<object, object> = RawSchema<object, object>,
   Update extends RawSchema<object, object> = RawSchema<object, object>,
+  const F extends Readonly<Record<string, SharedField<NoInfer<R>>>> = {},
+  D extends object = R,
 >(
-  definition: { identity: (record: R) => I } & Omit<Resource<NoInfer<R>, NoInfer<I>, Q, C, A>, 'routeAccess' | 'identity' | 'create' | 'update' | 'actions'> & {
-    create?: ResourceCreateDeclaration<NoInfer<R>, NoInfer<RawSchemaOutput<Create>>> & { schema: Create }
-    update?: ResourceUpdateDeclaration<NoInfer<R>, NoInfer<I>, C, NoInfer<RawSchemaOutput<Update>>> & { schema: Update }
-    actions?: A & Record<string, ResourceAction<NoInfer<R>, NoInfer<I>>>
+  definition: {
+    readonly key: string
+    readonly identity: (record: R) => I
+    readonly fields?: F
+    readonly list?: Omit<ResourceListDeclaration<NoInfer<R>, Q, C>, 'columns'> & {
+      columns: CheckedResourceColumns<NoInfer<R>, NoInfer<C>, NoInfer<F>>
+    }
+    readonly detail?: Omit<ResourceDetailDeclaration<NoInfer<D>, NoInfer<I>, C>, 'load' | 'fields'> & {
+      load: (context: RecordLoadContext<NoInfer<I>> & { id: NoInfer<I> }) => MaybePromise<D | undefined>
+      fields: CheckedResourceDetailFields<NoInfer<D>, NoInfer<C>, NoInfer<F>>
+    }
+    readonly create?: ResourceCreateDeclaration<NoInfer<R>, NoInfer<RawSchemaOutput<Create>>> & { schema: Create }
+    readonly update?: ResourceUpdateDeclaration<NoInfer<R>, NoInfer<I>, C, NoInfer<RawSchemaOutput<Update>>> & { schema: Update }
+    readonly delete?: ResourceDeleteDeclaration<NoInfer<R>, NoInfer<I>>
+    readonly actions?: A & Record<string, ResourceAction<NoInfer<R>, NoInfer<I>>>
+    readonly exports?: { list?: boolean | ListExportConfiguration<NoInfer<R>, Q, C>; detail?: boolean | DetailExportConfiguration<NoInfer<R>, C> }
   },
 ): Resource<R, I, Q, C, A, RawSchemaOutput<Create>, RawSchemaOutput<Update>> {
   const routeAccess = resourceOperations.flatMap(operation => {
@@ -248,5 +290,5 @@ export function defineResource<
       routeAccess.push(routeRequirement(definition.key, name, action.route.name, permission))
     }
   }
-  return { ...definition, routeAccess }
+  return { ...definition, routeAccess } as unknown as Resource<R, I, Q, C, A, RawSchemaOutput<Create>, RawSchemaOutput<Update>>
 }

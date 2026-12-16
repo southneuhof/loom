@@ -4,6 +4,38 @@ import { resolveLabel, type Label, type LabelDictionary } from '../contracts'
 import type { DisplayRendererKey, DisplayRendererProps } from '../renderers/displayContracts'
 import type { TableColumnCell, TableColumnEntry } from '../tables'
 
+export type DisplayablePrimitive = string | number | boolean | null | undefined
+export type DisplayableValue = DisplayablePrimitive | readonly (string | number | boolean)[]
+
+export type NeedsDisplayConfig<TRecord extends object, K extends PropertyKey> =
+  string extends keyof TRecord
+    ? false
+    : K extends keyof TRecord
+      ? [Exclude<TRecord[K], null | undefined>] extends [never]
+        ? false
+        : Exclude<TRecord[K], null | undefined> extends string | number | boolean | readonly (string | number | boolean)[]
+          ? false
+          : true
+      : false
+
+export type DisplayRequirement<TRecord extends object> =
+  | { readonly renderer: DisplayRendererKey }
+  | { readonly format: string }
+  | { readonly read: (record: TRecord) => DisplayableValue }
+
+export type HasSharedDisplay<TField> =
+  TField extends { readonly display: infer TDisplay }
+    ? [TDisplay] extends [undefined]
+      ? false
+      : Extract<keyof NonNullable<TDisplay>, 'renderer' | 'format' | 'read'> extends never
+        ? false
+        : true
+    : false
+
+export function isPrimitiveArray(value: unknown): value is readonly (string | number | boolean)[] {
+  return Array.isArray(value) && value.every((item) => ['string', 'number', 'boolean'].includes(typeof item))
+}
+
 export interface DisplayField<TRecord extends object = Record<string, unknown>, TValue = unknown, TRenderer extends DisplayRendererKey = DisplayRendererKey> {
   readonly label?: Label
   readonly read?: (record: TRecord) => TValue
@@ -108,7 +140,7 @@ export function readDisplayValue<TRecord extends object, TContext extends object
 export function formatDisplayValue<TRecord extends object, TContext extends object>(rawValue: unknown, field: ResolvedDisplayField<TRecord, TContext>): unknown {
   const value = field.format && rawValue != null ? (field.formatters ?? useDisplayFormatters()).format(field.format, rawValue) : rawValue
   const dateNeedsFormat = value instanceof Date && !field.format
-  if (dateNeedsFormat || !field.renderer && value != null && !['string', 'number', 'boolean'].includes(typeof value)) {
+  if (dateNeedsFormat || !field.renderer && value != null && !['string', 'number', 'boolean'].includes(typeof value) && !isPrimitiveArray(value)) {
     const owner = field.surface === 'table' ? 'Table column' : 'Detail field'
     const type = value instanceof Date ? 'a Date' : Array.isArray(value) ? 'an array' : typeof value === 'object' ? 'an object' : typeof value
     const expected = dateNeedsFormat ? 'an explicit date format' : 'a renderer or displayable text from the accessor or formatter'

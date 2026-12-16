@@ -110,13 +110,22 @@ const setVisibleColumns = (next: string[]) => { if (hasRowActions() || !columnKe
 
 const deleteKey = (record: TRecord) => (recordIdentity.value && deleteRecord.value ? stableToken([table.value.resource, resolveIdentity(table.value.resource ?? 'ListView', recordIdentity.value, record, 'delete')]) : undefined)
 const deleteAction = useDeleteAction({ scope: [() => table.value.resource, () => recordIdentity.value], key: deleteKey, action: () => deleteRecord.value, readReady: () => readReady.value })
+const deleteCopy = (record: TRecord) => {
+  const cfg = props.resource?.delete
+  return {
+    title: typeof cfg?.confirmTitle === 'function' ? cfg.confirmTitle(record) : cfg?.confirmTitle,
+    message: typeof cfg?.confirmMessage === 'function' ? cfg.confirmMessage(record) : cfg?.confirmMessage,
+  }
+}
 function rowActionBindings(record: TRecord) {
   const { detailRoute, updateRoute } = routes.value
   const allowed = can.value
   const canDelete = !!deleteRecord.value && allowed?.('delete', record) !== false
   const identity = canDelete ? deleteKey(record) : undefined
+  const copy = canDelete ? deleteCopy(record) : undefined
   return {
     record, can: allowed, canDelete, identity, deleteState: deleteAction.state(identity),
+    deleteTitle: copy?.title, deleteMessage: copy?.message,
     links: [
       { slot: 'row-view-action', icon: 'eye', label: props.actionLabels?.view ?? 'View', target: detailRoute && allowed?.('detail', record) !== false ? detailRoute(record) : undefined },
       { slot: 'row-edit-action', icon: 'edit', label: props.actionLabels?.edit ?? 'Edit', target: updateRoute && allowed?.('update', record) !== false ? updateRoute(record) : undefined },
@@ -182,19 +191,19 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
 
 <template>
   <section class="is-list-view flex flex-col gap-2">
-    <DefineRowActions v-slot="{ record, can: rowCan, links, canDelete, identity, deleteState }">
+    <DefineRowActions v-slot="{ record, can: rowCan, links, canDelete, identity, deleteState, deleteTitle, deleteMessage }">
       <div class="flex items-center justify-end gap-1" aria-label="Row actions">
         <template v-for="{ slot, icon, label, target } in links" :key="slot">
           <slot v-if="target" :name="slot" v-bind="{ record, can: rowCan, target }">
             <RouterLink v-slot="{ href, navigate }" custom :to="target"><IconButton variant="standard" as="a" v-bind="{ href }" :ariaLabel="label" @click.stop="navigate"><Icon :name="icon" size="base" /></IconButton></RouterLink>
           </slot>
         </template>
+        <slot name="row-actions" v-bind="{ record }" />
         <slot v-if="canDelete" name="row-delete-action" v-bind="{ record, can: rowCan, deleteRecord: customActions.deleteRecord, deleteState }">
-          <DeleteConfirmation v-if="identity !== undefined" :state="deleteState" show-error :open="deleteAction.openKey.value === identity" :confirm="() => deleteAction.confirm(record, identity)" @update:open="deleteAction.setOpen(identity, $event)">
+          <DeleteConfirmation v-if="identity !== undefined" :state="deleteState" show-error :title="deleteTitle" :message="deleteMessage" :open="deleteAction.openKey.value === identity" :confirm="() => deleteAction.confirm(record, identity)" @update:open="deleteAction.setOpen(identity, $event)">
             <IconButton variant="standard" tone="error" :ariaLabel="props.actionLabels?.delete ?? 'Delete'" :disabled="deleteState.pending" @click.stop><Icon name="delete-bin" size="base" /></IconButton>
           </DeleteConfirmation>
         </slot>
-        <slot name="row-actions" v-bind="{ record }" />
       </div>
     </DefineRowActions>
     <PageHeader :title="title ?? list?.title" :description="description ?? list?.description">

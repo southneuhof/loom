@@ -1,6 +1,6 @@
 import type { VNodeChild } from 'vue'
 import type { CallbackScopeContext, ContextRequirements, LabelDictionary } from './contracts'
-import type { DisplayField, DisplayValueConfiguration } from './display/resolveDisplay'
+import type { DisplayField, DisplayRequirement, DisplayValueConfiguration, NeedsDisplayConfig } from './display/resolveDisplay'
 import type { QueryNamespace } from './query/client'
 import type { RawSchema, RawSchemaOutput } from './schemas'
 
@@ -30,6 +30,12 @@ export type TableColumnResolver<TRecord extends object, TContext extends object 
   (scope: TableColumnContext<TContext>) => TableColumn<TRecord, unknown, TContext>
 export type TableColumnEntry<TRecord extends object, TContext extends object = {}> =
   TableColumn<TRecord, unknown, TContext> | TableColumnResolver<TRecord, TContext>
+export type CheckedTableColumnEntry<TRecord extends object, K extends PropertyKey, TContext extends object = {}> =
+  NeedsDisplayConfig<TRecord, K> extends true
+    ? (TableColumn<TRecord, unknown, TContext> & (DisplayRequirement<TRecord> | { readonly cell: TableColumnCell<TRecord, TContext> })) | TableColumnResolver<TRecord, TContext>
+    : TableColumnEntry<TRecord, TContext>
+export type CheckedTableColumns<TRecord extends object, TContext extends object = {}> =
+  { [K in keyof TRecord]?: CheckedTableColumnEntry<TRecord, K, TContext> } & Record<string, TableColumnEntry<TRecord, TContext>>
 
 export type TableColumnsContext<TColumns extends object> = ContextRequirements<{
   [TKey in keyof TColumns]: TableColumnContextValue<Exclude<TColumns[TKey], undefined>> | TableColumnCellContextValue<Exclude<TColumns[TKey], undefined>>
@@ -83,10 +89,10 @@ export interface TablePresentationOptions<TRecord extends object, TQuery extends
 }
 
 export function defineTable<TSchema extends RawSchema<object, object>, const TColumns extends object>(
-  definition: { schema: TSchema; columns: TColumns & { [K in keyof TColumns]: TableColumnEntry<RawSchemaOutput<TSchema>, any> }; labels?: LabelDictionary },
+  definition: { schema: TSchema; columns: TColumns & CheckedTableColumns<RawSchemaOutput<TSchema>, any>; labels?: LabelDictionary },
 ): Omit<TableDefinition<RawSchemaOutput<TSchema>, Readonly<TColumns>, Extract<TableColumnsContext<TColumns>, object>>, 'schema'> & { readonly schema: TSchema }
 export function defineTable<TRecord extends object = Record<string, unknown>, TContext extends object = Record<string, unknown>>(
-  definition: { schema?: never; columns: Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>; labels?: LabelDictionary },
+  definition: { schema?: never; columns: CheckedTableColumns<TRecord, TContext>; labels?: LabelDictionary },
 ): TableDefinition<TRecord, Readonly<Record<string, TableColumnEntry<TRecord, TContext>>>, TContext>
 export function defineTable(definition: { schema?: RawSchema<object, object>; columns: object; labels?: LabelDictionary }): unknown {
   return definition

@@ -1,5 +1,5 @@
 import type { ExportCell, ExportDocument } from '@southneuhof/spool'
-import { displayFieldForRecord, formatDisplayValue, readDisplayValue, type ResolvedDisplayField } from '../display/resolveDisplay'
+import { displayFieldForRecord, formatDisplayValue, isPrimitiveArray, readDisplayValue, type ResolvedDisplayField } from '../display/resolveDisplay'
 import type { ExportValueConfiguration, ListExportConfiguration } from './contracts'
 
 type ResolvedExportField<TRecord extends object, TContext extends object> =
@@ -35,6 +35,7 @@ function cell<R extends object, C extends object>({ record, field, value, rawVal
   if (mapped && !(xlsx && field.renderer)) return { ...base, value: xlsxScalar(value) ?? null }
   if (field.renderer) return { ...base, text: typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : undefined }
   if (raw == null) return { ...base, value: null }
+  if (isPrimitiveArray(raw)) return { ...base, value: raw.join(', ') }
   const scalar = xlsxScalar(raw)
   return scalar === undefined ? { ...base, value: reportText(raw) } : { ...base, value: scalar, text: String(value ?? '') }
 }

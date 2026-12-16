@@ -5,6 +5,7 @@ import type { CollectionLoadContext, CollectionResult } from '../../../contracts
 import type { CollectionSlotProps, TableProps } from '../../core/contracts'
 import type { ListFilterField, ListViewSlotActions } from '../contracts'
 import type { QueryValues } from '../../../query/client'
+import { defineResource } from '../../../resources/define'
 import ListView from '../ListView.vue'
 import SelectInput from '../../inputs/SelectInput.vue'
 import { flush, mountCore } from '../../core/__tests__/harness'
@@ -223,5 +224,35 @@ describe('ListView', () => {
     pending.reject(new Error('Stale export failed.'))
     await flush()
     expect(view.find('[role="alert"]')).toBeNull()
+  })
+
+  it('renders #row-actions before built-in delete, applies custom delete copy, and displays primitive arrays', async () => {
+    const row = { id: 'z1', name: 'Freezer A', tags: ['probe-a', 'door-reed'] }
+    const resource = defineResource({
+      key: 'zones-order',
+      identity: (record: typeof row) => record.id,
+      fields: { name: { label: 'Name' }, tags: { label: 'Tags' } },
+      list: { permission: null, columns: ['name', 'tags'], load: async () => ({ data: [row] }) },
+      delete: {
+        permission: null,
+        confirmTitle: (r) => `Delete ${r.name}?`,
+        confirmMessage: (r) => `Remove ${r.id} permanently.`,
+        run: async () => {},
+      },
+    })
+    const view = mountCore(
+      ListView,
+      { resource },
+      { slots: { 'row-actions': () => h('button', { type: 'button', 'aria-label': 'Edit zone' }, 'Edit') } },
+    )
+    await flush()
+    expect(view.text()).toContain('probe-a')
+    expect(view.text()).toContain('door-reed')
+    const bar = view.find('[aria-label="Row actions"]')!
+    const labels = [...bar.querySelectorAll('button')].map((btn) => btn.getAttribute('aria-label'))
+    expect(labels).toEqual(['Edit zone', 'Delete'])
+    await click(bar.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!)
+    expect(document.body.textContent).toContain('Delete Freezer A?')
+    expect(document.body.textContent).toContain('Remove z1 permanently.')
   })
 })

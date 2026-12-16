@@ -85,6 +85,14 @@ const updateTarget = computed(() => {
 })
 const canDelete = computed(() => Boolean(record.value && deleteRecord.value && can.value?.('delete', record.value) !== false))
 const deleteState = computed(() => deleteAction.state(deleteIdentity.value))
+const deleteTitle = computed(() => {
+  const value = props.resource?.delete?.confirmTitle
+  return record.value && typeof value === 'function' ? value(record.value) : typeof value === 'string' ? value : undefined
+})
+const deleteMessage = computed(() => {
+  const value = props.resource?.delete?.confirmMessage
+  return record.value && typeof value === 'function' ? value(record.value) : typeof value === 'string' ? value : undefined
+})
 
 async function removeRecord() {
   const revision = deleteAction.revision.value
@@ -152,7 +160,7 @@ const readyProps = computed<DetailViewReadyProps<TRecord, TContext> | undefined>
           </RouterLink>
         </slot>
         <slot v-if="record && canDelete" name="delete-action" :record="record" :can="can" :delete-record="deleteAction.run" :delete-state="deleteState">
-          <DeleteConfirmation :state="deleteState" :open="deleteAction.openKey.value === deleteIdentity" :confirm="removeRecord" @update:open="deleteAction.setOpen(deleteIdentity, $event)">
+          <DeleteConfirmation :state="deleteState" :title="deleteTitle" :message="deleteMessage" :open="deleteAction.openKey.value === deleteIdentity" :confirm="removeRecord" @update:open="deleteAction.setOpen(deleteIdentity, $event)">
             <Button type="button" variant="outlined" tone="error" :disabled="deleteState.disabled"><template #leading><Icon name="delete-bin" size="base" /></template>{{ props.actionLabels?.delete ?? 'Delete' }}</Button>
           </DeleteConfirmation>
         </slot>

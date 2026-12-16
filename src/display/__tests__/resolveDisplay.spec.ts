@@ -48,6 +48,9 @@ describe('display resolution', () => {
     const rendererField = resolveDisplayFields({ surface: 'detail', entries: { asset: { renderer: 'assetPreview' } } })[0]!
     expect(() => resolveDisplayValue({ asset }, rawField)).toThrow('produced an object')
     expect(() => resolveDisplayValue({ asset }, identityField)).toThrow('produced an object')
+    expect(() => resolveDisplayValue({ asset: [asset] }, rawField)).toThrow('produced an array')
+    expect(resolveDisplayValue({ asset: ['probe-a', 'door-reed'] }, rawField)).toEqual(['probe-a', 'door-reed'])
+    expect(resolveDisplayValue({ asset: [] }, rawField)).toEqual([])
     expect(resolveDisplayValue({ asset: null }, rawField)).toBeNull()
     expect(resolveDisplayValue({ asset }, rendererField)).toEqual(asset)
   })

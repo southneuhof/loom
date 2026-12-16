@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, type PropType } from 'vue'
-import { RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
+import { Chip, ChipGroup, RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import LoadingState from '../base/LoadingState.vue'
 import BaseInput from './BaseInput.vue'
@@ -10,7 +10,7 @@ import { optionProps, useOptionSelection, useOptionSource } from './useOptionSou
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
-  variant: { type: String as PropType<'native' | 'card'>, default: 'native' },
+  variant: { type: String as PropType<'native' | 'card' | 'chip'>, default: 'native' },
   direction: { type: String as PropType<'row' | 'column'>, default: 'row' },
   defaultValue: { type: [String, Number, Boolean] as PropType<string | number | boolean>, default: undefined },
   ...optionProps, ...commonProps,
@@ -34,6 +34,13 @@ function choose(value: unknown) {
   emit('validation:touch')
 }
 
+function clear() {
+  if (props.disabled || props.required) return
+  suppressDefault = true
+  setModelValue(undefined)
+  emit('validation:touch')
+}
+
 watchSelection(({ change, model }) => {
   if ((change === 'static' && model != null && !staticKeys.value?.some((key) => Object.is(key, model))) || change === 'stale') {
     suppressDefault = true
@@ -49,6 +56,14 @@ watch(loading, (pending) => {
   <BaseInput v-bind="fieldAttrs(props, $attrs)" group-label v-slot="{ controlBindings }">
     <LoadingState v-if="loading" size="sm" label="Loading options…" />
     <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
+    <ChipGroup v-else-if="data.length && variant === 'chip'" selection="single" :model-value="selectedOption || undefined" :disabled="props.disabled"
+      v-bind="{ ...nativeAttrs($attrs), 'aria-labelledby': $attrs['aria-labelledby'] ?? (label ? `${controlBindings.id}-label` : undefined), 'aria-describedby': controlBindings['aria-describedby'], 'aria-invalid': controlBindings['aria-invalid'] }"
+      :class="$attrs.class"
+      @update:model-value="(index) => (typeof index === 'string' && index !== '' ? choose(data[Number(index)]?.[pick]) : clear())">
+      <Chip v-for="(item, index) in data" :key="index" variant="filter" :value="String(index)">
+        <slot name="label" :data="item">{{ String(item[view] ?? '') }}</slot>
+      </Chip>
+    </ChipGroup>
     <RadioGroup v-else-if="data.length" :model-value="selectedOption" :orientation="direction === 'row' ? 'horizontal' : 'vertical'"
       :disabled="props.disabled" :required="props.required" :name="typeof $attrs.name === 'string' ? $attrs.name : controlBindings.id"
       v-bind="{ ...nativeAttrs($attrs), 'aria-labelledby': $attrs['aria-labelledby'] ?? (label ? `${controlBindings.id}-label` : undefined), 'aria-describedby': controlBindings['aria-describedby'], 'aria-invalid': controlBindings['aria-invalid'], 'aria-required': controlBindings['aria-required'] }"
