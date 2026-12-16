@@ -129,6 +129,35 @@ defineResource({
   },
 })
 
+type JoinedListRow = { id: number; name: string; joinedCount: number }
+type JoinedDetailRow = JoinedListRow & { notes: string }
+
+defineResource({
+  key: 'joined-writes',
+  identity: (row: JoinedListRow) => row.id,
+  fields: { name: { label: 'Name', input: { renderer: 'text' } } },
+  list: { permission: null, columns: ['name'], load: () => ({ data: [{ id: 1, name: 'A', joinedCount: 3 }] }) },
+  detail: {
+    permission: null,
+    load: ({ id }): JoinedDetailRow => ({ id, name: 'A', joinedCount: 3, notes: 'detail note' }),
+    fields: ['name', 'notes'],
+  },
+  create: {
+    permission: null,
+    schema,
+    fields: ['name'],
+    submit: (input: z.output<typeof schema>) => ({ id: 2, name: input.name }),
+  },
+  update: {
+    permission: null,
+    schema,
+    fields: ['name'],
+    load: ({ id }): JoinedDetailRow => ({ id, name: 'A', joinedCount: 3, notes: 'detail note' }),
+    toDraft: (record) => ({ name: `${record.name}:${record.notes}` }),
+    submit: async () => {},
+  },
+})
+
 export function verifyResourceTypes() {
   const { commands, deleteRecord, invalidate } = useResource(rows)
   type CommandKeys = Assert<Equal<keyof typeof commands, 'rename' | 'clear'>>

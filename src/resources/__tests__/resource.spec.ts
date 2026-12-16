@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { FrameworkPlugin } from '../../plugin'
 import { collectionKey, createFrameworkQueryClient } from '../../query/client'
 import { createResourceRouteAccess, defineResource } from '../define'
@@ -72,6 +73,32 @@ describe('resource commands', () => {
     expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false)
     await commands.add.run(3)
     await expect(read()).resolves.toBe(8)
+    client.clear()
+  })
+
+  it('saves partial create rows and void update results while invalidating by record identity', async () => {
+    type Enriched = { id: string; name: string; count: number }
+    const client = createFrameworkQueryClient({ staleTime: Infinity })
+    const listKey = collectionKey({ resource: 'zones' })
+    let version = 1
+    const readList = () => client.fetchQuery({ queryKey: listKey, queryFn: () => version })
+    const resource = defineResource({
+      key: 'zones',
+      identity: (record: Enriched) => record.id,
+      create: { permission: null, schema: z.object({}), fields: [], submit: async () => ({ id: 'z2', name: 'Bay 2' }) },
+      update: { permission: null, schema: z.object({}), fields: [], load: async () => ({ id: 'z1', name: 'Bay 1', count: 2 }), submit: async () => {} },
+    })
+    const app = createApp({}).use(FrameworkPlugin, { queryClient: client })
+    const api = app.runWithContext(() => useResource(resource))
+
+    await expect(readList()).resolves.toBe(1)
+    version = 2
+    await expect(api.save('create', () => ({ id: 'z2', name: 'Bay 2' }))).resolves.toEqual({ id: 'z2', name: 'Bay 2' })
+    await expect(readList()).resolves.toBe(2)
+
+    version = 3
+    await expect(api.save('update', () => undefined, 'z1', { id: 'z1', name: 'Bay 1', count: 2 })).resolves.toBeUndefined()
+    await expect(readList()).resolves.toBe(3)
     client.clear()
   })
 })

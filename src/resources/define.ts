@@ -95,26 +95,26 @@ export type ResourceDetailDeclaration<R extends object, I extends RecordIdentity
   updateRoute?: RowRoute<R>
 }
 
-export interface ResourceForm<R extends object, O extends object = never> {
+export interface ResourceForm<R extends object, O extends object = never, TResult = Partial<R>> {
   schema: RawSchema<object, object>; fields: readonly string[] | object; labels?: LabelDictionary
   sections?: readonly FormSection[]; validators?: readonly FormValidatorDescriptor<never, never, never>[]
-  submit: (output: O, scope: FormSubmitContext<never>) => MaybePromise<R>
+  submit: (output: O, scope: FormSubmitContext<never>) => MaybePromise<TResult>
   load?: (context: RecordLoadContext) => MaybePromise<object | undefined>
   context?: object; initialData?: object; disabled?: boolean; submitLabel?: string; submittingLabel?: string
 }
 
-interface FormPage<R extends object> {
+interface FormPage<TResult> {
   title?: string; description?: string; backTo?: RouteLocationRaw | false
-  defaultTo?: RouteLocationRaw | ((result: R) => RouteLocationRaw | undefined) | false
+  defaultTo?: RouteLocationRaw | ((result: TResult) => RouteLocationRaw | undefined) | false
   successMessage?: string | false; invalidates?: readonly string[]
 }
 
-export type ResourceCreateDeclaration<R extends object, O extends object = never> = ResourceForm<R, O> & StaticPolicy & FormPage<R>
-export type ResourceUpdateDeclaration<R extends object, I extends RecordIdentity, C extends object, O extends object = never> =
-  Omit<ResourceForm<R>, 'load' | 'submit'> & RowPolicy<R, I> & FormPage<R> & {
+export type ResourceCreateDeclaration<R extends object, O extends object = never, TResult = Partial<R>> = ResourceForm<R, O, TResult> & StaticPolicy & FormPage<TResult>
+export type ResourceUpdateDeclaration<R extends object, I extends RecordIdentity, C extends object, O extends object = never, TResult = Partial<R> | void> =
+  Omit<ResourceForm<R, O, TResult>, 'load' | 'submit'> & RowPolicy<R, I> & FormPage<TResult> & {
     load: (context: RecordLoadContext<I> & { id: I }) => MaybePromise<R | undefined>
     toDraft?: (record: Readonly<R>, context: C) => FormDraft<object>
-    submit: (output: O, scope: FormSubmitContext<never> & { id: I; original: Readonly<R> }) => MaybePromise<R>
+    submit: (output: O, scope: FormSubmitContext<never> & { id: I; original: Readonly<R> }) => MaybePromise<TResult>
   }
 type SharedDisplayKeys<TShared> =
   string extends keyof TShared
@@ -273,8 +273,8 @@ export function defineResource<
       load: (context: RecordLoadContext<NoInfer<I>> & { id: NoInfer<I> }) => MaybePromise<D | undefined>
       fields: CheckedResourceDetailFields<NoInfer<D>, NoInfer<C>, NoInfer<F>>
     }
-    readonly create?: ResourceCreateDeclaration<NoInfer<R>, NoInfer<RawSchemaOutput<Create>>> & { schema: Create }
-    readonly update?: ResourceUpdateDeclaration<NoInfer<R>, NoInfer<I>, C, NoInfer<RawSchemaOutput<Update>>> & { schema: Update }
+    readonly create?: ResourceCreateDeclaration<NoInfer<R>, NoInfer<RawSchemaOutput<Create>>, Partial<NoInfer<R>> | Partial<NoInfer<D>>> & { schema: Create }
+    readonly update?: ResourceUpdateDeclaration<NoInfer<D>, NoInfer<I>, C, NoInfer<RawSchemaOutput<Update>>, Partial<NoInfer<R>> | Partial<NoInfer<D>> | void> & { schema: Update }
     readonly delete?: ResourceDeleteDeclaration<NoInfer<R>, NoInfer<I>>
     readonly actions?: A & Record<string, ResourceAction<NoInfer<R>, NoInfer<I>>>
     readonly exports?: { list?: boolean | ListExportConfiguration<NoInfer<R>, Q, C>; detail?: boolean | DetailExportConfiguration<NoInfer<R>, C> }

@@ -89,8 +89,8 @@ const savedTarget = computed(() => {
   if (!value) return
   if (defaultTo.value !== undefined) return defaultTarget(value.result)
   const resource = props.resource
-  if (resource && value.result && typeof value.result === 'object') {
-    const row = { ...value.original, ...value.values, ...(value.result as unknown as TRecord) }
+  if (resource && ((value.result && typeof value.result === 'object') || value.original)) {
+    const row = { ...value.original, ...value.values, ...(value.result && typeof value.result === 'object' ? (value.result as unknown as TRecord) : {}) } as TRecord
     const target = resourceApi.can('detail', row) && routeTarget(resource.detail?.route, resource.identity(row))
     if (target) return target
     if (resourceApi.can('list')) return routeTarget(resource.list?.route)

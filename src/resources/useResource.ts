@@ -48,14 +48,16 @@ export function useResource<R extends object, I extends RecordIdentity, Q extend
     }
   }
 
-  async function save(operation: 'create' | 'update', run: () => Promise<R> | R, id?: I, original?: R) {
+  async function save(operation: 'create' | 'update', run: () => Promise<Partial<R> | void> | Partial<R> | void, id?: I, original?: R) {
     const current = resource()
     if (!current) throw new Error('[loom] Resource is unavailable.')
     requireAccess(operation, original)
     const result = await run()
     let resultId: RecordIdentity
     try {
-      resultId = resolveIdentity(current.key, current.identity, result, operation)
+      resultId = result === undefined && id !== undefined
+        ? id
+        : resolveIdentity(current.key, current.identity, result as R, operation)
       if (id !== undefined && !sameIdentity(resultId, id)) throw new Error('The result identity differs from the edited record.')
     } catch (cause) {
       const failure: unknown = await invalidateResourceData(queryClient, { resource: current.key, id }, true).catch(error => error)
