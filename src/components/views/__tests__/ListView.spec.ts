@@ -9,6 +9,8 @@ import { defineResource } from '../../../resources/define'
 import ListView from '../ListView.vue'
 import ListFilterPopover from '../ListFilterPopover.vue'
 import StatusChip from '../../base/StatusChip.vue'
+import CheckboxInput from '../../inputs/CheckboxInput.vue'
+import RadioGroupInput from '../../inputs/RadioGroupInput.vue'
 import SearchBox from '../../inputs/SearchBox.vue'
 import SelectInput from '../../inputs/SelectInput.vue'
 import { flush, mountCore } from '../../core/__tests__/harness'
@@ -303,5 +305,103 @@ describe('ListView', () => {
     const wideSearch = mountCore(SearchBox, { class: 'sm:w-96' })
     expect(wideSearch.find('[data-slot="search-bar"]')?.className).toContain('sm:w-96')
     expect(wideSearch.find('[data-slot="search-bar"]')?.className).not.toContain('sm:w-72')
+  })
+
+  it('binds inline chip inputs via field().input and surfaces inline filter validation alerts', async () => {
+    const query = ref<QueryValues>({})
+    const Host = defineComponent({
+      setup: () => () => h(ListView, {
+        table: { ...tableProps, query: query.value },
+        filters: {
+          schema: z.object({
+            status: z.enum(['active', 'voided']).optional(),
+            excursionOnly: z.boolean().optional(),
+          }),
+          queryKeys: ['status', 'excursionOnly'],
+          inlineKeys: ['status', 'excursionOnly'],
+          toDraft: (raw: Readonly<QueryValues>) => ({
+            status: raw.status === 'active' || raw.status === 'voided' ? raw.status : undefined,
+            excursionOnly: raw.excursionOnly === true ? true : undefined,
+          }),
+          fields: {
+            status: {
+              label: 'Status',
+              renderer: 'radio',
+              props: {
+                variant: 'chip',
+                data: [
+                  { value: 'active', label: 'Active' },
+                  { value: 'voided', label: 'Voided' },
+                ],
+                pick: 'value',
+                view: 'label',
+              },
+            },
+            excursionOnly: {
+              label: 'Excursions Only',
+              renderer: 'checkbox',
+              props: { variant: 'chip' },
+            },
+          },
+        },
+        'onUpdate:query': (next: QueryValues) => { query.value = { ...next } },
+      }, {
+        'inline-filters': ({ field: get }: { field: (key: 'status' | 'excursionOnly') => ListFilterField<unknown> }) => [
+          h(RadioGroupInput, get('status').input),
+          h(CheckboxInput, get('excursionOnly').input),
+        ],
+      }),
+    })
+    const view = mountCore(Host, {})
+    await flush()
+    expect(view.find('[aria-label="Filter"]')).toBeNull()
+    expect(view.find('label')).toBeNull()
+
+    const chipByText = (text: string) => view.all<HTMLButtonElement>('[data-slot="chip"]').find((n) => n.textContent?.trim() === text)!
+    await click(chipByText('Active'))
+    expect(query.value).toMatchObject({ status: 'active', page: 1 })
+    expect(chipByText('Active').getAttribute('data-state')).toBe('checked')
+
+    await click(chipByText('Active'))
+    expect(query.value.status).toBeUndefined()
+    expect(chipByText('Active').getAttribute('data-state')).toBe('unchecked')
+
+    await click(chipByText('Excursions Only'))
+    expect(query.value).toMatchObject({ excursionOnly: true, page: 1 })
+    expect(chipByText('Excursions Only').getAttribute('data-state')).toBe('checked')
+
+    await click(chipByText('Excursions Only'))
+    expect(query.value).toMatchObject({ excursionOnly: false, page: 1 })
+    expect(chipByText('Excursions Only').getAttribute('data-state')).toBe('unchecked')
+    view.unmount()
+
+    const alertQuery = ref<QueryValues>({})
+    const InvalidHost = defineComponent({
+      setup: () => () => h(ListView, {
+        table: { ...tableProps, query: alertQuery.value },
+        filters: {
+          schema: z.object({ status: z.enum(['online', 'retired']).optional() }),
+          queryKeys: ['status'],
+          inlineKeys: ['status'],
+          toDraft: (raw: Readonly<QueryValues>) => ({ status: typeof raw.status === 'string' ? raw.status : undefined }),
+          fields: {},
+        },
+        'onUpdate:query': (next: QueryValues) => { alertQuery.value = { ...next } },
+      }, {
+        'inline-filters': ({ setValue }: { setValue: (key: 'status', value: string | undefined) => void }) => [
+          h('button', { type: 'button', 'data-bad': '', onClick: () => setValue('status', 'o') }, 'Bad'),
+          h('button', { type: 'button', 'data-good': '', onClick: () => setValue('status', 'online') }, 'Good'),
+        ],
+      }),
+    })
+    const invalidView = mountCore(InvalidHost, {})
+    await flush()
+    await click(invalidView.find<HTMLButtonElement>('[data-bad]')!)
+    expect(alertQuery.value.status).toBeUndefined()
+    expect(invalidView.find('[role="alert"]')?.textContent).toContain('status:')
+
+    await click(invalidView.find<HTMLButtonElement>('[data-good]')!)
+    expect(alertQuery.value).toMatchObject({ status: 'online', page: 1 })
+    expect(invalidView.find('[role="alert"]')).toBeNull()
   })
 })

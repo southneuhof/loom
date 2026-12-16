@@ -19,6 +19,9 @@ export interface FilterSlotProps<I extends object, O extends object> {
   field: <K extends Extract<keyof I, string>>(key: K) => ListFilterField<I[K]>
 }
 
+const placeholderRenderers = new Set(['text', 'textarea', 'password', 'number', 'select', 'date', 'datetime', 'daterange', 'time', 'tag', 'lookup'])
+const labelRenderers = new Set(['checkbox', 'switch'])
+
 const filterOptions = (data: unknown): ListFilterFieldOption[] => !Array.isArray(data) ? [] : data.flatMap(item => {
   if (typeof item === 'string' || typeof item === 'number') return [{ id: String(item), label: String(item) }]
   const id = item && typeof item === 'object' ? (item.id ?? item.value) : null
@@ -33,6 +36,7 @@ export function useListFilters<Q extends object, I extends object, C extends obj
   watch(keys, owned => { if (owned.has('page')) throw new Error('[loom][SURFACE_OPTION_INVALID] filters.queryKeys cannot include the reserved ListView query key "page".') }, { immediate: true, flush: 'sync' })
   const inline = computed(() => new Set<string>(definition()?.inlineKeys))
   const popoverKeys = computed(() => Object.keys(definition()?.fields ?? {}).filter(k => !inline.value.has(k)))
+  const popoverKeySet = computed(() => new Set<string>(popoverKeys.value))
   const activeCount = computed(() => [...keys.value].filter(k => !inline.value.has(k) && query.value[k] !== undefined).length)
   const initial = definition()
   const draft = () => ({ ...definition()?.defaults, ...definition()?.toDraft(query.value) })
@@ -56,7 +60,11 @@ export function useListFilters<Q extends object, I extends object, C extends obj
     if (revision !== current) return false
     session.settle()
     const result = await session.validate()
-    if (!result.success || revision !== current) return false
+    if (revision !== current) return false
+    if (!result.success) {
+      session.showIssues()
+      return false
+    }
     const next = { ...query.value }
     for (const k of keys.value) delete next[k]
     for (const [k, v] of Object.entries(result.data)) {
@@ -80,6 +88,13 @@ export function useListFilters<Q extends object, I extends object, C extends obj
   }
   if (session) { watch(session.editVersion, () => apply(), { flush: 'sync' }); session.start() }
 
+  const inlineError = computed(() => {
+    const messages = (session?.issues.value ?? [])
+      .filter(({ path: [key] }) => typeof key !== 'string' || !popoverKeySet.value.has(key))
+      .map(issue => (issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
+    return messages.length ? [...new Set(messages)].join('; ') : undefined
+  })
+
   function field<K extends Extract<keyof I, string>>(key: K): ListFilterField<I[K]> {
     const control = session?.fieldFor(key)
     const label = control?.label ?? key
@@ -87,9 +102,20 @@ export function useListFilters<Q extends object, I extends object, C extends obj
     const value = session?.controlValue(key) as I[K] | undefined
     const setValue = (next: I[K] | undefined) => session?.setValue(key, next)
     const error = session?.issueFor(key)
+    const renderer = typeof control?.renderer === 'string' ? control.renderer : undefined
+    const needsPlaceholder = !renderer || placeholderRenderers.has(renderer) || typeof props.placeholder === 'string'
+    const needsLabel = renderer !== undefined && labelRenderers.has(renderer)
     return {
       key, label, value, setValue, error, props, touched: session?.touchedField(key) ?? false,
-      input: { ...props, placeholder: typeof props.placeholder === 'string' && props.placeholder ? props.placeholder : label, 'aria-label': label, modelValue: value, 'onUpdate:modelValue': setValue, error },
+      input: {
+        ...props,
+        ...(needsLabel && !Object.hasOwn(props, 'label') ? { label } : {}),
+        ...(needsPlaceholder ? { placeholder: typeof props.placeholder === 'string' && props.placeholder ? props.placeholder : label } : {}),
+        'aria-label': label,
+        modelValue: value,
+        'onUpdate:modelValue': setValue,
+        error,
+      },
       options: filterOptions(props.data),
     }
   }
@@ -101,5 +127,5 @@ export function useListFilters<Q extends object, I extends object, C extends obj
     setError: (k, m) => session?.setControlError(k, m), errorFor: k => session?.issueFor(k),
     touched: k => session?.touchedField(k) ?? false, touch: k => session?.touch(k), field,
   }))
-  return { session, slotProps, popoverKeys, activeCount, cancelValidation, apply, reset }
+  return { session, slotProps, popoverKeys, activeCount, inlineError, cancelValidation, apply, reset }
 }

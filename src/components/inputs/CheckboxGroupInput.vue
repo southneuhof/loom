@@ -45,7 +45,7 @@ function selectIndexes(values: string | string[] | undefined) {
     <LoadingState v-if="loading" size="sm" label="Loading options…" />
     <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
     <ChipGroup v-else-if="variant === 'chip'" selection="multiple" :model-value="selectedIndexes" :disabled="props.disabled"
-      v-bind="{ 'aria-labelledby': typeof $attrs['aria-labelledby'] === 'string' ? $attrs['aria-labelledby'] : label ? `${controlBindings.id}-label` : undefined, 'aria-describedby': controlBindings['aria-describedby'], 'aria-invalid': controlBindings['aria-invalid'] }"
+      v-bind="{ 'aria-label': typeof $attrs['aria-label'] === 'string' ? $attrs['aria-label'] : undefined, 'aria-labelledby': typeof $attrs['aria-labelledby'] === 'string' ? $attrs['aria-labelledby'] : label ? `${controlBindings.id}-label` : undefined, 'aria-describedby': controlBindings['aria-describedby'], 'aria-invalid': controlBindings['aria-invalid'] }"
       @update:model-value="selectIndexes">
       <Chip v-for="(item, index) in data" :key="index" variant="filter" :value="String(index)">{{ String(item[view] ?? '') }}</Chip>
     </ChipGroup>

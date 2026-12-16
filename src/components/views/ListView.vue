@@ -101,7 +101,7 @@ const hasRowActions = () => Boolean(slots['row-actions'] || routes.value.detailR
 const createTarget = computed(() => (routes.value.createRoute && can.value?.('create') !== false ? routes.value.createRoute : undefined))
 
 const filterState = useListFilters<TQuery, TFilterInput, TContext, TFilterOutput>(() => props.filters, table, currentQuery, replaceQuery)
-const { session: filterSession, slotProps: filterSlotProps, activeCount: popoverActiveCount, popoverKeys } = filterState
+const { session: filterSession, slotProps: filterSlotProps, activeCount: popoverActiveCount, popoverKeys, inlineError: filterError } = filterState
 const viewSlots = new Set(['header', 'title', 'description', 'inline-filters', 'body', 'collection', 'header-actions', 'export-action', 'column-dialog', 'row-view-action', 'row-edit-action', 'row-delete-action', 'footer', 'row-actions', 'above-body', 'toolbar'])
 const showColumnControls = computed(() => props.columnControls ?? !slots.body)
 const columnFields = computed(() => resolveDisplayFields({ entries: table.value.columns, labels: table.value.labels, context: table.value.context, surface: 'table', formatters }))
@@ -232,8 +232,9 @@ const customActions = computed<ListViewSlotActions<TRecord>>(() => ({
           <Button as="a" v-bind="{ href }" @click="navigate"><template #leading><Icon name="add" /></template>{{ props.actionLabels?.create ?? 'Create' }}</Button>
         </RouterLink>
       </template>
-      <template v-if="exportControls.error || $slots['inline-filters']" #subbar>
+      <template v-if="exportControls.error || filterError || $slots['inline-filters']" #subbar>
         <p v-if="exportControls.error" role="alert" class="break-words text-sm text-error">{{ exportControls.error.message }}</p>
+        <p v-if="filterError" role="alert" class="break-words text-sm text-error">{{ filterError }}</p>
         <div v-if="$slots['inline-filters']" class="flex flex-wrap items-center gap-2"><slot name="inline-filters" v-bind="filterSlotProps" /></div>
       </template>
     </PageHeader>

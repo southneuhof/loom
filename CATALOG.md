@@ -9,7 +9,7 @@ Generated from the public package exports. Run `pnpm run catalog:generate` to up
 ### Components
 
 - `CheckboxGroupInput` ([src/components/inputs/CheckboxGroupInput.vue](src/components/inputs/CheckboxGroupInput.vue)) | props: `variant`, `...optionProps`, `...commonProps`, `modelValue`
-- `CheckboxInput` ([src/components/inputs/CheckboxInput.vue](src/components/inputs/CheckboxInput.vue)) | props: `onToggle`, `onActive`, `onDeactive`, `description`, `checked`, `static`, `...commonProps`, `modelValue`
+- `CheckboxInput` ([src/components/inputs/CheckboxInput.vue](src/components/inputs/CheckboxInput.vue)) | props: `variant`, `onToggle`, `onActive`, `onDeactive`, `description`, `checked`, `static`, `...commonProps`, `modelValue`
 - `ConfirmationDialog` ([src/components/composites/ConfirmationDialog.vue](src/components/composites/ConfirmationDialog.vue)) | props: `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `disabled` | slots: `trigger`, `icon`, `title`, `description`
 - `DateInput` ([src/components/inputs/DateInput.vue](src/components/inputs/DateInput.vue)) | props: `placeholder`, `locale`, `inline`, `withTimePicker`, `defaultToCurrent`, `minDate`, `teleport`, `...commonProps`, `modelValue`
 - `DateRangeInput` ([src/components/inputs/DateRangeInput.vue](src/components/inputs/DateRangeInput.vue)) | props: `placeholder`, `locale`, `unit`, `inline`, `teleport`, `...commonProps`, `modelValue`
