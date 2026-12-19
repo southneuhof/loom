@@ -15,16 +15,6 @@ vi.mock('vue3-google-map', async () => {
     Marker: defineComponent({ render: () => h('div') }),
   }
 })
-vi.mock('../../inputs/SearchBox.vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  return {
-    default: defineComponent({
-      props: { modelValue: String, placeholder: String }, emits: ['update:modelValue'],
-      setup: (p, { attrs, emit }) => () => h('input', { ...attrs, value: p.modelValue ?? '', placeholder: p.placeholder, onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLInputElement).value) }),
-    }),
-  }
-})
-vi.mock('../../base/Icon.vue', async () => { const { defineComponent, h } = await import('vue'); return { default: defineComponent({ render: () => h('span') }) } })
 
 const harbor = { lat: -6, lng: 111 }
 const operations: LocationOperations = {

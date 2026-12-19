@@ -9,6 +9,16 @@ export function withApp<T>(setup: () => T, options: FrameworkPluginOptions = {})
       return () => null
     },
   }).use(FrameworkPlugin, options)
-  app.mount(document.createElement('div'))
+  const errors: unknown[] = []
+  app.config.errorHandler = (error) => { errors.push(error) }
+  try {
+    app.mount(document.createElement('div'))
+    if (errors.length) {
+      app.unmount()
+      throw errors[0]
+    }
+  } finally {
+    app.config.errorHandler = undefined
+  }
   return { result, app }
 }

@@ -80,7 +80,7 @@
   "scripts": {
     "build": "pnpm run type-check",
     "type-check": "vue-tsc --noEmit --incremental -p tsconfig.json",
-    "test": "NODE_ENV=test vitest run --environment jsdom",
+    "test": "NODE_ENV=test vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts"
   }
 }
