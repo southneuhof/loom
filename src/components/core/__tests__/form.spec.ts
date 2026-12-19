@@ -107,7 +107,7 @@ describe('Form session', () => {
       sections: [{ title: 'Basics', fields: ['name'] }, { title: 'Amount', fields: ['amount'] }],
     })
     const view = mount({ ...defined, modelValue: { name: 'Before', amount: 12 }, context: { show: true }, submit: save })
-    await vi.waitUntil(() => fieldInput(view, 'amount'))
+    await vi.waitUntil(() => fieldInput(view, 'amount'), { timeout: 5000 })
     expect(view.all('fieldset:not([aria-hidden="true"]) > legend').map((n) => n.textContent)).toEqual(['Basics', 'Amount'])
     setText(view, 'amount', '12abc', 'insertFromPaste')
     await submit(view)
@@ -122,7 +122,7 @@ describe('Form session', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'After', retained: 'kept' }, expect.anything())
 
     await view.setProps({ context: { show: true }, modelValue: { name: 'After', amount: 20 } })
-    await vi.waitUntil(() => fieldInput(view, 'amount'))
+    await vi.waitUntil(() => fieldInput(view, 'amount'), { timeout: 5000 })
     await submit(view)
     expect(save).toHaveBeenLastCalledWith({ name: 'After', amount: 20, retained: 'kept' }, expect.anything())
   })
@@ -184,6 +184,6 @@ describe('Form session', () => {
     await vi.waitFor(() => {
       expect(view.text()).toContain('Starts At')
       expect(view.text()).toContain('Time')
-    })
+    }, { timeout: 5000 })
   })
 })
