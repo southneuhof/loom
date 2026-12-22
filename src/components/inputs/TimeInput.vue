@@ -4,8 +4,10 @@ import { computed, nextTick, ref } from 'vue'
 import Icon from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
+import { fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldAttrs'
 import { datepickerTeleportProp, formatTimeString, serializeLocalDate } from './dateInput.utils'
 
+defineOptions({ inheritAttrs: false })
 const props = defineProps({
   placeholder: String, locale: { type: String, default: 'en-US' }, defaultToCurrent: Boolean,
   teleport: datepickerTeleportProp, ...commonProps,
@@ -28,13 +30,14 @@ function handleFocusOut(event: FocusEvent) {
 </script>
 
 <template>
-  <BaseInput v-bind="props" v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldControlAttrs(props, $attrs)" v-slot="{ controlBindings }">
     <div @focusout.stop="handleFocusOut">
       <TimePickerDialog :open="open" :model-value="time" :locale="locale" :teleport="teleport"
         @update:open="updateOpen" @update:model-value="modelValue = $event ?? ''">
         <template #trigger>
-          <TextField v-bind="{ ...controlBindings, inputmode: 'none', 'aria-haspopup': controlBindings.disabled ? undefined : 'dialog', 'aria-expanded': open }"
-            :model-value="time ?? ''" :placeholder="placeholder ?? 'Select time'" :error="Boolean(error)" readonly
+          <TextField v-bind="{ ...nativeAttrs($attrs, controlBindings), inputmode: 'none', 'aria-haspopup': controlBindings.disabled ? undefined : 'dialog', 'aria-expanded': open }"
+            :label="fieldLabel(label, required)" :model-value="time ?? ''" :placeholder="placeholder ?? 'Select time'"
+            :supporting-text="helperMessage" :error-text="error" readonly
             @click="!controlBindings.disabled && updateOpen(true)"
             @keydown.enter.prevent="!controlBindings.disabled && updateOpen(true)"
             @keydown.space.prevent="!controlBindings.disabled && updateOpen(true)">

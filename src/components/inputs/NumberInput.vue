@@ -4,7 +4,7 @@ import { TextField } from '@southneuhof/loom-m3-vue'
 import Icon, { type RemixIconName } from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps, type ValidationEvents } from './commonprops'
-import { fieldAttrs, nativeAttrs } from './fieldAttrs'
+import { fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
@@ -67,12 +67,14 @@ const localizedPrefix = computed(() => props.prefix || (props.currency
 </script>
 
 <template>
-  <BaseInput v-bind="fieldAttrs(props, $attrs)">
+  <BaseInput v-bind="fieldControlAttrs(props, $attrs)">
     <template v-if="$slots.label" #label><slot name="label" /></template>
     <template #default="{ controlBindings }">
-      <TextField v-bind="{ ...nativeAttrs($attrs, controlBindings), min, max, step }" :model-value="numberValue"
+      <TextField v-bind="{ ...nativeAttrs($attrs, controlBindings), min, max, step }"
+        :label="$slots.label ? undefined : fieldLabel(props.label, props.required)" :model-value="numberValue"
+        :supporting-text="props.helperMessage" :error-text="props.error"
         :prefix="localizedPrefix || undefined" :suffix="props.suffix || undefined" :placeholder="String(placeholder)"
-        :error="Boolean(error)" @beforeinput="numberInput.guard" @input="emitChange" @focus="focus" @blur="blur">
+        @beforeinput="numberInput.guard" @input="emitChange" @focus="focus" @blur="blur">
         <template v-if="props.icon" #leading><Icon :name="props.icon" /></template>
         <template v-if="$slots.trailing" #trailing><slot name="trailing" /></template>
       </TextField>

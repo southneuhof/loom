@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Textarea } from '@southneuhof/loom-m3-vue'
 import BaseInput from './BaseInput.vue'
-import { fieldAttrs, nativeAttrs } from './fieldAttrs'
+import { fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldAttrs'
 import { commonProps, type ValidationEvents } from './commonprops'
 
 defineOptions({ inheritAttrs: false })
@@ -12,9 +12,9 @@ const emit = defineEmits<ValidationEvents>()
 </script>
 
 <template>
-  <BaseInput v-bind="fieldAttrs(props, $attrs)" v-slot="{ controlBindings }" @validation:touch="emit('validation:touch')">
-    <Textarea v-bind="nativeAttrs($attrs, controlBindings)" :model-value="modelValue ?? ''" :rows="rows"
-      :placeholder="placeholder" :error="Boolean(error)" @update:model-value="modelValue = $event">
+  <BaseInput v-bind="fieldControlAttrs(props, $attrs)" v-slot="{ controlBindings }" @validation:touch="emit('validation:touch')">
+    <Textarea v-bind="nativeAttrs($attrs, controlBindings)" :label="fieldLabel(props.label, props.required)" :model-value="modelValue ?? ''" :rows="rows"
+      :placeholder="placeholder" :supporting-text="helperMessage" :error-text="error" @update:model-value="modelValue = $event">
       <template v-if="$slots.trailing" #trailing><slot name="trailing" /></template>
     </Textarea>
   </BaseInput>

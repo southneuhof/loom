@@ -5,7 +5,9 @@ import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import BaseInput from './BaseInput.vue'
 import { commonProps, type ValidationEvents } from './commonprops'
 import { datepickerTeleportProp, parseLocalDate, serializeLocalDate } from './dateInput.utils'
+import { fieldAttrs, fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldAttrs'
 
+defineOptions({ inheritAttrs: false })
 const props = defineProps({
   placeholder: String, locale: String, unit: { type: String as PropType<'arbitrary' | 'week'>, default: 'arbitrary' },
   inline: Boolean, teleport: datepickerTeleportProp, ...commonProps,
@@ -32,11 +34,13 @@ const displayValue = computed(() => {
 </script>
 
 <template>
-  <BaseInput v-bind="props" v-slot="{ controlBindings }">
+  <BaseInput v-bind="inline ? fieldAttrs(props, $attrs) : fieldControlAttrs(props, $attrs)" v-slot="{ controlBindings }">
     <div @focusout.stop>
-      <DateRangePicker v-bind="{ ...controlBindings, ...(label ? { 'aria-label': label } : {}) }"
+      <DateRangePicker v-bind="{ ...(inline && label ? { 'aria-label': label } : {}), ...nativeAttrs($attrs, controlBindings) }"
+        :label="inline ? undefined : fieldLabel(label, required)"
+        :supporting-text="inline ? undefined : helperMessage" :error-text="inline ? undefined : error" :error="inline && Boolean(error)"
         :model-value="range" :mode="inline ? 'inline' : 'docked'" :unit="unit" :locale="locale"
-        :placeholder="placeholder" :display-value="displayValue" :error="Boolean(error)" :teleport="teleport"
+        :placeholder="placeholder" :display-value="displayValue" :teleport="teleport"
         @update:model-value="modelValue = $event ?? []" @invalid="emit('validation:error', $event ? 'Enter a valid date range.' : undefined)" @blur="emit('validation:touch')" />
     </div>
   </BaseInput>

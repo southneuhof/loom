@@ -171,7 +171,7 @@ onBeforeUnmount(() => { settlePendingLeave(false); recovery.dispose() })
       <template v-if="$slots.description" #description><slot name="description" /></template>
       <template v-if="$slots['header-actions']" #header-actions><slot name="header-actions" /></template>
     </PageHeader>
-    <Card variant="outlined" class="bg-surface-container gap-4 p-0">
+    <Card variant="outlined" class="bg-surface-container-lowest gap-4 p-0">
       <div class="p-5 sm:p-6">
         <slot v-if="saved" name="saved" :result="saved.result" :values="saved.values" :retry-navigation="retryNavigation">
           <div class="flex flex-col gap-3" role="status">

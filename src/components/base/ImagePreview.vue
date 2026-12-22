@@ -71,7 +71,7 @@ watch(() => [image.value?.url, image.value?.thumbnail], () => { thumbAttempt.val
     <div v-else :class="twMerge('relative flex w-28 items-center justify-center rounded-xl bg-surface-container-high', square && 'aspect-square', $attrs.class as string)">
       <template v-if="thumbnailSrc || detailSrc || $slots.thumbnail">
         <DialogTrigger v-if="disableControls" as-child>
-          <button type="button" aria-label="Preview image" class="absolute inset-0 cursor-pointer rounded-xl hover:bg-scrim/12 focus-visible:outline-2 focus-visible:outline-primary" />
+          <button type="button" aria-label="Preview image" class="m3-focus-ring absolute inset-0 cursor-pointer rounded-xl hover:bg-scrim/12" />
         </DialogTrigger>
         <div v-else class="absolute inset-0 flex items-center justify-center gap-2 rounded-xl bg-scrim/12 opacity-0 transition-opacity duration-100 hover:opacity-100 focus-within:opacity-100">
           <DialogTrigger as-child>

@@ -54,7 +54,7 @@ const fieldGroups = computed(() => groupSections(session.visibleFields.value.fil
   <component :is="group.title ? 'fieldset' : 'div'" v-for="(group, groupIndex) in fieldGroups" :key="group.key" :class="group.title ? ['is-form-section flex min-w-0 flex-col gap-4', groupIndex > 0 && 'border-t border-outline-variant pt-5'] : groupIndex > 0 ? 'border-t border-outline-variant pt-5' : 'contents'">
     <legend v-if="group.title" class="w-full text-sm font-semibold leading-5 text-on-surface">{{ group.title }}</legend>
     <p v-if="group.title && group.description" class="-mt-2 text-sm leading-5 text-on-surface-variant">{{ group.description }}</p>
-    <div class="grid grid-cols-12 gap-x-4 gap-y-5">
+    <div class="grid grid-cols-12 gap-x-6 gap-y-5">
       <div v-for="field in group.entries" :key="field.key" class="is-form-field min-w-0" :style="{ gridColumn: `span ${Math.min(12, Math.max(1, field.span ?? 12))}` }">
         <BaseInput v-if="$slots[`input:${field.key}`]" :key="fieldKey(field)" v-bind="controlAttrs(field, true)" v-slot="{ controlBindings }" @validation:touch="session.touch(field.key)">
           <slot :name="`input:${field.key}`" v-bind="inputSlotProps(field, controlBindings)" />

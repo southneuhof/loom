@@ -138,7 +138,7 @@ const displayValue = computed(() => {
         <DialogTrigger v-bind="controlBindings" data-slot="lookup-trigger" as-child>
           <slot v-if="$slots.trigger" name="trigger" :control-bindings="controlBindings" />
           <button v-else v-bind="nativeAttrs($attrs, controlBindings)" type="button" data-slot="lookup-trigger"
-            class="m3-state-layer flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
+            class="m3-state-layer m3-focus-ring flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
             <span class="min-w-max">{{ displayValue }}</span><Icon name="arrow-right-up" />
           </button>
         </DialogTrigger>
@@ -160,7 +160,7 @@ const displayValue = computed(() => {
             <Table v-if="!source.loading.value && !loadError" v-bind="table" :context="tableContext" :data="rows" :meta="loadedMeta"
               :query="query" :namespace="namespace" :page-size-options="[5, 10]" :default-page-size="5" pagination="always" @update:query="query = $event" @row-click="toggle">
               <template #row-prefix="{ record }">
-                <button type="button" class="flex size-8 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-primary"
+                <button type="button" class="m3-focus-ring flex size-8 items-center justify-center rounded"
                   :aria-label="String(viewValue(record) ?? pickValue(record))" :aria-pressed="selectedIds.has(pickValue(record))" @click.stop="toggle(record)">
                   <span aria-hidden="true" class="flex size-4 items-center justify-center border"
                     :class="[multi ? 'rounded-sm' : 'rounded-full', selectedIds.has(pickValue(record)) ? 'border-primary text-primary' : 'border-outline']">
