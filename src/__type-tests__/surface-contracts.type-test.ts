@@ -21,6 +21,8 @@ const userForm = defineForm({
       props: { disabled: !context.editable },
     }),
   },
+  submitLabel: 'Save user',
+  submittingLabel: 'Saving user',
   submit: async (output, { context }) => ({ id: output.id, editable: context.editable }),
 })
 
@@ -45,6 +47,8 @@ type FormContext = Parameters<typeof userForm.submit>[1]['context']
 export type FormChecks = [
   Assert<Equal<FormSubmitOutput, { id: string; name: string; active: boolean }>>,
   Assert<Equal<FormContext, { editable: boolean }>>,
+  Assert<Equal<typeof userForm.submitLabel, string | undefined>>,
+  Assert<Equal<typeof userForm.submittingLabel, string | undefined>>,
   Assert<Equal<typeof userTable.schema, typeof userSchema>>,
   Assert<Equal<typeof userDetail.schema, typeof userSchema>>,
 ]

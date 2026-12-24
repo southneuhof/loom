@@ -53,6 +53,7 @@ export {
   type ResourceUpdateDeclaration, type ResourceVisibility, type ResourceRouteRequirement, type Source,
 } from './resources/define'
 export { useResource } from './resources/useResource'
+export { saveBlob } from './exports/saveBlob'
 export type {
   ExportFormat, ExportDownloadOption, ExportOptions, ExportValueConfiguration, ExportTableColumnEntry,
   ExportDetailFieldEntry, ListExportConfiguration, DetailExportConfiguration, ExportControls,
