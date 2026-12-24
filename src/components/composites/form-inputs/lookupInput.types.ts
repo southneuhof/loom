@@ -1,3 +1,4 @@
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import type { CollectionLoadContext, CollectionResult, Load, RecordIdentity, RecordLoadContext, RecordResult } from '../../../contracts'
 import type { QueryNamespace } from '../../../query/client'
 import type { Source } from '../../../resources/define'
@@ -8,6 +9,7 @@ export type LookupTable<TValue extends object, TContext extends object = Readonl
   TableDefinition<TValue, Readonly<Record<string, TableColumnEntry<NoInfer<TValue>, TContext>>>, TContext> & { data?: never; load?: never }
 
 export type LookupInputBaseProps<TValue extends object, TContext extends object = Readonly<Record<string, unknown>>> = {
+  variant?: FieldVariant
   table: LookupTable<TValue, TContext>
   context?: TContext
   loadDetail?: Load<RecordLoadContext & { id: RecordIdentity }, RecordResult<TValue>>

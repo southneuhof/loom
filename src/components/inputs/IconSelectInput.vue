@@ -1,16 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, type PropType } from 'vue'
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import { useMediaQuery, useVirtualList } from '@vueuse/core'
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton, TextField } from '@southneuhof/loom-m3-vue'
+import Icon from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
 import SearchBox from './SearchBox.vue'
 import { commonProps, type TouchValidationEvents } from './commonprops'
+import { fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldAttrs'
 
+defineOptions({ inheritAttrs: false })
 const ROW_HEIGHT = 44
 const iconPattern = /\.((?:ri-[a-z0-9-]+-(?:line|fill)))::before\b/gi
-const props = defineProps(commonProps)
+const props = defineProps({
+  variant: { type: String as PropType<FieldVariant>, default: 'outlined' },
+  placeholder: { type: String, default: 'Select icon' },
+  ...commonProps,
+})
 const emit = defineEmits<TouchValidationEvents>()
 const modelValue = defineModel<string>()
+const open = ref(false)
 const query = ref(''), allIcons = ref<string[]>([])
 
 function collectIcons(rule: CSSRule, out: Set<string>) {
@@ -20,7 +29,9 @@ function collectIcons(rule: CSSRule, out: Set<string>) {
   if (nested) for (const child of Array.from(nested)) collectIcons(child, out)
 }
 function openPicker() {
-  if (props.disabled || allIcons.value.length) return
+  if (props.disabled) return
+  open.value = true
+  if (allIcons.value.length) return
   const icons = new Set<string>()
   for (const sheet of Array.from(document.styleSheets)) try { for (const rule of Array.from(sheet.cssRules)) collectIcons(rule, icons) } catch {}
   allIcons.value = Array.from(icons).sort((a, b) => a.localeCompare(b))
@@ -36,14 +47,21 @@ const pickIcon = (iconClass: string) => { modelValue.value = iconClass; emit('va
 </script>
 
 <template>
-  <BaseInput v-bind="props" v-slot="{ controlBindings }">
-    <Dialog>
-      <DialogTrigger as-child>
-        <Button v-bind="controlBindings" type="button" variant="tonal" class="w-fit min-w-0 max-w-full" @click="openPicker">
-          <template v-if="selectedClass" #leading><i :class="selectedClass" class="text-lg" /></template>
-          <span class="truncate">{{ selectedClass || 'Select icon' }}</span>
-        </Button>
-      </DialogTrigger>
+  <BaseInput v-bind="fieldControlAttrs(props, $attrs)" v-slot="{ controlBindings }">
+    <Dialog v-model:open="open">
+      <TextField v-bind="{ ...nativeAttrs($attrs, controlBindings), inputmode: 'none', 'aria-haspopup': controlBindings.disabled ? undefined : 'dialog', 'aria-expanded': open }"
+        :variant="props.variant" :label="fieldLabel(props.label, props.required)" :model-value="selectedClass"
+        :placeholder="props.label ? undefined : props.placeholder" :supporting-text="props.helperMessage" :error-text="props.error" readonly
+        @click="openPicker" @keydown.enter.prevent="openPicker" @keydown.space.prevent="openPicker">
+        <template v-if="selectedClass" #leading><i :class="selectedClass" class="text-xl" /></template>
+        <template #trailing>
+          <DialogTrigger as-child>
+            <IconButton type="button" variant="standard" size="sm" :disabled="controlBindings.disabled" ariaLabel="Select icon" @click="openPicker">
+              <Icon name="apps" />
+            </IconButton>
+          </DialogTrigger>
+        </template>
+      </TextField>
       <DialogContent v-if="!disabled" show-close class="w-[calc(100%-1.5rem)] min-w-0 max-w-6xl max-h-[95vh]">
         <DialogHeader class="flex-row items-center gap-2 border-b border-outline-variant pb-4 sm:gap-3">
           <DialogTitle class="sr-only">Select icon</DialogTitle>

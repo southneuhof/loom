@@ -26,13 +26,18 @@ export function mountLookup({
     model, queryClient, idPrefix: `lookup-${++sequence}`,
     props: { table, view: 'name', data: props.source || props.load ? undefined : options, ...props },
   })
-  const trigger = view.find<HTMLButtonElement>('[data-slot="lookup-trigger"]')
-  const dialog = () => document.getElementById(trigger.getAttribute('aria-controls') ?? '')
-  if (open) trigger.click()
+  const trigger = view.host.querySelector<HTMLElement>('[data-lookup-trigger], [data-slot="lookup-trigger"]')!
+  const input = () => trigger.tagName === 'INPUT' ? trigger as HTMLInputElement : trigger.querySelector<HTMLInputElement>('input')
+  const triggerButton = () => view.host.querySelector<HTMLButtonElement>('[data-lookup-trigger-button]') ?? (trigger as HTMLButtonElement)
+  const dialog = () => document.getElementById(triggerButton().getAttribute('aria-controls') ?? '') ?? document.querySelector<HTMLElement>('[role="dialog"]')
+  if (open) triggerButton().click()
   return {
     ...view, dialog,
-    open: () => trigger.click(),
-    display: () => trigger.textContent?.trim(),
+    open: () => triggerButton().click(),
+    display: () => {
+      const el = input()
+      return el ? (el.value || el.placeholder) : trigger.textContent?.trim()
+    },
     save: () => [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Save'))!,
   }
 }

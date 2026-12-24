@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, type PropType } from 'vue'
-import { Chip, ChipGroup, RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
+import { Button, Chip, ChipGroup, RadioGroup, RadioGroupItem } from '@southneuhof/loom-m3-vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
 import LoadingState from '../base/LoadingState.vue'
 import BaseInput from './BaseInput.vue'
@@ -55,7 +55,7 @@ watch(loading, (pending) => {
 <template>
   <BaseInput v-bind="fieldAttrs(props, $attrs)" group-label v-slot="{ controlBindings }">
     <LoadingState v-if="loading" size="sm" label="Loading options…" />
-    <p v-else-if="error" class="text-error">{{ error.message }} <button type="button" @click="refresh">Try again</button></p>
+    <p v-else-if="error" class="flex items-center gap-2 text-sm text-error"><span>{{ error.message }}</span><Button type="button" variant="text" @click="refresh">Try again</Button></p>
     <ChipGroup v-else-if="data.length && variant === 'chip'" selection="single" :model-value="selectedOption || undefined" :disabled="props.disabled"
       v-bind="{ ...nativeAttrs($attrs), 'aria-labelledby': $attrs['aria-labelledby'] ?? (label ? `${controlBindings.id}-label` : undefined), 'aria-describedby': controlBindings['aria-describedby'], 'aria-invalid': controlBindings['aria-invalid'] }"
       :class="$attrs.class"

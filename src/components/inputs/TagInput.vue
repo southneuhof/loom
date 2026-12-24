@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
 import type { FieldVariant } from '@southneuhof/loom-m3-core'
-import { Chip } from '@southneuhof/loom-m3-vue'
+import { Chip, ChipGroup } from '@southneuhof/loom-m3-vue'
 import Icon, { type RemixIconName } from '../base/Icon.vue'
-import BaseInput from './BaseInput.vue'
 import TextInput from './TextInput.vue'
-import { commonProps } from './commonprops'
-import { fieldAttrs, nativeAttrs } from './fieldAttrs'
+import { commonProps, type ValidationEvents } from './commonprops'
+import { nativeAttrs } from './fieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
@@ -16,6 +15,7 @@ const props = defineProps({
   validator: { type: Function, default: () => true },
   ...commonProps,
 })
+const emit = defineEmits<ValidationEvents>()
 const modelValue = defineModel<string[]>()
 const tags = computed(() => modelValue.value ?? [])
 const inputValue = ref('')
@@ -30,20 +30,16 @@ watch(inputValue, (input) => {
 </script>
 
 <template>
-  <BaseInput v-bind="fieldAttrs(props, $attrs)" v-slot="{ controlBindings }">
-    <div class="flex flex-col gap-4">
-      <div class="flex flex-row flex-wrap gap-2">
-        <template v-if="tags.length">
-          <Chip v-for="(item, index) in tags" :key="item" variant="input" removable :disabled="props.disabled"
-            @remove="modelValue = tags.filter((_, i) => i !== index)">
-            {{ item }}<template #remove-icon><Icon name="close" size="sm" /></template>
-          </Chip>
-        </template>
-        <div v-else class="h-[25px] max-h-[25px] min-h-[25px] text-muted">No items added yet</div>
-      </div>
-      <TextInput v-bind="{ ...nativeAttrs($attrs), variant, prefix, suffix, icon, ...controlBindings }"
-        :placeholder="placeholder || `Use ${separator} to separate items`"
-        :model-value="inputValue" @update:model-value="(value) => (inputValue = String(value))" />
-    </div>
-  </BaseInput>
+  <div class="flex flex-col gap-3">
+    <TextInput v-bind="{ ...nativeAttrs($attrs), variant, prefix, suffix, icon, label, helperMessage, error, disabled, required }"
+      :placeholder="placeholder || (label ? undefined : `Use ${separator} to separate items`)"
+      :model-value="inputValue" @update:model-value="(value) => (inputValue = String(value))"
+      @validation:touch="emit('validation:touch')" @validation:error="emit('validation:error', $event)" />
+    <ChipGroup v-if="tags.length">
+      <Chip v-for="(item, index) in tags" :key="item" variant="input" removable :disabled="props.disabled"
+        @remove="modelValue = tags.filter((_, i) => i !== index)">
+        {{ item }}<template #remove-icon><Icon name="close" size="sm" /></template>
+      </Chip>
+    </ChipGroup>
+  </div>
 </template>

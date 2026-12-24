@@ -11,6 +11,7 @@ const props = defineProps({
   onActive: { type: Function, default: () => {} },
   onDeactive: { type: Function, default: () => {} },
   description: { type: String, default: '' },
+  showIcons: Boolean,
   ...commonProps,
 })
 const emit = defineEmits<TouchValidationEvents>()
@@ -25,11 +26,14 @@ function setChecked(next: boolean) {
 </script>
 
 <template>
-  <BaseInput v-bind="fieldAttrs(props, $attrs)" v-slot="{ controlBindings }" @validation:touch="emit('validation:touch')">
-    <div class="flex items-center gap-2">
-      <M3Switch v-bind="nativeAttrs($attrs, controlBindings)" :model-value="modelValue"
-        :label="props.label ? undefined : props.description" @update:model-value="setChecked" />
-      <span v-if="props.label && props.description" class="text-sm text-on-surface-variant">{{ props.description }}</span>
-    </div>
+  <BaseInput v-bind="fieldAttrs({ ...props, label: undefined }, $attrs)" v-slot="{ controlBindings }" @validation:touch="emit('validation:touch')">
+    <M3Switch v-bind="nativeAttrs($attrs, controlBindings)" :model-value="modelValue" :show-icons="props.showIcons" @update:model-value="setChecked">
+      <template v-if="props.label || props.description" #default>
+        <span class="flex flex-col">
+          <span v-if="props.label">{{ props.label }}<span v-if="props.required" class="text-error" aria-hidden="true">*</span></span>
+          <span v-if="props.description" :class="props.label ? 'text-sm text-on-surface-variant' : undefined">{{ props.description }}</span>
+        </span>
+      </template>
+    </M3Switch>
   </BaseInput>
 </template>

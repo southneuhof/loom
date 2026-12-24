@@ -1,13 +1,13 @@
 <script setup lang="ts" generic="TRecord extends object = Record<string, unknown>, TContext extends object = Readonly<Record<string, unknown>>">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { Button, Chip, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
+import { Button, Chip, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, IconButton, TextField } from '@southneuhof/loom-m3-vue'
 import { getOutsideInteractionSelectors } from '../../../utilities/outside-interaction'
 import type { CollectionQuery, CollectionResult } from '../../../contracts'
 import type { QueryValues } from '../../../query/client'
 import type { BaseInputControlBindings } from '../../../forms/contracts'
 import type { LookupInputProps, LookupModelValue } from './lookupInput.types'
 import { hasOptionSelection, optionParametersKey, useOptionRequest, useOptionSelection } from '../../inputs/useOptionSource'
-import { fieldAttrs, nativeAttrs } from '../../inputs/fieldAttrs'
+import { fieldAttrs, fieldControlAttrs, fieldLabel, nativeAttrs } from '../../inputs/fieldAttrs'
 import { useFrameworkUiDefaults } from '../../../defaults/uiDefaults'
 import BaseInput from '../../inputs/BaseInput.vue'
 import ConfirmationDialog from '../ConfirmationDialog.vue'
@@ -18,7 +18,7 @@ import Table from '../../core/Table.vue'
 import { instanceIdentity } from '../../core/useCoreData'
 
 defineOptions({ inheritAttrs: false, loomForm: { context: true } })
-const props = withDefaults(defineProps<LookupInputProps<TRecord, TContext>>(), { searchParameters: () => ({}), pick: 'id', placeholder: 'Select' })
+const props = withDefaults(defineProps<LookupInputProps<TRecord, TContext>>(), { variant: 'outlined', searchParameters: () => ({}), pick: 'id', placeholder: 'Select' })
 defineSlots<{ trigger?(props: { controlBindings: BaseInputControlBindings }): unknown }>()
 const model = defineModel<LookupModelValue<TRecord>>()
 const emit = defineEmits<{ 'validation:touch': [] }>()
@@ -124,24 +124,33 @@ function commit(next = staged.value) { if (!props.disabled) { cancelDetail(); re
 const stagedRecords = computed(() => staged.value.filter(isRecord))
 const committedRecords = computed(() => committed.value.filter(isRecord))
 const selectedIds = computed(() => new Set(staged.value.map((item) => identityOf(item))))
-const displayValue = computed(() => {
+const selectedText = computed(() => {
   const labels = committedRecords.value.map(viewValue).filter((v) => v != null && v !== '').map(String)
-  if (!labels.length) return committed.value.length ? `${committed.value.length} Selected` : props.placeholder
+  if (!labels.length) return committed.value.length ? `${committed.value.length} Selected` : ''
   return labels.length > 2 ? `${labels.slice(0, 2).join(', ')}, +${labels.length - 2} more` : labels.join(', ')
 })
+const openDialog = () => { if (!props.disabled) dialogOpen.value = true }
 </script>
 
 <template>
-  <BaseInput v-bind="fieldAttrs(props, $attrs)" v-slot="{ controlBindings }">
-    <div class="flex flex-row items-center gap-2">
+  <BaseInput v-bind="$slots.trigger ? fieldAttrs(props, $attrs) : fieldControlAttrs(props, $attrs)" v-slot="{ controlBindings }">
+    <div class="w-full min-w-0">
       <Dialog v-model:open="dialogOpen" v-slot="{ close }">
-        <DialogTrigger v-bind="controlBindings" data-slot="lookup-trigger" as-child>
-          <slot v-if="$slots.trigger" name="trigger" :control-bindings="controlBindings" />
-          <button v-else v-bind="nativeAttrs($attrs, controlBindings)" type="button" data-slot="lookup-trigger"
-            class="m3-state-layer m3-focus-ring flex max-w-fit cursor-pointer items-center justify-between gap-4 rounded-lg bg-surface-container-high px-4 py-2">
-            <span class="min-w-max">{{ displayValue }}</span><Icon name="arrow-right-up" />
-          </button>
+        <DialogTrigger v-if="$slots.trigger" v-bind="controlBindings" data-slot="lookup-trigger" as-child>
+          <slot name="trigger" :control-bindings="controlBindings" />
         </DialogTrigger>
+        <TextField v-else v-bind="{ ...nativeAttrs($attrs, controlBindings), inputmode: 'none', 'aria-haspopup': controlBindings.disabled ? undefined : 'dialog', 'aria-expanded': dialogOpen }"
+          :variant="props.variant" :label="fieldLabel(props.label, props.required)" :model-value="selectedText"
+          :placeholder="props.label ? undefined : props.placeholder" :supporting-text="props.helperMessage" :error-text="props.error" readonly
+          data-lookup-trigger @click="openDialog" @keydown.enter.prevent="openDialog" @keydown.space.prevent="openDialog">
+          <template #trailing>
+            <DialogTrigger as-child>
+              <IconButton type="button" variant="standard" size="sm" :disabled="controlBindings.disabled" ariaLabel="Select record" data-lookup-trigger-button>
+                <Icon name="arrow-right-up" />
+              </IconButton>
+            </DialogTrigger>
+          </template>
+        </TextField>
         <DialogContent v-if="!disabled" show-close class="w-full min-w-0 max-w-6xl max-h-[95vh]" :preserve-outside-interaction="getOutsideInteractionSelectors()">
           <DialogHeader><DialogTitle>Select record</DialogTitle><DialogDescription>Choose a record from the list to fill this field.</DialogDescription></DialogHeader>
           <div class="flex flex-col gap-4">

@@ -31,13 +31,18 @@ function setChecked(value: boolean | 'indeterminate') {
 </script>
 
 <template>
-  <BaseInput v-bind="fieldAttrs(variant === 'chip' ? { ...props, label: undefined } : props, $attrs)" v-slot="{ controlBindings }" @validation:touch="emit('validation:touch')">
+  <BaseInput v-bind="fieldAttrs({ ...props, label: undefined }, $attrs)" v-slot="{ controlBindings }" @validation:touch="emit('validation:touch')">
     <Chip v-if="variant === 'chip'" v-bind="{ ...nativeAttrs($attrs), id: controlBindings.id, 'aria-describedby': controlBindings['aria-describedby'], 'aria-invalid': controlBindings['aria-invalid'] }"
       variant="filter" :selected="isChecked" :disabled="props.disabled" @update:selected="setChecked">{{ props.description || props.label }}</Chip>
-    <div v-else class="flex w-fit items-center gap-2" @click.stop>
-      <M3Checkbox v-bind="nativeAttrs($attrs, controlBindings)" :model-value="isChecked"
-        :label="props.label ? undefined : props.description" :error="Boolean(error)" @update:model-value="setChecked" />
-      <span v-if="props.label && props.description" class="text-sm text-on-surface-variant">{{ props.description }}</span>
+    <div v-else class="w-fit" @click.stop>
+      <M3Checkbox v-bind="nativeAttrs($attrs, controlBindings)" :model-value="isChecked" :error="Boolean(error)" @update:model-value="setChecked">
+        <template v-if="props.label || props.description" #default>
+          <span class="flex flex-col">
+            <span v-if="props.label">{{ props.label }}<span v-if="props.required" class="text-error" aria-hidden="true">*</span></span>
+            <span v-if="props.description" :class="props.label ? 'text-sm text-on-surface-variant' : undefined">{{ props.description }}</span>
+          </span>
+        </template>
+      </M3Checkbox>
     </div>
   </BaseInput>
 </template>

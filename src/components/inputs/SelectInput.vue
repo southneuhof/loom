@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import { createReusableTemplate } from '@vueuse/core'
 import {
   Button, IconButton,
@@ -12,7 +13,7 @@ import Icon from '../base/Icon.vue'
 import LoadingState from '../base/LoadingState.vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps, type TouchValidationEvents } from './commonprops'
-import { fieldAttrs, nativeAttrs } from './fieldAttrs'
+import { fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldAttrs'
 import { hasOptionSelection, optionProps, useOptionSelection, useOptionSource } from './useOptionSource'
 
 defineOptions({ inheritAttrs: false })
@@ -21,6 +22,7 @@ type Option = Record<string, unknown>
 type SelectModelValue = Option[] | Option | string | number | null
 
 const props = defineProps({
+  variant: { type: String as PropType<FieldVariant>, default: 'outlined' },
   placeholder: String, defaultToFirst: Boolean, multi: Boolean, searchable: { type: Boolean, default: true },
   asWhole: Boolean, onSelect: Function as PropType<(selection: Option | Option[] | null) => void>,
   clearable: { type: Boolean, default: true }, ...optionProps, ...commonProps,
@@ -110,15 +112,17 @@ watch([data, loading], () => {
 
   <DefineClear v-slot="{ overlay }">
     <IconButton v-if="showClear" variant="standard" type="button" :ariaLabel="uiDefaults.clearSelectionLabel"
-      :class="overlay ? 'absolute end-1 top-1/2 -translate-y-1/2' : undefined" @click="commitSelection(props.multi ? [] : null)"><Icon name="close" /></IconButton>
+      :class="overlay ? 'absolute end-1 top-[28px] -translate-y-1/2' : undefined" @click="commitSelection(props.multi ? [] : null)"><Icon name="close" /></IconButton>
   </DefineClear>
 
-  <BaseInput v-bind="fieldAttrs(props, $attrs)" class="w-full min-w-0 max-w-full" v-slot="{ controlBindings }">
+  <BaseInput v-bind="fieldControlAttrs(props, $attrs)" class="w-full min-w-0 max-w-full" v-slot="{ controlBindings }">
     <div v-if="!props.searchable" class="relative min-w-0">
       <Select :model-value="controlValue ?? ''" :multiple="props.multi" :disabled="props.disabled" @update:model-value="handleControlValueChange">
-        <SelectTrigger v-bind="nativeAttrs($attrs, controlBindings)" :error="Boolean(error)" :disabled="props.disabled"
-          :placeholder="resolvedPlaceholder" :class="showClear ? 'pe-12' : undefined">
-          <span class="min-w-0 truncate" :class="{ 'text-muted': !displayValue }">{{ displayValue || resolvedPlaceholder }}</span>
+        <SelectTrigger v-bind="nativeAttrs($attrs, controlBindings)" :variant="props.variant"
+          :label="fieldLabel(props.label, props.required)" :supporting-text="props.helperMessage" :error-text="props.error"
+          :error="Boolean(error)" :floated="Boolean(displayValue)" :disabled="props.disabled"
+          :placeholder="props.label ? props.placeholder : resolvedPlaceholder" :class="showClear ? 'pe-12' : undefined">
+          <span class="min-w-0 truncate" :class="{ 'text-muted': !displayValue }">{{ displayValue || (props.label ? props.placeholder ?? '' : resolvedPlaceholder) }}</span>
           <template v-if="showClear" #trailing-icon><span /></template>
         </SelectTrigger>
         <SelectContent align="start" :side-offset="4" class="max-h-80 min-w-[var(--m3-trigger-width)]"><RenderOptions :searchable="false" /></SelectContent>
@@ -128,8 +132,11 @@ watch([data, loading], () => {
     <SearchCombobox v-else :model-value="controlValue ?? null" :open="comboboxOpen" :multiple="props.multi" :disabled="props.disabled"
       :ignore-filter="true" :open-on-click="true" :reset-search-term-on-blur="false" :reset-search-term-on-select="false"
       @update:model-value="handleControlValueChange" @update:open="(open) => { comboboxOpen = Boolean(open); if (!open) query = null }">
-      <ComboboxAnchor :error="Boolean(error)" :disabled="props.disabled" class="pe-2">
-        <ComboboxInput v-bind="{ ...nativeAttrs($attrs), ...controlBindings, required: undefined, placeholder: (props.multi && displayValue) || resolvedPlaceholder }"
+      <ComboboxAnchor :variant="props.variant" :label="fieldLabel(props.label, props.required)"
+        :supporting-text="props.helperMessage" :error-text="props.error" :error="Boolean(error)"
+        :floated="Boolean(displayValue || query || comboboxOpen || (props.label && props.placeholder))"
+        :disabled="props.disabled" class="pe-2">
+        <ComboboxInput v-bind="{ ...nativeAttrs($attrs), ...controlBindings, required: undefined, placeholder: (props.multi && displayValue) || (props.label ? props.placeholder : resolvedPlaceholder) }"
           :model-value="inputValue" :display-value="() => displayValue" :class="['truncate', props.multi && displayValue && 'placeholder:text-on-surface']"
           @update:model-value="(value) => { if (query !== null || value !== displayValue) query = value }" @keydown.enter="comboboxOpen && $event.preventDefault()" />
         <RenderClear /><ComboboxTrigger v-bind="{ type: 'button' }" />

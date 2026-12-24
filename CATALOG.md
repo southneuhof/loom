@@ -36,9 +36,9 @@ Generated from the public package exports. Run `pnpm run catalog:generate` to up
 - `Radio` ([src/components/inputs/Radio.vue](src/components/inputs/Radio.vue)) | props: `checked`, `description`, `direction` | emits: `update:checked`
 - `RadioGroupInput` ([src/components/inputs/RadioGroupInput.vue](src/components/inputs/RadioGroupInput.vue)) | props: `variant`, `direction`, `defaultValue`, `...optionProps`, `...commonProps`, `modelValue`
 - `SearchBox` ([src/components/inputs/SearchBox.vue](src/components/inputs/SearchBox.vue)) | props: `debounced`, `placeholder`, `clearable`, `ariaLabel`, `aria-label`, `modelValue`
-- `SelectInput` ([src/components/inputs/SelectInput.vue](src/components/inputs/SelectInput.vue)) | props: `placeholder`, `defaultToFirst`, `multi`, `searchable`, `asWhole`, `onSelect`, `clearable`, `...optionProps`, `...commonProps`, `modelValue`
+- `SelectInput` ([src/components/inputs/SelectInput.vue](src/components/inputs/SelectInput.vue)) | props: `variant`, `placeholder`, `defaultToFirst`, `multi`, `searchable`, `asWhole`, `onSelect`, `clearable`, `...optionProps`, `...commonProps`, `modelValue`
 - `StatusChip` ([src/components/base/StatusChip.vue](src/components/base/StatusChip.vue)) | props: `color`, `variant`, `interactive`, `label`, `value`, `options`
-- `SwitchInput` ([src/components/inputs/SwitchInput.vue](src/components/inputs/SwitchInput.vue)) | props: `onToggle`, `onActive`, `onDeactive`, `description`, `...commonProps`, `modelValue`
+- `SwitchInput` ([src/components/inputs/SwitchInput.vue](src/components/inputs/SwitchInput.vue)) | props: `onToggle`, `onActive`, `onDeactive`, `description`, `showIcons`, `...commonProps`, `modelValue`
 - `Table` ([src/components/core/Table.vue](src/components/core/Table.vue)) | props: `TableProps`
 - `TableContent` ([src/components/core/TableContent.vue](src/components/core/TableContent.vue)) | props: `tree` | slots: `*`
 - `TableInput` ([src/components/composites/form-inputs/TableInput.vue](src/components/composites/form-inputs/TableInput.vue)) | props: `modelValue` | slots: `cell:*`, `add-action`, `table` | emits: `validation:touch`
