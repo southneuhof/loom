@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import { Chip } from '@southneuhof/loom-m3-vue'
 import Icon, { type RemixIconName } from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
@@ -9,6 +10,7 @@ import { fieldAttrs, nativeAttrs } from './fieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
+  variant: { type: String as PropType<FieldVariant>, default: 'outlined' },
   prefix: { type: String, default: '' }, suffix: { type: String, default: '' }, icon: { type: String as PropType<RemixIconName>, default: undefined },
   placeholder: { type: String, default: '' }, separator: { type: String, default: ',' },
   validator: { type: Function, default: () => true },
@@ -39,7 +41,7 @@ watch(inputValue, (input) => {
         </template>
         <div v-else class="h-[25px] max-h-[25px] min-h-[25px] text-muted">No items added yet</div>
       </div>
-      <TextInput v-bind="{ ...nativeAttrs($attrs), prefix, suffix, icon, ...controlBindings }"
+      <TextInput v-bind="{ ...nativeAttrs($attrs), variant, prefix, suffix, icon, ...controlBindings }"
         :placeholder="placeholder || `Use ${separator} to separate items`"
         :model-value="inputValue" @update:model-value="(value) => (inputValue = String(value))" />
     </div>

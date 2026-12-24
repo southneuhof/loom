@@ -32,7 +32,7 @@ describe('Carta text fields', () => {
     const container = field.querySelector<HTMLElement>(`[data-slot="${kind}-container"]`)!
     const control = container.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')!
     const label = control.labels?.[0]!
-    expect(field.dataset.variant).toBe('filled')
+    expect(field.dataset.variant).toBe('outlined')
     expect(control.labels).toHaveLength(1)
     expect(container.contains(label)).toBe(true)
     expect(label.textContent).toBe('Field*')
@@ -54,6 +54,10 @@ describe('Carta text fields', () => {
     expect(field.querySelector('[role="alert"]')).toBeNull()
     expect(supporting.textContent).toBe('Enter a value.')
     expect(control.getAttribute('aria-invalid')).toBeNull()
+
+    setProps({ variant: 'filled' })
+    await flush()
+    expect(field.dataset.variant).toBe('filled')
   })
 
   it('retains a custom label slot and caller-provided accessible name', () => {

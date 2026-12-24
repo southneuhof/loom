@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import { DialogTrigger, IconButton, TextField, TimePickerDialog } from '@southneuhof/loom-m3-vue'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, type PropType } from 'vue'
 import Icon from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
 import { commonProps } from './commonprops'
@@ -9,6 +10,7 @@ import { datepickerTeleportProp, formatTimeString, serializeLocalDate } from './
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
+  variant: { type: String as PropType<FieldVariant>, default: 'outlined' },
   placeholder: String, locale: { type: String, default: 'en-US' }, defaultToCurrent: Boolean,
   teleport: datepickerTeleportProp, ...commonProps,
 })
@@ -36,6 +38,7 @@ function handleFocusOut(event: FocusEvent) {
         @update:open="updateOpen" @update:model-value="modelValue = $event ?? ''">
         <template #trigger>
           <TextField v-bind="{ ...nativeAttrs($attrs, controlBindings), inputmode: 'none', 'aria-haspopup': controlBindings.disabled ? undefined : 'dialog', 'aria-expanded': open }"
+            :variant="props.variant"
             :label="fieldLabel(label, required)" :model-value="time ?? ''" :placeholder="placeholder ?? 'Select time'"
             :supporting-text="helperMessage" :error-text="error" readonly
             @click="!controlBindings.disabled && updateOpen(true)"

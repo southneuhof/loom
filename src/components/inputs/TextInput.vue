@@ -17,7 +17,7 @@ const emit = defineEmits<ValidationEvents>()
   <BaseInput v-bind="fieldControlAttrs(props, $attrs)" @validation:touch="emit('validation:touch')">
     <template v-if="$slots.label" #label><slot name="label" /></template>
     <template #default="{ controlBindings }">
-      <TextField v-bind="nativeAttrs($attrs, controlBindings)" :label="$slots.label ? undefined : fieldLabel(props.label, props.required)"
+      <TextField v-bind="nativeAttrs($attrs, controlBindings)" :variant="props.variant ?? 'outlined'" :label="$slots.label ? undefined : fieldLabel(props.label, props.required)"
         :model-value="modelValue ?? ''" :type="props.type ?? 'text'"
         :supporting-text="props.helperMessage" :error-text="props.error"
         :readonly="Boolean(props.readonly)" :prefix="props.prefix || undefined" :suffix="props.suffix || undefined"

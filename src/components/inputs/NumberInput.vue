@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import { TextField } from '@southneuhof/loom-m3-vue'
 import Icon, { type RemixIconName } from '../base/Icon.vue'
 import BaseInput from './BaseInput.vue'
@@ -8,6 +9,7 @@ import { fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
+  variant: { type: String as PropType<FieldVariant>, default: 'outlined' },
   suffix: { type: String, default: '' }, prefix: { type: String, default: '' }, icon: { type: String as PropType<RemixIconName>, default: undefined },
   placeholder: { type: [String, Number], default: '' }, min: [Number, String], max: [Number, String], step: [Number, String],
   defaultValue: Number, locale: { type: String, default: 'en-US' }, currency: { type: String, default: '' },
@@ -71,6 +73,7 @@ const localizedPrefix = computed(() => props.prefix || (props.currency
     <template v-if="$slots.label" #label><slot name="label" /></template>
     <template #default="{ controlBindings }">
       <TextField v-bind="{ ...nativeAttrs($attrs, controlBindings), min, max, step }"
+        :variant="props.variant"
         :label="$slots.label ? undefined : fieldLabel(props.label, props.required)" :model-value="numberValue"
         :supporting-text="props.helperMessage" :error-text="props.error"
         :prefix="localizedPrefix || undefined" :suffix="props.suffix || undefined" :placeholder="String(placeholder)"

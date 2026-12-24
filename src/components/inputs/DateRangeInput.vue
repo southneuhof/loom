@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import { DateRangePicker } from '@southneuhof/loom-m3-vue'
 import { computed, type PropType } from 'vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
@@ -9,6 +10,7 @@ import { fieldAttrs, fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldA
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
+  variant: { type: String as PropType<FieldVariant>, default: 'outlined' },
   placeholder: String, locale: String, unit: { type: String as PropType<'arbitrary' | 'week'>, default: 'arbitrary' },
   inline: Boolean, teleport: datepickerTeleportProp, ...commonProps,
 })
@@ -37,6 +39,7 @@ const displayValue = computed(() => {
   <BaseInput v-bind="inline ? fieldAttrs(props, $attrs) : fieldControlAttrs(props, $attrs)" v-slot="{ controlBindings }">
     <div @focusout.stop>
       <DateRangePicker v-bind="{ ...(inline && label ? { 'aria-label': label } : {}), ...nativeAttrs($attrs, controlBindings) }"
+        :variant="props.variant"
         :label="inline ? undefined : fieldLabel(label, required)"
         :supporting-text="inline ? undefined : helperMessage" :error-text="inline ? undefined : error" :error="inline && Boolean(error)"
         :model-value="range" :mode="inline ? 'inline' : 'docked'" :unit="unit" :locale="locale"

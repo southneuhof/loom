@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FieldVariant } from '@southneuhof/loom-m3-core'
 import { DatePicker } from '@southneuhof/loom-m3-vue'
 import { computed, type PropType } from 'vue'
 import { useFrameworkUiDefaults } from '../../defaults/uiDefaults'
@@ -10,6 +11,7 @@ import { fieldAttrs, fieldControlAttrs, fieldLabel, nativeAttrs } from './fieldA
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
+  variant: { type: String as PropType<FieldVariant>, default: 'outlined' },
   placeholder: String, locale: String, inline: Boolean, withTimePicker: Boolean, defaultToCurrent: Boolean,
   minDate: Object as PropType<Date>, teleport: datepickerTeleportProp, ...commonProps,
 })
@@ -33,12 +35,13 @@ const updateTime = (time: string | undefined) => { if (dateValue.value && time) 
   <BaseInput v-bind="inline ? fieldAttrs(props, $attrs) : fieldControlAttrs(props, $attrs)" v-slot="{ controlBindings }">
     <div class="grid gap-5" @focusout.stop>
       <DatePicker v-bind="{ ...(inline && label ? { 'aria-label': label } : {}), ...nativeAttrs($attrs, controlBindings) }"
+        :variant="props.variant"
         :label="inline ? undefined : fieldLabel(label, required)"
         :supporting-text="inline ? undefined : helperMessage" :error-text="inline ? undefined : error" :error="inline && Boolean(error)"
         :model-value="dateValue" :mode="inline ? 'inline' : 'docked'" :confirm-docked="false" :locale="locale"
         :placeholder="placeholder" :min-value="minimumDate" :display-value="displayValue" :teleport="teleport"
         @update:model-value="updateDate" @invalid="emit('validation:error', $event ? 'Enter a valid date.' : undefined)" @blur="emit('validation:touch')" />
-      <TimeInput v-if="withTimePicker && dateValue" :model-value="timeValue" :disabled="controlBindings.disabled"
+      <TimeInput v-if="withTimePicker && dateValue" :variant="props.variant" :model-value="timeValue" :disabled="controlBindings.disabled"
         :locale="locale" :teleport="teleport" label="Time" @update:model-value="updateTime" @validation:touch="emit('validation:touch')" />
     </div>
   </BaseInput>

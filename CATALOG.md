@@ -11,8 +11,8 @@ Generated from the public package exports. Run `pnpm run catalog:generate` to up
 - `CheckboxGroupInput` ([src/components/inputs/CheckboxGroupInput.vue](src/components/inputs/CheckboxGroupInput.vue)) | props: `variant`, `...optionProps`, `...commonProps`, `modelValue`
 - `CheckboxInput` ([src/components/inputs/CheckboxInput.vue](src/components/inputs/CheckboxInput.vue)) | props: `variant`, `onToggle`, `onActive`, `onDeactive`, `description`, `checked`, `static`, `...commonProps`, `modelValue`
 - `ConfirmationDialog` ([src/components/composites/ConfirmationDialog.vue](src/components/composites/ConfirmationDialog.vue)) | props: `title`, `message`, `actions`, `onConfirm`, `onCancel`, `onSuccess`, `onError`, `disabled` | slots: `trigger`, `icon`, `title`, `description`
-- `DateInput` ([src/components/inputs/DateInput.vue](src/components/inputs/DateInput.vue)) | props: `placeholder`, `locale`, `inline`, `withTimePicker`, `defaultToCurrent`, `minDate`, `teleport`, `...commonProps`, `modelValue`
-- `DateRangeInput` ([src/components/inputs/DateRangeInput.vue](src/components/inputs/DateRangeInput.vue)) | props: `placeholder`, `locale`, `unit`, `inline`, `teleport`, `...commonProps`, `modelValue`
+- `DateInput` ([src/components/inputs/DateInput.vue](src/components/inputs/DateInput.vue)) | props: `variant`, `placeholder`, `locale`, `inline`, `withTimePicker`, `defaultToCurrent`, `minDate`, `teleport`, `...commonProps`, `modelValue`
+- `DateRangeInput` ([src/components/inputs/DateRangeInput.vue](src/components/inputs/DateRangeInput.vue)) | props: `variant`, `placeholder`, `locale`, `unit`, `inline`, `teleport`, `...commonProps`, `modelValue`
 - `Detail` ([src/components/core/Detail.vue](src/components/core/Detail.vue)) | props: `DetailProps` | slots: `value:*`, `loading`, `error`, `empty`, `refresh-error`
 - `DetailView` ([src/components/views/DetailView.vue](src/components/views/DetailView.vue)) | props: `DetailViewProps` | slots: `value:*`, `header`, `title`, `description`, `export-action`, `edit-action`, `delete-action`, `header-actions`, `loading`, `error`, `empty`, `refresh-error`, `body`
 - `DialogForm` ([src/components/composites/DialogForm.vue](src/components/composites/DialogForm.vue)) | props: `onUpdate:modelValue`, `open` | emits: `update:modelValue`, `submitted`, `error`, `reset`, `open`, `close`
@@ -30,7 +30,7 @@ Generated from the public package exports. Run `pnpm run catalog:generate` to up
 - `Loader` ([src/components/base/Loader.vue](src/components/base/Loader.vue)) | props: `variant`, `size`, `contained`, `modelValue`, `max`, `label`, `class`
 - `LoadingState` ([src/components/base/LoadingState.vue](src/components/base/LoadingState.vue)) | props: `size`, `label`, `class`
 - `LookupInput` ([src/components/composites/form-inputs/LookupInput.vue](src/components/composites/form-inputs/LookupInput.vue)) | props: `modelValue` | emits: `validation:touch`
-- `NumberInput` ([src/components/inputs/NumberInput.vue](src/components/inputs/NumberInput.vue)) | props: `suffix`, `prefix`, `icon`, `placeholder`, `min`, `max`, `step`, `defaultValue`, `locale`, `currency`, `...commonProps`, `modelValue` | slots: `label`, `trailing`
+- `NumberInput` ([src/components/inputs/NumberInput.vue](src/components/inputs/NumberInput.vue)) | props: `variant`, `suffix`, `prefix`, `icon`, `placeholder`, `min`, `max`, `step`, `defaultValue`, `locale`, `currency`, `...commonProps`, `modelValue` | slots: `label`, `trailing`
 - `PageHeader` ([src/components/views/PageHeader.vue](src/components/views/PageHeader.vue)) | props: `title`, `description`, `backTo`, `backLabel` | slots: `header`, `title`, `description`, `toolbar`, `header-actions`, `subbar`
 - `PasswordInput` ([src/components/inputs/PasswordInput.vue](src/components/inputs/PasswordInput.vue)) | props: `modelValue` | slots: `label`
 - `Radio` ([src/components/inputs/Radio.vue](src/components/inputs/Radio.vue)) | props: `checked`, `description`, `direction` | emits: `update:checked`
@@ -42,10 +42,10 @@ Generated from the public package exports. Run `pnpm run catalog:generate` to up
 - `Table` ([src/components/core/Table.vue](src/components/core/Table.vue)) | props: `TableProps`
 - `TableContent` ([src/components/core/TableContent.vue](src/components/core/TableContent.vue)) | props: `tree` | slots: `*`
 - `TableInput` ([src/components/composites/form-inputs/TableInput.vue](src/components/composites/form-inputs/TableInput.vue)) | props: `modelValue` | slots: `cell:*`, `add-action`, `table` | emits: `validation:touch`
-- `TagInput` ([src/components/inputs/TagInput.vue](src/components/inputs/TagInput.vue)) | props: `prefix`, `suffix`, `icon`, `placeholder`, `separator`, `validator`, `...commonProps`, `modelValue`
-- `TextareaInput` ([src/components/inputs/TextareaInput.vue](src/components/inputs/TextareaInput.vue)) | props: `placeholder`, `rows`, `...commonProps`, `modelValue` | slots: `trailing`
+- `TagInput` ([src/components/inputs/TagInput.vue](src/components/inputs/TagInput.vue)) | props: `variant`, `prefix`, `suffix`, `icon`, `placeholder`, `separator`, `validator`, `...commonProps`, `modelValue`
+- `TextareaInput` ([src/components/inputs/TextareaInput.vue](src/components/inputs/TextareaInput.vue)) | props: `variant`, `placeholder`, `rows`, `...commonProps`, `modelValue` | slots: `trailing`
 - `TextInput` ([src/components/inputs/TextInput.vue](src/components/inputs/TextInput.vue)) | props: `modelValue` | slots: `label`, `trailing`
-- `TimeInput` ([src/components/inputs/TimeInput.vue](src/components/inputs/TimeInput.vue)) | props: `placeholder`, `locale`, `defaultToCurrent`, `teleport`, `...commonProps`, `modelValue` | emits: `validation:touch`
+- `TimeInput` ([src/components/inputs/TimeInput.vue](src/components/inputs/TimeInput.vue)) | props: `variant`, `placeholder`, `locale`, `defaultToCurrent`, `teleport`, `...commonProps`, `modelValue` | emits: `validation:touch`
 - `Toast` ([src/components/base/Toast.vue](src/components/base/Toast.vue)) | props: `type`
 - `TreeTable` ([src/components/core/TreeTable.vue](src/components/core/TreeTable.vue)) | props: `TreeTableProps`
 - `ViewTabs` ([src/components/composites/ViewTabs.vue](src/components/composites/ViewTabs.vue)) | props: `ViewTabsProps` | emits: `update:modelValue`
