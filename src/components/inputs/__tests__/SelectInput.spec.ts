@@ -41,7 +41,9 @@ describe('SelectInput', () => {
     single.host.querySelector<HTMLButtonElement>('button[aria-label="Clear selection"]')!.click()
     await nextTick()
     expect(model.value).toBeNull()
-    expect(single.host.querySelector('button[role="combobox"]')?.textContent?.trim()).toBe('Choose')
+    const input = single.host.querySelector<HTMLInputElement>('input[role="combobox"]')!
+    expect(input.value).toBe('')
+    expect(input.placeholder).toBe('Choose')
     expect(submitted).not.toHaveBeenCalled()
     single.unmount()
 
