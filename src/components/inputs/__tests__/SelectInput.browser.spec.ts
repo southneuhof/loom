@@ -1,5 +1,5 @@
 import { h, ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { mountCore } from '../../core/__tests__/harness'
 import CheckboxInput from '../CheckboxInput.vue'
@@ -13,6 +13,12 @@ import '../../../test/tailwind.browser.css'
 type SelectValue = string | Record<string, unknown> | Record<string, unknown>[] | null
 
 function mountSelect(searchable: boolean, multi: boolean, initial: SelectValue, props: Partial<InstanceType<typeof SelectInput>['$props']> = {}) {
+  const warn = vi.spyOn(console, 'warn')
+  onTestFinished(() => {
+    const warnings = warn.mock.calls.filter(([message]) => typeof message === 'string' && message.startsWith('[Vue warn]'))
+    warn.mockRestore()
+    expect(warnings).toEqual([])
+  })
   const model = ref(initial)
   const submitted = vi.fn()
   const { host } = mountCore({
@@ -29,6 +35,15 @@ function mountSelect(searchable: boolean, multi: boolean, initial: SelectValue, 
   }, {})
   host.style.cssText = 'position: absolute; left: 100px; top: 120px; width: 300px;'
   return { host, model, submitted }
+}
+
+function resolveToken(host: HTMLElement, property: 'color' | 'boxShadow', token: string) {
+  const probe = document.createElement('span')
+  probe.style[property] = `var(--md-sys-${token})`
+  host.append(probe)
+  const value = getComputedStyle(probe)[property]
+  probe.remove()
+  return value
 }
 
 describe('SelectInput browser behavior', () => {
@@ -62,24 +77,31 @@ describe('SelectInput browser behavior', () => {
   })
 
   it('opens and closes the read-only field by label, input, and keyboard', async () => {
-    const { model, submitted } = mountSelect(false, false, null)
+    const { host, model, submitted } = mountSelect(false, false, null)
     const input = page.getByRole('combobox', { name: 'Item' })
     const list = page.getByRole('listbox')
     const trigger = page.getByRole('button', { name: 'Show options' })
     const field = input.element().closest('[data-slot="text-field-container"]')!
-    const arrow = trigger.element().querySelector('svg')!.parentElement!
+    const arrow = trigger.element().querySelector('[data-slot="combobox-trigger-icon"]')!
+    expect(arrow.querySelector('path')?.getAttribute('d')).toBe('M480-360 280-560h400L480-360Z')
 
     await userEvent.tab()
     await expect.element(input).toHaveFocus()
     await vi.waitFor(() => {
-      expect(getComputedStyle(field).outlineWidth).toBe('3px')
-      expect(getComputedStyle(field).outlineOffset).toBe('-3px')
+      const style = getComputedStyle(field)
+      expect(style.outlineWidth).toBe('3px')
+      expect(style.outlineOffset).toBe('-3px')
+      expect(style.outlineColor).toBe(resolveToken(host, 'color', 'color-primary'))
     })
-    await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard('{Enter}')
     await expect.element(list).toBeVisible()
+    expect(submitted).not.toHaveBeenCalled()
+    expect(model.value).toBeNull()
     expect(input.element().getAttribute('aria-controls')).toBe(list.element().id)
+    await userEvent.keyboard('{ArrowDown}')
+    const highlighted = list.getByRole('option', { name: 'One' })
     await vi.waitFor(() => {
-      expect(input.element().getAttribute('aria-activedescendant')).toBe(list.getByRole('option', { name: 'One' }).element().id)
+      expect(input.element().getAttribute('aria-activedescendant')).toBe(highlighted.element().id)
       expect(getComputedStyle(field).outlineStyle).toBe('none')
       expect(getComputedStyle(arrow).rotate).toBe('180deg')
     })
@@ -135,6 +157,8 @@ describe('SelectInput browser behavior', () => {
     await page.getByRole('button', { name: 'Clear selection' }).click()
     await expect.element(input).toHaveValue('')
     expect(model.value).toEqual([])
+    await userEvent.keyboard('{Escape}')
+    await expect.element(input).toHaveAttribute('aria-expanded', 'false')
   })
 
   it.each([
@@ -143,29 +167,26 @@ describe('SelectInput browser behavior', () => {
     { searchable: false, variant: 'filled', message: 'Item is required.', invalid: true },
     { searchable: true, variant: 'outlined', message: 'Item is required.', invalid: true },
   ] as const)('sets $variant field styling and anchors the menu above its $message message', async ({ searchable, variant, message, invalid }) => {
-    const { host } = mountSelect(searchable, false, null, {
-      variant, ...(invalid ? { error: message } : { helperMessage: message }), 'aria-describedby': 'extra-description',
+    const { host } = mountSelect(searchable, false, 'two', {
+      variant, clearable: false, ...(invalid ? { error: message } : { helperMessage: message }), 'aria-describedby': 'extra-description',
     })
     const input = page.getByRole('combobox', { name: 'Item' })
     const container = host.querySelector<HTMLElement>('[data-slot="text-field-container"]')!
+    const label = container.querySelector('[data-slot="text-field-label"]')!
     const messageNode = page.getByText(message).element()
     const arrow = page.getByRole('button', { name: 'Show options' }).element().querySelector('svg')!
-    const token = (name: string) => {
-      const probe = document.createElement('span')
-      probe.style.color = `var(--md-sys-color-${name})`
-      host.append(probe)
-      const color = getComputedStyle(probe).color
-      probe.remove()
-      return color
-    }
 
     expect(getComputedStyle(container).borderRadius).toBe('16px')
     if (variant === 'filled') {
-      expect(getComputedStyle(container).backgroundColor).toBe(token(invalid ? 'error-container' : 'surface-container'))
+      expect(getComputedStyle(container).backgroundColor).toBe(resolveToken(host, 'color', invalid ? 'color-error-container' : 'color-surface-container'))
       expect(getComputedStyle(container).borderBottomWidth).toBe('0px')
       expect(container.querySelector('[data-slot$="-indicator"]')).toBeNull()
     }
-    expect(getComputedStyle(arrow).color).toBe(token(invalid ? 'error' : 'on-surface-variant'))
+    expect(getComputedStyle(arrow).color).toBe(resolveToken(host, 'color', invalid ? 'color-error' : 'color-on-surface-variant'))
+    for (const text of [label, messageNode]) {
+      expect(getComputedStyle(text).fontSize).toBe('11px')
+      expect(getComputedStyle(text).fontWeight).toBe('500')
+    }
     if (invalid) {
       await expect.element(page.getByRole('alert')).toHaveTextContent(message)
       await expect.element(input).toHaveAttribute('aria-invalid', 'true')
@@ -175,12 +196,30 @@ describe('SelectInput browser behavior', () => {
     const bounds = container.getBoundingClientRect()
     await input.click()
     const list = page.getByRole('listbox')
+    const selected = list.getByRole('option', { name: 'Two', selected: true })
+    await expect.element(selected).toBeVisible()
+    const item = selected.element()
+    const indicator = item.querySelector('[data-slot="combobox-item-indicator"]')
+    expect(indicator?.nextElementSibling).toBe(item.querySelector('[data-slot="combobox-item-text"]'))
+    expect(getComputedStyle(item).fontSize).toBe('14px')
+    expect(getComputedStyle(item).fontWeight).toBe('500')
+    expect(getComputedStyle(item).borderRadius).toBe('12px')
+    expect(getComputedStyle(item).backgroundColor).toBe(resolveToken(host, 'color', 'color-tertiary-container'))
+
+    const popup = list.element()
+    expect(getComputedStyle(popup, '::before').boxShadow).toBe(resolveToken(host, 'boxShadow', 'elevation-level-3'))
+    expect(getComputedStyle(popup.querySelector('[data-menu-surface]')!).padding).toBe('2px 4px')
     await vi.waitFor(() => {
-      const menu = list.element().getBoundingClientRect()
-      expect(Math.abs(menu.left - bounds.left)).toBeLessThan(2)
-      expect(Math.abs(menu.width - bounds.width)).toBeLessThan(2)
-      expect(Math.abs(menu.top - bounds.bottom - 4)).toBeLessThan(2)
+      const menu = popup.getBoundingClientRect()
+      expect(menu.left).toBeCloseTo(bounds.left, 1)
+      expect(menu.width).toBeCloseTo(bounds.width, 1)
+      expect(menu.top).toBeCloseTo(bounds.bottom + 4, 1)
+      const supporting = messageNode.getBoundingClientRect()
+      expect(popup.contains(document.elementFromPoint(supporting.left + 1, supporting.bottom - 1))).toBe(true)
     })
+    await userEvent.tab()
+    await expect.element(page.getByRole('button', { name: 'Save' })).toHaveFocus()
+    await expect.element(input).toHaveAttribute('aria-expanded', 'false')
   })
 
   it.each([true, false])('keeps a disabled populated field out of the tab order (searchable %s)', async (searchable) => {

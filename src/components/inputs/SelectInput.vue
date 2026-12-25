@@ -94,6 +94,13 @@ function onSpace(event: KeyboardEvent) {
   event.preventDefault()
   if (!event.repeat) onOpenChange(!comboboxOpen.value)
 }
+
+function onEnter(event: KeyboardEvent) {
+  if (props.searchable || props.disabled || comboboxOpen.value) return
+  event.preventDefault()
+  onOpenChange(true)
+}
+
 const showClear = computed(() => !props.disabled && props.clearable && hasOptionSelection(modelValue.value))
 const filteredData = computed(() => {
   const search = query.value?.toLowerCase()
@@ -152,26 +159,20 @@ watch([data, loading], () => {
                 :class="{ 'select-summary': summaryPlaceholder }" :placeholder="inputPlaceholder"
                 :aria-autocomplete="props.searchable ? 'list' : 'none'" :readonly="!props.searchable" :inputmode="props.searchable ? undefined : 'none'"
                 @focus="focused = true" @blur="focused = false"
-                @keydown.enter="comboboxOpen && $event.preventDefault()" @keydown.space="onSpace" />
+                @keydown.enter.capture="onEnter" @keydown.space="onSpace" />
             </ComboboxInput>
           </div>
           <span data-slot="text-field-trailing" class="flex items-center gap-0.5">
             <IconButton v-if="showClear" variant="standard" size="sm" type="button" :ariaLabel="uiDefaults.clearSelectionLabel"
               class="select-clear" @click.stop="commitSelection(props.multi ? [] : null)"><Icon name="close" size="sm" /></IconButton>
-            <ComboboxTrigger v-bind="{ type: 'button', tabindex: -1 }" class="select-dropdown-trigger">
-              <template #icon>
-                <svg viewBox="0 -960 960 960" fill="currentColor" width="24" height="24">
-                  <path d="M480-360 280-560h400L480-360Z" />
-                </svg>
-              </template>
-            </ComboboxTrigger>
+            <ComboboxTrigger v-bind="{ type: 'button', tabindex: -1 }" />
           </span>
         </div>
         <div v-if="field.supporting" data-slot="text-field-supporting-row">
           <span :id="supportingId" :role="props.error ? 'alert' : undefined" data-slot="text-field-supporting">{{ field.supporting }}</span>
         </div>
       </div>
-      <ComboboxContent :anchor="anchorContainer" :match-width="true" align="start" :side-offset="4" class="max-h-80">
+      <ComboboxContent :anchor="anchorContainer" match-width align="start" class="max-h-80">
         <LoadingState v-if="loading" size="sm" />
         <div v-else-if="sourceError" role="alert" class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-error">
           <span>{{ sourceError.message }}</span>
@@ -188,22 +189,12 @@ watch([data, loading], () => {
 </template>
 
 <style scoped>
-.select-dropdown-trigger,
-.select-dropdown-trigger :deep([data-slot="combobox-trigger-icon"]),
 .select-clear {
   color: inherit;
 }
 
-.select-dropdown-trigger:disabled {
-  opacity: 1;
-}
-
 .select-summary::placeholder {
   color: var(--m3-field-color);
-}
-
-[data-slot="text-field-container"]:has([aria-expanded="true"][aria-activedescendant]:not([aria-activedescendant=""])) {
-  outline: none;
 }
 
 [data-readonly-select] [data-slot="text-field-input"] {
